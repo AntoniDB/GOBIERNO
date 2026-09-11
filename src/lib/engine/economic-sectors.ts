@@ -95,9 +95,20 @@ function activeCrisisPenalty(state: GameState, sector: EconomicSectorState["sect
 export function updateEconomicSectors(state: GameState): EconomicSectorState[] {
   const existing = new Map((state.economicSectors ?? []).map((s) => [s.sector, s]));
 
-  const productivities = SECTORS.map((sector) =>
+  // productivity CONVERGE hacia el objetivo de formula (drift) en vez de
+  // saltar de golpe — de lo contrario, este PASO 8 borraria en el mismo
+  // turno cualquier bono que EMPLOYMENT_PLAN/SME_CREDIT/EXPORT_PROMOTION
+  // (PASO 4c, antes) acaben de aplicar. Ver ECONOMY_PRODUCTIVITY_DRIFT_RATE
+  // en balance.ts para el postmortem completo (mismo bug que Educacion).
+  const targetProductivities = SECTORS.map((sector) =>
     calculateSectorProductivity(state, sector, activeCrisisPenalty(state, sector)),
   );
+  const productivities = SECTORS.map((sector, i) => {
+    const prev = existing.get(sector)?.productivity;
+    return prev === undefined
+      ? targetProductivities[i]
+      : prev + (targetProductivities[i] - prev) * BALANCE.ECONOMY_PRODUCTIVITY_DRIFT_RATE;
+  });
   const totalProductivity = productivities.reduce((a, b) => a + b, 0);
 
   return SECTORS.map((sector, i) => {

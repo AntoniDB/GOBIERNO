@@ -694,6 +694,19 @@ export const BALANCE = {
   /** Factor de reparto: nivel con exactamente 1/3 del presupuesto = factor 1.0 */
   EDUCATION_LEVEL_SHARE_BASELINE: 33.33,
 
+  // BUGFIX post-F3.1/F3.2 (sept 2026): qualityIndex/enrollmentRate/dropoutRate
+  // SE RECOMPUTABAN de golpe cada turno (snap al valor de formula), lo que
+  // borraba en el MISMO turno cualquier bono de programa aplicado en PASO 4c
+  // — PASO 8 corre despues y sobreescribia el catalogo entero sin leer el
+  // valor previo. Confirmado empiricamente: con o sin programa activo, el
+  // resultado tras updateEducationLevels era IDENTICO. Ahora cada campo
+  // converge (drift) hacia el objetivo de formula en vez de saltar de golpe
+  // — mismo patron que ya usaba outputShare (ECONOMY_SHARE_DRIFT_RATE) desde
+  // F3.2, generalizado aqui a los 3 campos de Educacion. Con esto, el bono de
+  // un programa persiste una fraccion (1 - DRIFT_RATE) por turno mientras el
+  // programa siga activo, en vez de desaparecer al instante.
+  EDUCATION_CATALOG_DRIFT_RATE: 0.35,
+
   // ─── Produccion de docentes e ingenieros (F3.1) ───────────────────────────
   // teachers: produce Educacion (nivel superior), CONSUME la propia Educacion
   // (primaria+secundaria necesitan planta docente) — auto-loop de recursos:
@@ -776,6 +789,16 @@ export const BALANCE = {
 
   /** Velocidad mensual de migracion de outputShare hacia el reparto por productividad */
   ECONOMY_SHARE_DRIFT_RATE: 0.05,
+
+  // BUGFIX post-F3.2 (sept 2026): productivity SE RECOMPUTABA de golpe cada
+  // turno igual que le pasaba a qualityIndex en Educacion (ver
+  // EDUCATION_CATALOG_DRIFT_RATE) — PASO 8 sobreescribia el valor que
+  // EMPLOYMENT_PLAN/SME_CREDIT/EXPORT_PROMOTION acababan de subir en PASO 4c,
+  // dejando los 3 programas de Economia sin ningun efecto real. Confirmado
+  // empiricamente (con/sin programa, resultado identico). productivity ahora
+  // converge (drift) hacia el objetivo de calculateSectorProductivity en vez
+  // de saltar de golpe, igual que ya hacia outputShare.
+  ECONOMY_PRODUCTIVITY_DRIFT_RATE: 0.35,
 
   // ─── Modelo monetario (F3.2, PHASE2.md §7) ────────────────────────────────
   // inflacion_final = calculateInflation(deficit) × interestDamping × bankDamping

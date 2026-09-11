@@ -198,6 +198,26 @@ describe("updateEconomicSectors", () => {
     updateEconomicSectors(state);
     expect(state.economicSectors[0].productivity).toBe(originalProductivity);
   });
+
+  // Regresion: bug real detectado en sept 2026 — updateEconomicSectors
+  // recomputaba productivity de golpe desde la formula, ignorando el valor
+  // previo, lo que borraba en el MISMO turno cualquier bono que
+  // EMPLOYMENT_PLAN/SME_CREDIT/EXPORT_PROMOTION (PASO 4c) acabaran de
+  // aplicar (PASO 8 corre despues). Confirmado empiricamente antes del fix:
+  // el resultado era IDENTICO con o sin programa activo. Este test simula
+  // esa secuencia exacta y falla si el bono no persiste.
+  it("un bono de programa aplicado antes de updateEconomicSectors persiste (no lo borra el recalculo)", () => {
+    const sinPrograma = crearEstadoBase();
+    const resultadoSinPrograma = updateEconomicSectors(sinPrograma);
+    const primarySinPrograma = resultadoSinPrograma.find((s) => s.sector === "PRIMARY")!.productivity;
+
+    const conPrograma = crearEstadoBase();
+    applyEmploymentPlanBonus(conPrograma); // simula PASO 4c
+    const resultadoConPrograma = updateEconomicSectors(conPrograma); // simula PASO 8
+    const primaryConPrograma = resultadoConPrograma.find((s) => s.sector === "PRIMARY")!.productivity;
+
+    expect(primaryConPrograma).toBeGreaterThan(primarySinPrograma);
+  });
 });
 
 describe("calculateWeightedProductivityFactor / calculateGDPWithSectors", () => {

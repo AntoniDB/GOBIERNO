@@ -111,23 +111,45 @@ export function calculateTeacherFactor(state: GameState): number {
   return Math.max(0.5, ratio);
 }
 
+/** Converge `prev` hacia `target` a razon de `rate` por turno. Sin valor previo
+ *  (catalogo recien sembrado), usa el objetivo directo — ver EDUCATION_CATALOG_DRIFT_RATE. */
+function driftToward(prev: number | undefined, target: number, rate: number): number {
+  if (prev === undefined) return target;
+  return prev + (target - prev) * rate;
+}
+
 /**
  * Recalcula el catálogo completo de niveles educativos. Se llama una vez
  * por turno (turn.ts) después de que la eficiencia ministerial y la
  * pobreza del mes ya están actualizadas.
+ *
+ * qualityIndex/enrollmentRate/dropoutRate CONVERGEN hacia el objetivo de
+ * formula (drift) en vez de saltar de golpe — de lo contrario, PASO 8
+ * (que llama a esta funcion) borraria en el mismo turno cualquier bono que
+ * un programa (PASO 4c, antes) acabe de aplicar sobre estos mismos campos.
+ * Ver EDUCATION_CATALOG_DRIFT_RATE en balance.ts para el postmortem completo.
  */
 export function updateEducationLevels(state: GameState): EducationLevelState[] {
   const teacherFactor = calculateTeacherFactor(state);
   const existing = new Map((state.educationLevels ?? []).map((l) => [l.level, l]));
+  const rate = BALANCE.EDUCATION_CATALOG_DRIFT_RATE;
 
   return LEVELS.map((level) => {
-    const qualityIndex = calculateLevelQuality(state, level, teacherFactor);
-    const enrollmentRate = calculateEnrollmentRate(qualityIndex, state.povertyRate);
-    const dropoutRate = calculateDropoutRate(qualityIndex, state.povertyRate);
+    const prev = existing.get(level);
+
+    const targetQuality = calculateLevelQuality(state, level, teacherFactor);
+    const qualityIndex = driftToward(prev?.qualityIndex, targetQuality, rate);
+
+    const targetEnrollment = calculateEnrollmentRate(qualityIndex, state.povertyRate);
+    const enrollmentRate = driftToward(prev?.enrollmentRate, targetEnrollment, rate);
+
+    const targetDropout = calculateDropoutRate(qualityIndex, state.povertyRate);
+    const dropoutRate = driftToward(prev?.dropoutRate, targetDropout, rate);
+
     const completionRate = calculateCompletionRate(enrollmentRate, dropoutRate);
 
     return {
-      id: existing.get(level)?.id ?? `edu-level-${level}`,
+      id: prev?.id ?? `edu-level-${level}`,
       level,
       enrollmentRate: Math.round(enrollmentRate * 100) / 100,
       dropoutRate: Math.round(dropoutRate * 100) / 100,

@@ -215,6 +215,38 @@ describe("updateEducationLevels", () => {
     updateEducationLevels(state);
     expect(state.educationLevels[0].qualityIndex).toBe(originalQuality);
   });
+
+  // Regresion: bug real detectado en sept 2026 — updateEducationLevels
+  // recomputaba qualityIndex/enrollmentRate/dropoutRate de golpe desde la
+  // formula, ignorando el valor previo, lo que borraba en el MISMO turno
+  // cualquier bono que un programa (PASO 4c) acabara de aplicar (PASO 8
+  // corre despues). Este test simula exactamente esa secuencia (PASO 4c
+  // seguido de PASO 8) y falla si el bono del programa no persiste.
+  it("un bono de programa aplicado antes de updateEducationLevels persiste (no lo borra el recalculo)", () => {
+    const sinPrograma = crearEstadoBase();
+    const resultadoSinPrograma = updateEducationLevels(sinPrograma);
+    const tertiarySinPrograma = resultadoSinPrograma.find((l) => l.level === "TERTIARY")!.dropoutRate;
+
+    const conPrograma = crearEstadoBase();
+    applyScholarshipProgram(conPrograma); // simula PASO 4c
+    const resultadoConPrograma = updateEducationLevels(conPrograma); // simula PASO 8
+    const tertiaryConPrograma = resultadoConPrograma.find((l) => l.level === "TERTIARY")!.dropoutRate;
+
+    expect(tertiaryConPrograma).toBeLessThan(tertiarySinPrograma);
+  });
+
+  it("TEACHER_TRAINING aplicado antes de updateEducationLevels persiste en qualityIndex", () => {
+    const sinPrograma = crearEstadoBase();
+    const resultadoSinPrograma = updateEducationLevels(sinPrograma);
+    const primarySinPrograma = resultadoSinPrograma.find((l) => l.level === "PRIMARY")!.qualityIndex;
+
+    const conPrograma = crearEstadoBase();
+    applyTeacherTrainingProgram(conPrograma);
+    const resultadoConPrograma = updateEducationLevels(conPrograma);
+    const primaryConPrograma = resultadoConPrograma.find((l) => l.level === "PRIMARY")!.qualityIndex;
+
+    expect(primaryConPrograma).toBeGreaterThan(primarySinPrograma);
+  });
 });
 
 describe("calculateAggregateEducationLevel", () => {
