@@ -10,7 +10,7 @@ import {
   getMentalHealthDiseases,
   programLabel,
 } from "@/lib/engine/programs";
-import { BALANCE } from "@/lib/balance";
+import { BALANCE, scaleByPopulation } from "@/lib/balance";
 
 function crearEstadoBase(overrides?: Partial<GameState>): GameState {
   return {
@@ -134,12 +134,12 @@ describe("getVaccineDiseases / getMentalHealthDiseases", () => {
 });
 
 describe("createProgram / createNewPrograms", () => {
-  it("crea un programa con ID unico y costo por defecto", () => {
-    const state = crearEstadoBase();
+  it("crea un programa con ID unico y costo por defecto, escalado por poblacion (KNOWN_ISSUES #4)", () => {
+    const state = crearEstadoBase(); // population: 10_000_000 (0.2x de REFERENCE_POPULATION)
     const prog = createProgram(state, "PREVENTION_EDUCATION");
     expect(prog.id).toBe("prog-2024-1-0");
     expect(prog.type).toBe("PREVENTION_EDUCATION");
-    expect(prog.monthlyCost).toBe(BALANCE.PROGRAM_PREVENTION_COST);
+    expect(prog.monthlyCost).toBe(scaleByPopulation(BALANCE.PROGRAM_PREVENTION_COST, state.population));
     expect(prog.status).toBe("ACTIVE");
     expect(prog.startedAt).toBeDefined();
   });

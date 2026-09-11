@@ -2,6 +2,22 @@
 // Estos tipos son independientes de Prisma. El motor recibe y devuelve
 // objetos planos, haciéndolo puro, testeable y serializable.
 
+/**
+ * Posición ideológica en 3 ejes (-100..100): económico (izq-der), social
+ * (progresista-conservador), autoridad (libertario-autoritario). Usado por
+ * Official, Party, Senator, Media y LawCatalog.idealIdeology.
+ *
+ * NOTA: interfaz reconstruida — se usaba en 6 archivos (candidates.ts,
+ * congress.ts, app/actions/{game,turn,congress}.ts) pero faltaba su
+ * declaración en este archivo, rompiendo `npm run build` (type error) desde
+ * antes de esta sesión. No relacionado con el escalado de costos de F0.1.
+ */
+export interface Ideology {
+  economic: number;
+  social: number;
+  authority: number;
+}
+
 export interface GameState {
   countryName: string;
   currentYear: number;
@@ -129,6 +145,23 @@ export interface ActiveLawState {
   lawKey: string;
   activatedAt: string;
   effectsJson: Record<string, unknown>;
+}
+
+/**
+ * Entrada del catálogo global de leyes (LawCatalog — sin gameId, compartido
+ * entre partidas). `cost` y `effectsJson.monthlyCost` están calibrados contra
+ * REFERENCE_POPULATION y se escalan por partida via scaleByPopulation() al
+ * hidratar el estado (KNOWN_ISSUES.md #4).
+ *
+ * NOTA: interfaz reconstruida — ver comentario de `Ideology` más arriba.
+ */
+export interface LawCatalogEntry {
+  key: string;
+  name: string;
+  description: string;
+  effectsJson: Record<string, unknown>;
+  idealIdeology: Ideology;
+  cost: number;
 }
 
 export interface JudicialCaseState {
@@ -360,9 +393,6 @@ export interface TurnOutput {
   mediaCoverages: MediaCoverageData[];
   mediaPolls: MediaPollData[];
   autoProposedLaws: string[];
-}
-  mediaCoverages: MediaCoverageData[];
-  mediaPolls: MediaPollData[];
 }
 
 export interface GameOverResult {

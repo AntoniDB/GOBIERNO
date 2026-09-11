@@ -3,6 +3,7 @@
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
+import { BALANCE, scaleByPopulation } from "@/lib/balance";
 import {
   generateSeed,
   getPresetConfig,
@@ -153,7 +154,9 @@ export async function createInitialGame(
     data: {
       gameId, type: "COMPTROLLER",
       name: "Contraloria General de la Republica",
-      monthlyBudget: 150000000, staff: 30, effectiveness: 40,
+      // Escalado por poblacion (KNOWN_ISSUES.md #4) — antes era 150_000_000 fijo.
+      monthlyBudget: scaleByPopulation(BALANCE.COMPTROLLER_INITIAL_BUDGET, cfg.population),
+      staff: 30, effectiveness: 40,
       autonomyLevel: cfg.regimeMetrics.transparency > 50 ? 70 : 40,
       headOfficialId: contralor.id,
     },

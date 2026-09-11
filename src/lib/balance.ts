@@ -2,6 +2,40 @@
 // Centralizar aquí TODAS las constantes numéricas para facilitar ajustes.
 // Cada sección está documentada con la justificación de las fórmulas.
 
+// ─── Escalado de costos fijos por población (KNOWN_ISSUES.md #4) ────────────
+// Muchos costos fijos de este archivo (organismos, leyes, programas, LRD,
+// contratación de candidatos, compra de afinidad mediática) estaban en USD
+// fijo sin escalar con el tamaño del país. En un preset pequeño representaban
+// un % desproporcionado del presupuesto; en uno grande, eran triviales.
+//
+// REFERENCE_POPULATION = 50M = población de 'estable_democratico', el primer
+// preset y el único calibrado como "estable/desarrollado". Todo costo fijo
+// declarado en BALANCE está calibrado asumiendo esa población: pasado por
+// scaleByPopulation() con population=REFERENCE_POPULATION exacta, el costo
+// vuelve sin cambios — por eso las funciones que llaman a scaleByPopulation
+// pueden dejar `population` como parámetro opcional (default=REFERENCE_POPULATION)
+// sin romper ningún test ni comportamiento existente.
+//
+// NOTA: BALANCE.md y KNOWN_ISSUES.md documentaban una referencia de 10M que no
+// corresponde a ningún preset real (van de 25M a 80M) — corregido a 50M aquí.
+
+/** Población de referencia contra la que están calibrados los costos fijos. */
+export const REFERENCE_POPULATION = 50_000_000;
+
+/**
+ * Escala un costo fijo (USD/mes o USD único) proporcionalmente al tamaño del
+ * país: baseline × (population / REFERENCE_POPULATION). Redondea al millar
+ * más cercano para mantener cifras legibles en la UI ("M$ X.X").
+ */
+export function scaleByPopulation(
+  baseline: number,
+  population: number = REFERENCE_POPULATION,
+): number {
+  if (!population || population <= 0) return baseline;
+  const scaled = baseline * (population / REFERENCE_POPULATION);
+  return Math.round(scaled / 1000) * 1000;
+}
+
 export const BALANCE = {
   // ─── Economía ────────────────────────────────────────────────────────────
   // Ingresos fiscales = poblaciónActiva * ingresoPerCapita * tasaImpositiva
@@ -346,6 +380,13 @@ export const BALANCE = {
   /** Costo extra por cada oficial ACTIVE del mismo rol existente */
   CANDIDATE_HIRE_COST_PER_SAME_ROLE: 50_000,
 
+  // ─── Organismos ──────────────────────────────────────────────────────────
+
+  /** Presupuesto mensual inicial de la Contraloría General, sembrado al crear
+   *  partida (seed-game.ts). Fiscalía Anticorrupción e Inteligencia no tienen
+   *  costo fijo: el jugador los crea con un slider libre (create-organism.tsx). */
+  COMPTROLLER_INITIAL_BUDGET: 150_000_000,
+
   // ─── IA ────────────────────────────────────────────────────────────────
 
   /** Feature flag maestro: si es false, no se muestra ni ejecuta nada de IA */
@@ -467,9 +508,10 @@ export const BALANCE = {
   // ─── Programas operativos (Salud-3A Capa D) ──────────────────────────────
   // Programas persistentes lanzables por el Ministro (sin aprobacion del Senado).
   // Costo mensual descontado del tesoro automaticamente.
-  // Costos calibrados contra pais default 10M (presupuesto Salud 63M/mes):
-  // 3 programas simultaneos ≈ 12% del presupuesto Salud; + terciario ≈ 25%.
-  // NOTA: costos fijos en USD no escalan con poblacion — ver KNOWN_ISSUES.md.
+  // Costos calibrados contra REFERENCE_POPULATION (50M, preset
+  // estable_democratico): 3 programas simultaneos ≈ 12% del presupuesto
+  // Salud; + terciario ≈ 25%. Escalan por poblacion via scaleByPopulation()
+  // en programs.ts:defaultCostFor — ver KNOWN_ISSUES.md #4.
 
   /** Costo mensual: campaña de vacunacion por enfermedad especifica */
   PROGRAM_VACCINATION_COST: 2_000_000,

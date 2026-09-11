@@ -9,7 +9,7 @@
 // Esta infraestructura es generica y reutilizable.
 
 import type { GameState, LongRunningDecisionState, TurnInput } from "./types";
-import { BALANCE } from "../balance";
+import { BALANCE, scaleByPopulation } from "../balance";
 
 /**
  * Avanza todas las LRD activas un mes:
@@ -175,6 +175,7 @@ export function buildHospitalConstructionInput(
   regionId: string,
   level: "primary" | "secondary" | "tertiary",
   regionName: string,
+  population?: number,
 ): {
   type: string;
   name: string;
@@ -186,7 +187,7 @@ export function buildHospitalConstructionInput(
     type: "HOSPITAL_CONSTRUCTION",
     name: `Construcción hospital ${level} — ${regionName}`,
     totalMonths: BALANCE.HOSPITAL_DURATIONS[level],
-    monthlyCost: BALANCE.HOSPITAL_COSTS[level],
+    monthlyCost: scaleByPopulation(BALANCE.HOSPITAL_COSTS[level], population),
     parameters: { regionId, level },
   };
 }
@@ -197,6 +198,7 @@ export function buildHospitalConstructionInput(
 export function buildMedicalResearchInput(
   diseaseIds: string[],
   diseaseNames: string[],
+  population?: number,
 ): {
   type: string;
   name: string;
@@ -208,7 +210,7 @@ export function buildMedicalResearchInput(
     type: "MEDICAL_RESEARCH",
     name: `Investigación médica — ${diseaseNames.join(", ")}`,
     totalMonths: BALANCE.MEDICAL_RESEARCH_DURATION,
-    monthlyCost: BALANCE.MEDICAL_RESEARCH_COST,
+    monthlyCost: scaleByPopulation(BALANCE.MEDICAL_RESEARCH_COST, population),
     parameters: { diseaseIds },
   };
 }

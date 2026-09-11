@@ -16,7 +16,7 @@ import type {
   MediaCoverageData,
   MediaPollData,
 } from "./types";
-import { BALANCE } from "../balance";
+import { BALANCE, scaleByPopulation } from "../balance";
 // ── Funciones del motor (económicas, ministeriales, corrupción, indicadores)
 import { calculateIncome } from "./economy";
 import { calculateExpenses } from "./economy";
@@ -388,10 +388,11 @@ export function processTurn(
             description: `El medio ${medium.name} ha sido restaurado y vuelve a operar libremente.`,
           });
           break;
-        case "buyAffinity":
+        case "buyAffinity": {
           // Siempre se puede comprar afinidad, incluso si el medio esta CENSORED o CLOSED
-          if (newState.treasury >= BALANCE.MEDIA_BUY_AFFINITY_COST) {
-            newState.treasury -= BALANCE.MEDIA_BUY_AFFINITY_COST;
+          const affinityCost = scaleByPopulation(BALANCE.MEDIA_BUY_AFFINITY_COST, newState.population);
+          if (newState.treasury >= affinityCost) {
+            newState.treasury -= affinityCost;
             medium.governmentAffinity = Math.min(
               100,
               medium.governmentAffinity + BALANCE.MEDIA_BUY_AFFINITY_AMOUNT
@@ -404,10 +405,11 @@ export function processTurn(
             allNotifications.push({
               type: "info",
               title: "Afinidad mediatica comprada",
-              description: `Se ha mejorado la afinidad de ${medium.name} mediante incentivos economicos. Costo: M$ ${(BALANCE.MEDIA_BUY_AFFINITY_COST / 1_000_000).toFixed(1)}.`,
+              description: `Se ha mejorado la afinidad de ${medium.name} mediante incentivos economicos. Costo: M$ ${(affinityCost / 1_000_000).toFixed(1)}.`,
             });
           }
           break;
+        }
         case "none":
         default:
           break;
@@ -511,8 +513,8 @@ export function processTurn(
         (o) => o.role === candidate.role && o.status === "ACTIVE"
       ).length;
       const hireCost =
-        BALANCE.CANDIDATE_HIRE_COST_BASE +
-        sameRoleCount * BALANCE.CANDIDATE_HIRE_COST_PER_SAME_ROLE;
+        scaleByPopulation(BALANCE.CANDIDATE_HIRE_COST_BASE, newState.population) +
+        sameRoleCount * scaleByPopulation(BALANCE.CANDIDATE_HIRE_COST_PER_SAME_ROLE, newState.population);
 
       if (newState.treasury >= hireCost) {
         newState.treasury -= hireCost;

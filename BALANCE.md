@@ -163,6 +163,36 @@ Para rebalancear la simulacion:
 
 ---
 
+## Costos fijos escalados por poblacion (F0.1)
+
+Todo costo fijo en USD (organismos, leyes, programas, LRD, contratacion de
+candidatos, compra de afinidad mediatica) esta calibrado contra
+`REFERENCE_POPULATION` (50M — poblacion de `estable_democratico`, el preset
+por defecto) y se escala proporcionalmente via:
+
+```
+scaleByPopulation(baseline, population) = baseline × (population / REFERENCE_POPULATION)
+```
+
+`population` es un parametro **opcional** en las funciones que escalan
+(`defaultCostFor`, `buildHospitalConstructionInput`,
+`buildMedicalResearchInput`, `computeHireCost`): omitirlo devuelve el
+`baseline` sin cambios, exactamente como antes de F0.1. Todo codigo nuevo que
+declare un costo fijo en `balance.ts` debe pasar por `scaleByPopulation` en
+su punto de uso — nunca hardcodear el monto para un pais de tamaño fijo.
+
+**Caso especial — `LawCatalog`:** es una tabla global sin `gameId`, compartida
+entre partidas de distinto tamaño. Su `cost` y `effectsJson.monthlyCost` NO
+se escalan ni se persisten escalados: se escalan al hidratar `GameState` en
+`app/actions/{turn,game}.ts` y al listar el catalogo en
+`app/actions/congress.ts`, usando la poblacion de cada partida en ese momento.
+
+Para ajustar la poblacion de referencia: `BALANCE.md` → sección "Donde
+ajustar" arriba, mas `REFERENCE_POPULATION` en `balance.ts`. Cambiarla
+reescala TODOS los costos fijos del juego de una vez.
+
+---
+
 ## Programas operativos de Salud (Sesion Salud-3A Capa D)
 
 Los programas persistentes los activa el Ministro de Salud sin aprobacion del
@@ -212,9 +242,15 @@ output_mensual = (edu.budget/100) × (edu.efficiency/100) × population × MEDIC
 demanda_mensual = Σ region.beds(level) × MEDICS_PER_BED
 ```
 
-Calibrado: pais promedio (10M pop, edu 16%/60%, red 3.800 beds → demanda 760)
-produce 912 medicos → superavit +20% (margen comodo). Educacion abandonada
-(2%/20%) produce 38 → factor operativo floor (5%). Ver `medical-professionals.ts`.
+Calibrado: pais ilustrativo de 10M pop (edu 16%/60%, red 3.800 beds → demanda
+760) produce 912 medicos → superavit +20% (margen comodo). Educacion
+abandonada (2%/20%) produce 38 → factor operativo floor (5%). Ver
+`medical-professionals.ts`.
+
+> NOTA: 10M es una cifra ilustrativa del ejemplo, no corresponde a ningun
+> preset real (van de 25M a 80M — ver `game-factory.ts:getPresetConfig`).
+> Este factor SÍ escala con `population` naturalmente (es per-cápita), a
+> diferencia de los costos fijos de F0.1 — ver KNOWN_ISSUES.md #4.
 
 Para ajustar:
 - `MEDICAL_PROFESSIONALS_FACTOR` (0.00095): subir si quieres mas mdcs en promedio

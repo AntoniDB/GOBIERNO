@@ -4,6 +4,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
+import { scaleByPopulation } from "@/lib/balance";
 import type {
   GameState,
   RegimeMetricsState,
@@ -65,12 +66,13 @@ function buildGameState(
   latestSnapshot: MonthSnapshotData | null,
   lawCatalogMap: Map<string, LawCatalogEntry>,
 ): GameState {
+  const population = latestSnapshot?.population ?? DEFAULT_POPULATION;
   return {
     countryName: game.countryName,
     currentYear: game.currentYear,
     currentMonth: game.currentMonth,
     treasury: latestSnapshot?.treasury ?? DEFAULT_TREASURY,
-    population: latestSnapshot?.population ?? DEFAULT_POPULATION,
+    population,
     gdp: latestSnapshot?.gdp ?? 0,
     povertyRate: latestSnapshot?.povertyRate ?? 0,
     unemploymentRate: latestSnapshot?.unemploymentRate ?? 0,
@@ -129,11 +131,18 @@ function buildGameState(
     })),
     activeLaws: game.activeLaws.map((al: Record<string, unknown>) => {
       const cat = lawCatalogMap.get(al.lawKey as string);
+      // LawCatalog es global (sin gameId): sus costos estan calibrados contra
+      // REFERENCE_POPULATION y se escalan aqui a la poblacion de ESTA partida
+      // (KNOWN_ISSUES.md #4). Nunca se persisten escalados.
+      const effectsJson = { ...(cat?.effectsJson ?? {}) } as Record<string, unknown>;
+      if (typeof effectsJson.monthlyCost === "number") {
+        effectsJson.monthlyCost = scaleByPopulation(effectsJson.monthlyCost, population);
+      }
       return {
         id: al.id as string,
         lawKey: al.lawKey as string,
         activatedAt: (al.activatedAt as Date).toISOString(),
-        effectsJson: (cat?.effectsJson ?? {}) as Record<string, unknown>,
+        effectsJson,
       };
     }),
     judicialCases: game.judicialCases.map((jc: Record<string, unknown>) => ({
