@@ -159,6 +159,21 @@ const EDUCATION_PROGRAM_TYPES = [
   { type: "TEACHER_TRAINING", label: "Formación docente" },
 ] as const;
 
+const SECTOR_LABEL: Record<string, string> = {
+  PRIMARY: "Primario",
+  INDUSTRIAL: "Industrial",
+  SERVICES: "Servicios",
+};
+
+/** F3.2: programas reales de Economía, uno por sector (mismo patrón de
+ *  Educación) — cada uno sube la productividad de su sector en el catálogo
+ *  persistente `economicSectors`, nunca campos transitorios recalculados. */
+const ECONOMY_PROGRAM_TYPES = [
+  { type: "EMPLOYMENT_PLAN", label: "Plan de empleo (sector primario)" },
+  { type: "SME_CREDIT", label: "Crédito a PyMEs (sector industrial)" },
+  { type: "EXPORT_PROMOTION", label: "Promoción de exportaciones (servicios)" },
+] as const;
+
 function EducationDecisions({
   subDecisions,
   onChange,
@@ -271,6 +286,15 @@ function EconomyDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const economicSectors = gameState?.economicSectors ?? [];
+  const economyPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "ECONOMY",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -298,6 +322,38 @@ function EconomyDecisions({
         leftLabel="Proteccionismo"
         rightLabel="Apertura total"
       />
+
+      {economicSectors.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por sector</Label>
+          {economicSectors.map((sec) => (
+            <div key={sec.sector} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{SECTOR_LABEL[sec.sector] ?? sec.sector}</span>
+              <span className="tabular-nums">
+                Productividad {sec.productivity.toFixed(0)} · Participación PIB {sec.outputShare.toFixed(1)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {ECONOMY_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = economyPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

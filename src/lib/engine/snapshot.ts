@@ -13,10 +13,9 @@ import {
   calculateFoodSecurity,
   calculateCrime,
   calculateGini,
-  calculateInflationSimple,
 } from "./indicators";
-import { calculateGDP } from "./economy";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
+import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -47,9 +46,13 @@ export function createMonthSnapshot(
   const crimeRate = calculateCrime(state);
   // F3.1: agregado del catálogo por nivel, no el legacy eficiencia×presupuesto.
   const educationLevel = calculateAggregateEducationLevel(updateEducationLevels(state));
-  const inflation = calculateInflationSimple(state);
   const gini = calculateGini(state, state.activeLaws);
-  const gdp = calculateGDP(state);
+  // F3.2: catálogo de sectores recalculado fresco (mismo motivo que
+  // educationLevel arriba) y modelo monetario (tasa de interés + Banco
+  // Central) en vez del legacy solo-deficit-fiscal.
+  const freshSectors = updateEconomicSectors(state);
+  const gdp = calculateGDPWithSectors(state, freshSectors);
+  const inflation = calculateInflationWithMonetaryModel(state);
 
   // ── Aprobación general ─────────────────────────────────────────────────
   const approval = calculateGeneralApproval(state, eventsThisMonth);

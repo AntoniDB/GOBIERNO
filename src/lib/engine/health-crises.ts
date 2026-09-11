@@ -11,6 +11,7 @@ import { calculateNationalSaturationMortality } from "./indicators";
 import { isMedicationShortage, calculateImportCoverage } from "./trade";
 import { BALANCE } from "../balance";
 import { EDUCATION_CRISIS_DETECTORS } from "./education";
+import { ECONOMY_CRISIS_DETECTORS } from "./economic-sectors";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -536,4 +537,5 @@ export const HEALTH_CRISIS_DETECTORS: CrisisDetector[] = [
 export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   HEALTH: HEALTH_CRISIS_DETECTORS,
   EDUCATION: EDUCATION_CRISIS_DETECTORS,
+  ECONOMY: ECONOMY_CRISIS_DETECTORS,
 };

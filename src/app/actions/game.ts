@@ -60,6 +60,7 @@ async function fetchGameData(gameId: string) {
       tradeFlows: true,
       pendingDecisions: true,
       educationLevels: true,
+      economicSectors: true,
     },
   });
 }
@@ -323,6 +324,12 @@ function buildGameState(
       dropoutRate: l.dropoutRate as number,
       completionRate: l.completionRate as number,
       qualityIndex: l.qualityIndex as number,
+    })),
+    economicSectors: (game.economicSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "PRIMARY" | "INDUSTRIAL" | "SERVICES",
+      productivity: s.productivity as number,
+      outputShare: s.outputShare as number,
     })),
   };
 }

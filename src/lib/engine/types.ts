@@ -63,6 +63,7 @@ export interface GameState {
   totalExports: number;
   pendingDecisions: PendingDecisionState[];
   educationLevels: EducationLevelState[];
+  economicSectors: EconomicSectorState[];
 }
 
 /**
@@ -77,6 +78,19 @@ export interface EducationLevelState {
   dropoutRate: number;
   completionRate: number;
   qualityIndex: number;
+}
+
+/**
+ * Catálogo de sectores económicos (F3.2). Reemplaza al PIB agregado (solo
+ * eficiencia×presupuesto) por un desglose real por sector — cada uno
+ * responde distinto a `politicaIndustrial` (INDUSTRIAL con proteccionismo,
+ * SERVICES con apertura).
+ */
+export interface EconomicSectorState {
+  id: string;
+  sector: "PRIMARY" | "INDUSTRIAL" | "SERVICES";
+  productivity: number;
+  outputShare: number;
 }
 
 /**

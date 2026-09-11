@@ -121,6 +121,8 @@ enum EventType {
   MEDICAL_BREAKTHROUGH
   TEACHER_STRIKE
   BRAIN_DRAIN
+  CAPITAL_FLIGHT
+  BANK_RUN
 }
 
 enum TradeGoodCategory {
@@ -167,6 +169,9 @@ enum ProgramType {
   SCHOLARSHIP_PROGRAM
   LITERACY_CAMPAIGN
   TEACHER_TRAINING
+  EMPLOYMENT_PLAN
+  SME_CREDIT
+  EXPORT_PROMOTION
 }
 
 enum ProgramStatus {
@@ -231,6 +236,7 @@ model Game {
   tradeFlows    TradeFlow[]
   pendingDecisions PendingDecision[]
   educationLevels  EducationLevel[]
+  economicSectors  EconomicSector[]
 
   @@index([userId])
   @@index([status])
@@ -630,6 +636,27 @@ model EducationLevel {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, level])
+  @@index([gameId])
+}
+
+// ─── Catálogo de sectores económicos (F3.2) ──────────────────────────────────
+// Sustituye al PIB agregado (solo eficiencia×presupuesto) por un desglose
+// por sector, cada uno respondiendo distinto a `politicaIndustrial`: el
+// sector INDUSTRIAL crece con proteccionismo, SERVICES con apertura.
+model EconomicSector {
+  id           String @id @default(uuid())
+  gameId       String
+  /// "PRIMARY" | "INDUSTRIAL" | "SERVICES"
+  sector       String
+  /// Productividad 0-100: f(eficiencia del ministerio, politicaIndustrial)
+  productivity Float  @default(50)
+  /// % del PIB que aporta este sector (suma 100, migra hacia el reparto
+  /// proporcional a la productividad relativa, no se fija directamente)
+  outputShare  Float  @default(33.33)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, sector])
   @@index([gameId])
 }
 

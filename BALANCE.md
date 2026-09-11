@@ -215,6 +215,85 @@ si Educación resulta elegida.
 
 ---
 
+## Ministerio de Economía — núcleo común (F3.2, sept 2026)
+
+Segundo ministerio profundizado con el patrón de registros. Antes de F3.2,
+`gdp`/`inflation` eran fórmulas agregadas (`economy.ts:calculateGDP`,
+`calculateInflationSimple`) que no distinguían sectores productivos, y el
+organismo `CENTRAL_BANK` existía en el esquema **sin ninguna lógica que lo
+leyera** — confirmado por grep antes de empezar la sesión. `PHASE2.md` §7
+pedía resolver el modelo monetario; se adelantó a esta sesión en vez de
+Fase 5, aprovechando que Economía ya estaba en el orden de la Fase 3.
+
+**Las 4 piezas** (`src/lib/engine/economic-sectors.ts`):
+
+1. **Catálogo — `EconomicSector`** (PRIMARY/INDUSTRIAL/SERVICES):
+   ```
+   productividad_sector = ECONOMY_SECTOR_BASE
+     + ECONOMY_SECTOR_FACTOR × ministryImpact × policyModifier(sector, politicaIndustrial)
+     - penalidadCrisisActiva
+   outputShare_sector   → converge a un reparto proporcional a la
+                          productividad relativa, con ECONOMY_SHARE_DRIFT_RATE
+                          (5%/mes) para que no salte de golpe en un turno
+   gdp = calculateGDPWithSectors(state)  → pondera cada outputShare por su
+                                            productividad (factor 0-1)
+   ```
+   `politicaIndustrial` (0=proteccionismo, 100=apertura) ya existía como
+   slider sin efecto; ahora sube INDUSTRIAL cerca de 0 y SERVICES cerca de
+   100, simétrico alrededor del neutral (50). Con reparto neutral y sin
+   crisis activas, converge al mismo orden de magnitud que el cálculo
+   legacy — mismo criterio de continuidad que Educación.
+
+2. **Modelo monetario** — resuelve `PHASE2.md` §7 y el organismo
+   `CENTRAL_BANK` huérfano:
+   ```
+   dampingTasaInteres = 1 - (tasaInteres - ECONOMY_NEUTRAL_INTEREST_RATE)
+                             × ECONOMY_INTEREST_RATE_DAMPING_FACTOR
+   dampingBancoCentral = 1 - autonomyLevel/100 × effectiveness/100
+                             × ECONOMY_CENTRAL_BANK_DAMPING_FACTOR
+   inflation = clamp(inflationBase × dampingTasaInteres × dampingBancoCentral,
+                      ECONOMY_INFLATION_DAMPING_MIN, ECONOMY_INFLATION_DAMPING_MAX) × base
+   ```
+   Sin `CENTRAL_BANK` en `organisms`, `dampingBancoCentral = 1.0` (sin
+   cambio de comportamiento respecto a antes de F3.2) — mismo criterio de
+   fallback que `resource-balance.ts` usa para ministerios sin perfil.
+
+3. **Programas** — `EMPLOYMENT_PLAN`, `SME_CREDIT`, `EXPORT_PROMOTION`, uno
+   por sector (PRIMARY/INDUSTRIAL/SERVICES respectivamente), cada uno sube
+   `productivity` de su sector hacia un tope. **Decisión de diseño
+   importante:** el diseño original de `EMPLOYMENT_PLAN` decrementaba
+   `state.unemploymentRate` directamente; se descartó *antes* de escribirlo
+   por el mismo bug documentado dos veces en `ISSUES.md` — PASO 4c
+   (programas) corre antes de PASO 8 (indicadores desde cero), así que
+   cualquier programa que toque un campo transitorio recalculado
+   (`unemploymentRate`, `gdp`, `inflation`, `educationLevel`) queda borrado
+   ese mismo turno. Los 3 programas de Economía tocan en cambio el campo
+   PERSISTENTE `EconomicSector.productivity`, que PASO 8 **lee** para
+   recalcular `gdp` — nunca lo sobrescribe. Confirmado con Antonio vía
+   pregunta directa antes de implementar (ver commit F3.2).
+
+4. **Recursos** — Economía produce `industrial_output`
+   (`INDUSTRIAL.productivity × INDUSTRIAL.outputShare × ECONOMY_INDUSTRIAL_OUTPUT_FACTOR`),
+   sin consumidor todavía — se acumula a la espera de Infraestructura
+   (Fase 5), igual que `engineers` (Educación) espera a Economía-3/Infraestructura.
+
+5. **Crisis** — `CAPITAL_FLIGHT` (inflación alta + transparencia baja →
+   penalidad temporal de productividad, con duración en meses) y
+   `BANK_RUN` (inflación muy alta + Banco Central débil/ausente →
+   descuento inmediato de tesorería y penalidad a SERVICES, sin duración:
+   el golpe es puntual, no una racha).
+
+**Ajustar:** todas las constantes viven en el bloque "Sectores económicos y
+modelo monetario (F3.2...)" de `balance.ts`, agrupadas por sub-sistema
+(catálogo, monetario, programas, crisis).
+
+**Fuera de alcance de F3.2** (documentado, no implementado): LRD propios
+(planes de desarrollo sectorial plurianuales) y desglose regional del
+catálogo — mismo criterio que Educación, quedan para Fase 4 si Economía
+resulta elegida.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

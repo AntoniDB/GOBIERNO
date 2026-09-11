@@ -28,6 +28,11 @@ import {
   applyLiteracyCampaign,
   applyTeacherTrainingProgram,
 } from "./education";
+import {
+  applyEmploymentPlanBonus,
+  applySmeCreditProgram,
+  applyExportPromotionProgram,
+} from "./economic-sectors";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -105,6 +110,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Formación docente",
     baseCost: BALANCE.PROGRAM_TEACHER_TRAINING_COST,
     applyEffect: (state) => applyTeacherTrainingProgram(state),
+  },
+  // F3.2 — Ministerio de Economía
+  EMPLOYMENT_PLAN: {
+    ministryKey: "ECONOMY",
+    label: () => "Plan de empleo",
+    baseCost: BALANCE.PROGRAM_EMPLOYMENT_PLAN_COST,
+    applyEffect: (state) => applyEmploymentPlanBonus(state),
+  },
+  SME_CREDIT: {
+    ministryKey: "ECONOMY",
+    label: () => "Crédito a PyMEs",
+    baseCost: BALANCE.PROGRAM_SME_CREDIT_COST,
+    applyEffect: (state) => applySmeCreditProgram(state),
+  },
+  EXPORT_PROMOTION: {
+    ministryKey: "ECONOMY",
+    label: () => "Promoción de exportaciones",
+    baseCost: BALANCE.PROGRAM_EXPORT_PROMOTION_COST,
+    applyEffect: (state) => applyExportPromotionProgram(state),
   },
 };
 

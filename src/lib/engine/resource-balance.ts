@@ -21,6 +21,7 @@ import type { GameState, MinistryState, ResourceStockState } from "./types";
 import { BALANCE } from "../balance";
 import { calculateMedicalProduction, calculateMedicalDemand } from "./medical-professionals";
 import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerProduction } from "./education";
+import { calculateIndustrialOutputProduction } from "./economic-sectors";
 
 export interface ResourceType {
   key: string;
@@ -66,9 +67,18 @@ export interface ResourceProfile {
  * nuevas es añadir entradas aqui, no reescribir calculateResourceFlows.
  *
  * TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
- * TODO Economia-3: ECONOMY produce industrial_output
  */
 export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
+  ECONOMY: [
+    {
+      // F3.2: sin consumidor todavia — se acumula a la espera de
+      // Defensa-3/Infraestructura, igual que engineers antes de Economia.
+      key: "industrial_output",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateIndustrialOutputProduction(state),
+      consumptionMode: "fixed",
+    },
+  ],
   EDUCATION: [
     {
       key: "medical_professionals",

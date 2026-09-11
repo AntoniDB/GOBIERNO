@@ -326,13 +326,12 @@ export function generateMinistries(): MinistryData[] {
  * de cada ministerio (ej: Salud-3 producira medical_professionals).
  */
 export function generateMinistryResources(): Record<string, { produced: Record<string, number>; consumed: Record<string, number> }> {
-  // Salud-3 (HEALTH/EDUCATION → medical_professionals) y F3.1 (EDUCATION →
-  // teachers/engineers) ya no necesitan entrada aqui — declaran
-  // productionMode/consumptionMode "computed" directo en
-  // MINISTRY_RESOURCE_PROFILES (resource-balance.ts), sin pasar por el
-  // fallback de valores fijos que lee esta funcion.
+  // Salud-3 (HEALTH/EDUCATION → medical_professionals), F3.1 (EDUCATION →
+  // teachers/engineers) y F3.2 (ECONOMY → industrial_output) ya no
+  // necesitan entrada aqui — declaran productionMode/consumptionMode
+  // "computed" directo en MINISTRY_RESOURCE_PROFILES (resource-balance.ts),
+  // sin pasar por el fallback de valores fijos que lee esta funcion.
   // TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
-  // TODO Economia-3: ECONOMY produce industrial_output
   return {};
 }
 
@@ -611,6 +610,30 @@ export function generateEducationLevels(cfg: PresetConfig): EducationLevelSeed[]
     { ...seed(60, 0), level: "PRIMARY" },
     { ...seed(55, 5), level: "SECONDARY" },
     { ...seed(50, 12), level: "TERTIARY" },
+  ];
+}
+
+// ─── Catálogo de sectores económicos (F3.2) ────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateEconomicSectors (economic-sectors.ts) segun politicaIndustrial y la
+// eficiencia real del ministerio.
+
+export interface EconomicSectorSeed {
+  sector: "PRIMARY" | "INDUSTRIAL" | "SERVICES";
+  productivity: number;
+  outputShare: number;
+}
+
+export function generateEconomicSectors(cfg: PresetConfig): EconomicSectorSeed[] {
+  // Paises con mas desempleo/pobreza arrancan con menor productividad,
+  // mas marcada en INDUSTRIAL/SERVICES (sectores de economia desarrollada)
+  // que en PRIMARY (subsistencia, mas resistente a la crisis).
+  const developmentPenalty = cfg.unemploymentRate * 0.8 + cfg.povertyRate * 0.3;
+
+  return [
+    { sector: "PRIMARY", productivity: Math.max(20, Math.round(55 - developmentPenalty * 0.3)), outputShare: 40 },
+    { sector: "INDUSTRIAL", productivity: Math.max(15, Math.round(50 - developmentPenalty * 0.6)), outputShare: 35 },
+    { sector: "SERVICES", productivity: Math.max(15, Math.round(45 - developmentPenalty * 0.7)), outputShare: 25 },
   ];
 }
 

@@ -18,6 +18,7 @@ import {
   DISEASE_CATALOG,
   generateTradeGoodsAndFlows,
   generateEducationLevels,
+  generateEconomicSectors,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -247,6 +248,12 @@ export async function createInitialGame(
   const educationLevelData = generateEducationLevels(cfg);
   for (const lvl of educationLevelData) {
     await prismaClient.educationLevel.create({ data: { gameId, ...lvl } });
+  }
+
+  // ── Sectores económicos (F3.2) ───────────────────────────────────────
+  const economicSectorData = generateEconomicSectors(cfg);
+  for (const sec of economicSectorData) {
+    await prismaClient.economicSector.create({ data: { gameId, ...sec } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

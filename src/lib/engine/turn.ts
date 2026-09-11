@@ -21,7 +21,6 @@ import { BALANCE, scaleByPopulation } from "../balance";
 import { calculateIncome } from "./economy";
 import { calculateExpenses } from "./economy";
 import { calculateTreasury } from "./economy";
-import { calculateGDP } from "./economy";
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
 import { updateOfficialCorruption } from "./corruption";
 import { calculateGlobalCorruption } from "./corruption";
@@ -33,7 +32,6 @@ import {
   calculateFoodSecurity,
   calculateCrime,
   calculateGini,
-  calculateInflationSimple,
   calculateSocialMobility,
   calculateLifeExpectancy,
 } from "./indicators";
@@ -63,6 +61,7 @@ import {
 import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
+import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -709,8 +708,13 @@ export function processTurn(
   // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
   newState.educationLevels = updateEducationLevels(newState);
   newState.educationLevel = calculateAggregateEducationLevel(newState.educationLevels);
-  newState.inflation = calculateInflationSimple(newState);
-  newState.gdp = calculateGDP(newState);
+  // F3.2: catálogo de sectores reemplaza al PIB agregado legacy; la
+  // inflación pasa a considerar tasa de interés y Banco Central (modelo
+  // monetario, PHASE2.md §7). economicSectors debe actualizarse ANTES de
+  // GDP/inflación porque ambas leen el catálogo fresco.
+  newState.economicSectors = updateEconomicSectors(newState);
+  newState.inflation = calculateInflationWithMonetaryModel(newState);
+  newState.gdp = calculateGDPWithSectors(newState);
 
   // Esperanza de vida: se calcula a partir de los indicadores ya frescos
   newState.lifeExpectancy = calculateLifeExpectancy(newState);

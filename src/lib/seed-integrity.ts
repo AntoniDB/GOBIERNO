@@ -16,21 +16,23 @@ import {
   DISEASE_CATALOG,
   generateTradeGoodsAndFlows,
   generateEducationLevels,
+  generateEconomicSectors,
   getPresetConfig,
 } from "@/lib/game-factory";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
 
 /**
- * Siembra en `gameId` cualquier entidad de las capas Salud-3A/3B/F3.1 que
- * falte. Seguro de llamar en cada carga de partida: si ya existen
+ * Siembra en `gameId` cualquier entidad de las capas Salud-3A/3B/F3.1/F3.2
+ * que falte. Seguro de llamar en cada carga de partida: si ya existen
  * registros, no hace nada. No lanza si `gameId` no existe (los COUNT
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
+    prisma.economicSector.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -43,16 +45,15 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     });
     await seedTradeGoods(gameId, game?.population ?? 10_000_000);
   }
-  if (educationLevelCount === 0) {
+  if (educationLevelCount === 0 || economicSectorCount === 0) {
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       select: { preset: true, difficulty: true },
     });
-    await seedEducationLevels(
-      gameId,
-      (game?.preset as PresetKey) ?? "estable_democratico",
-      (game?.difficulty as Difficulty) ?? "normal",
-    );
+    const preset = (game?.preset as PresetKey) ?? "estable_democratico";
+    const difficulty = (game?.difficulty as Difficulty) ?? "normal";
+    if (educationLevelCount === 0) await seedEducationLevels(gameId, preset, difficulty);
+    if (economicSectorCount === 0) await seedEconomicSectors(gameId, preset, difficulty);
   }
 }
 
@@ -88,6 +89,18 @@ async function seedEducationLevels(
   const levels = generateEducationLevels(cfg);
   for (const lvl of levels) {
     await prisma.educationLevel.create({ data: { gameId, ...lvl } });
+  }
+}
+
+async function seedEconomicSectors(
+  gameId: string,
+  preset: PresetKey,
+  difficulty: Difficulty,
+): Promise<void> {
+  const cfg = getPresetConfig(preset, difficulty);
+  const sectors = generateEconomicSectors(cfg);
+  for (const sec of sectors) {
+    await prisma.economicSector.create({ data: { gameId, ...sec } });
   }
 }
 

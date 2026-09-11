@@ -277,6 +277,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       completionRate: l.completionRate as number,
       qualityIndex: l.qualityIndex as number,
     })),
+    economicSectors: (game.economicSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "PRIMARY" | "INDUSTRIAL" | "SERVICES",
+      productivity: s.productivity as number,
+      outputShare: s.outputShare as number,
+    })),
   };
 }
 
@@ -306,6 +312,7 @@ async function fetchGameData(gameId: string) {
       tradeFlows: true,
       pendingDecisions: true,
       educationLevels: true,
+      economicSectors: true,
     },
   });
 }
@@ -785,6 +792,24 @@ export async function advanceMonth(
           dropoutRate: lvl.dropoutRate,
           completionRate: lvl.completionRate,
           qualityIndex: lvl.qualityIndex,
+        },
+      });
+    }
+
+    // l. Sectores económicos (F3.2): mismo patron de upsert que EducationLevel.
+    for (const sec of newState.economicSectors ?? []) {
+      await tx.economicSector.upsert({
+        where: { gameId_sector: { gameId, sector: sec.sector } },
+        create: {
+          id: sec.id.startsWith("econ-sector-") ? undefined : sec.id,
+          gameId,
+          sector: sec.sector,
+          productivity: sec.productivity,
+          outputShare: sec.outputShare,
+        },
+        update: {
+          productivity: sec.productivity,
+          outputShare: sec.outputShare,
         },
       });
     }

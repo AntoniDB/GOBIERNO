@@ -77,7 +77,7 @@ describe("calculateResourceFlows", () => {
   it("calcula produccion desde los ministerios con eficiencia (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        key: "ECONOMY",
+        key: "AGRICULTURE",
         efficiency: 80,
         producedResources: { industrial_output: 10 },
       }),
@@ -90,7 +90,7 @@ describe("calculateResourceFlows", () => {
   it("calcula consumo desde los ministerios (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        key: "ECONOMY",
+        key: "AGRICULTURE",
         consumedResources: { industrial_output: 15, infrastructure_capacity: 5 },
       }),
     ];
@@ -102,14 +102,14 @@ describe("calculateResourceFlows", () => {
   it("suma produccion de multiples ministerios (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        id: "min-econ1",
-        key: "ECONOMY",
+        id: "min-agro1",
+        key: "AGRICULTURE",
         efficiency: 100,
         producedResources: { teachers: 20 },
       }),
       crearMinisterio({
-        id: "min-econ2",
-        key: "ECONOMY",
+        id: "min-agro2",
+        key: "AGRICULTURE",
         efficiency: 50,
         producedResources: { medical_professionals: 10 },
       }),
@@ -276,8 +276,8 @@ describe("processResourceBalance", () => {
     const state = crearEstadoBase({
       ministries: [
         crearMinisterio({
-          id: "min-econ-prod",
-          key: "ECONOMY",
+          id: "min-agro-prod",
+          key: "AGRICULTURE",
           efficiency: 100,
           producedResources: { teachers: 50 },
         }),

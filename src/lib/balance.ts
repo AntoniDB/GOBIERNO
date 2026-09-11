@@ -754,6 +754,99 @@ export const BALANCE = {
   BRAIN_DRAIN_APPROVAL_THRESHOLD: 30,        // aprobacion general maxima para arriesgar fuga
   BRAIN_DRAIN_BASE_PROB: 0.04,               // probabilidad base mensual bajo el umbral
   BRAIN_DRAIN_STOCK_LOSS_RATIO: 0.25,        // % del stock de engineers/teachers que emigra
+
+  // ─── Catálogo de sectores económicos (F3.2, núcleo común Fase 3) ──────────
+  // productivity_sector = ECONOMY_SECTOR_BASE
+  //   + ECONOMY_SECTOR_FACTOR × ministryImpact × policyModifier(sector)
+  // policyModifier depende de politicaIndustrial (0=proteccionismo,
+  // 100=apertura): INDUSTRIAL crece con proteccionismo, SERVICES con
+  // apertura, PRIMARY es neutral (mas ligado a Agricultura-3, futuro).
+  // outputShare migra lentamente hacia el reparto proporcional a la
+  // productividad relativa — no se fija directamente.
+
+  ECONOMY_SECTOR_BASE: 30,
+  ECONOMY_SECTOR_FACTOR: 0.5,
+  /** Reparto igualitario de referencia: 100/3 sectores */
+  ECONOMY_SECTOR_SHARE_BASELINE: 33.33,
+
+  /** Cuanto sube productividad INDUSTRIAL por cada punto de proteccionismo (politicaIndustrial < 50) */
+  ECONOMY_PROTECTIONISM_INDUSTRIAL_BONUS: 0.3,
+  /** Cuanto sube productividad SERVICES por cada punto de apertura (politicaIndustrial > 50) */
+  ECONOMY_OPENNESS_SERVICES_BONUS: 0.3,
+
+  /** Velocidad mensual de migracion de outputShare hacia el reparto por productividad */
+  ECONOMY_SHARE_DRIFT_RATE: 0.05,
+
+  // ─── Modelo monetario (F3.2, PHASE2.md §7) ────────────────────────────────
+  // inflacion_final = calculateInflation(deficit) × interestDamping × bankDamping
+  // Antes calculateInflationSimple usaba SOLO deficit fiscal — tasaInteres y
+  // el organismo CENTRAL_BANK (creable desde Justicia) no tenian ningun
+  // efecto economico, solo un ajuste cosmetico de powerConcentration al
+  // disolverlo.
+
+  /** Tasa de interes neutral: ni frena ni acelera inflacion (default UI: 5%) */
+  ECONOMY_NEUTRAL_INTEREST_RATE: 5,
+  /** Cuanto amortigua/acelera la inflacion cada punto de tasa por encima/debajo de la neutral */
+  ECONOMY_INTEREST_RATE_DAMPING_FACTOR: 0.04,
+  /** Cuanto amortigua la inflacion un Banco Central autonomo y efectivo (autonomyLevel × effectiveness = 1.0) */
+  ECONOMY_CENTRAL_BANK_DAMPING_FACTOR: 0.4,
+  /** El damping combinado nunca duplica ni anula mas de la mitad la inflacion base */
+  ECONOMY_INFLATION_DAMPING_MIN: 0.5,
+  ECONOMY_INFLATION_DAMPING_MAX: 1.5,
+
+  // ─── Programas operativos de Economía (F3.2) ──────────────────────────────
+
+  /** Costo mensual: plan de empleo publico en el sector primario (sube productividad PRIMARY) */
+  PROGRAM_EMPLOYMENT_PLAN_COST: 6_000_000,
+  /** Costo mensual: credito a PyMEs (sube productividad INDUSTRIAL) */
+  PROGRAM_SME_CREDIT_COST: 5_000_000,
+  /** Costo mensual: promocion de exportaciones (sube productividad SERVICES) */
+  PROGRAM_EXPORT_PROMOTION_COST: 4_500_000,
+
+  // NOTA: los 3 programas tocan `EconomicSector.productivity` (catalogo
+  // persistente), NUNCA `unemploymentRate`/`gdp` directamente — esos campos
+  // se RECALCULAN desde cero en PASO 8 del motor a partir del catalogo, asi
+  // que cualquier programa que los tocara directamente en PASO 4c perderia
+  // su efecto al llegar a PASO 8 (mismo patron de bug que los postmortems
+  // de ISSUES.md). Por eso "plan de empleo" sube PRIMARY en vez de bajar
+  // unemploymentRate — completa la simetria PRIMARY/INDUSTRIAL/SERVICES.
+
+  /** Aumento de productivity PRIMARY por mes mientras EMPLOYMENT_PLAN este activo (pp) */
+  EMPLOYMENT_PLAN_PRODUCTIVITY_INCREASE: 0.8,
+  EMPLOYMENT_PLAN_PRODUCTIVITY_MAX: 90,
+
+  /** Aumento de productivity INDUSTRIAL por mes mientras SME_CREDIT este activo (pp) */
+  SME_CREDIT_PRODUCTIVITY_INCREASE: 0.8,
+  SME_CREDIT_PRODUCTIVITY_MAX: 90,
+
+  /** Aumento de productivity SERVICES por mes mientras EXPORT_PROMOTION este activo (pp) */
+  EXPORT_PROMOTION_PRODUCTIVITY_INCREASE: 0.8,
+  EXPORT_PROMOTION_PRODUCTIVITY_MAX: 90,
+
+  // ─── Produccion de industrial_output (F3.2) ───────────────────────────────
+  // output = (productivityIndustrial/100) × (outputShareIndustrial/100) ×
+  //          (efficiency/100) × population × factor
+  // Sin consumidor todavia — se acumula a la espera de Defensa-3/Infraestructura.
+  INDUSTRIAL_OUTPUT_FACTOR: 0.0005,
+
+  // ─── Crisis económicas (F3.2) ──────────────────────────────────────────────
+
+  // Crisis 1: Fuga de capitales (CAPITAL_FLIGHT) — inflacion alta + baja
+  // transparencia. Penaliza productividad de los 3 sectores temporalmente
+  // (mismo patron de remainingMonths que TEACHER_STRIKE).
+  CAPITAL_FLIGHT_INFLATION_THRESHOLD: 15,
+  CAPITAL_FLIGHT_TRANSPARENCY_THRESHOLD: 35,
+  CAPITAL_FLIGHT_BASE_PROB: 0.05,
+  CAPITAL_FLIGHT_PRODUCTIVITY_PENALTY: 12,
+  CAPITAL_FLIGHT_DURATION_MONTHS: 3,
+
+  // Crisis 2: Corrida bancaria (BANK_RUN) — inflacion muy alta + Banco
+  // Central debil o inexistente. Efecto inmediato (sin duracion): golpe de
+  // tesoreria + caida puntual de productividad financiera (SERVICES).
+  BANK_RUN_INFLATION_THRESHOLD: 25,
+  BANK_RUN_BASE_PROB: 0.04,
+  BANK_RUN_TREASURY_LOSS_RATIO: 0.05,
+  BANK_RUN_SERVICES_PRODUCTIVITY_PENALTY: 15,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;
