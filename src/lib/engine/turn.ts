@@ -62,6 +62,7 @@ import {
   type CrisisContext,
 } from "./health-crises";
 import { detectNewPendingDecisions } from "./crisis-decisions";
+import { runLegislativeElection } from "./legislative-elections";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -1093,6 +1094,50 @@ export function processTurn(
         newState.events.push(electionEvent);
         allNewEvents.push(electionEvent);
       }
+    }
+  }
+
+  // Elecciones legislativas (F2.2, SPEC §4.2): recompone el Congreso cada
+  // SENATE_ELECTION_CYCLE_YEARS. Independiente de las presidenciales
+  // (default 5 años) — pueden coincidir o no en el mismo mes. Antes de F2.2
+  // las bancas se generaban una vez al crear la partida y nunca cambiaban.
+  if (!gameOver) {
+    const totalMonths = (newState.currentYear - 1) * 12 + newState.currentMonth;
+    const legislativeCycleMonths = BALANCE.SENATE_ELECTION_CYCLE_YEARS * 12;
+    if (totalMonths > 0 && totalMonths % legislativeCycleMonths === 0 && newState.currentMonth === 0) {
+      const legislativeResult = runLegislativeElection(
+        newState.parties,
+        newState.senators,
+        postApproval,
+        rng,
+        `${newState.currentYear}-${newState.currentMonth}`,
+      );
+      newState.parties = legislativeResult.parties;
+      newState.senators = legislativeResult.senators;
+
+      const winner = legislativeResult.parties.find((p) => p.id === legislativeResult.winningPartyId);
+      const winnerLabel = winner
+        ? `${winner.name} obtiene la mayor bancada con ${winner.seatsLower + winner.seatsUpper} escaños combinados.`
+        : "Se han celebrado elecciones legislativas.";
+
+      allNotifications.push({
+        type: "info",
+        title: "Elecciones legislativas",
+        description: `Se han celebrado elecciones legislativas. ${winnerLabel}`,
+      });
+
+      const legislativeElectionEvent = {
+        id: `legislative-election-${newState.currentYear}-${newState.currentMonth}`,
+        type: "OTHER",
+        severity: 20,
+        year: newState.currentYear,
+        month: newState.currentMonth,
+        description: `Elecciones legislativas: ${winnerLabel}`,
+        effectsApplied: {} as Record<string, unknown>,
+        resolvedAt: null,
+      };
+      newState.events.push(legislativeElectionEvent);
+      allNewEvents.push(legislativeElectionEvent);
     }
   }
 

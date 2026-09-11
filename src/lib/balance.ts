@@ -297,7 +297,7 @@ export const BALANCE = {
 
   // ─── Senado ──────────────────────────────────────────────────────────────
 
-  /** Ciclo electoral en años */
+  /** Ciclo electoral en años (F2.2: ya estaba declarada, nunca conectada) */
   SENATE_ELECTION_CYCLE_YEARS: 4,
 
   /** Peso de la afinidad ideológica en el voto */
@@ -308,6 +308,21 @@ export const BALANCE = {
 
   /** Peso de la aprobación del gobierno en el voto */
   SENATE_APPROVAL_WEIGHT: 0.15,
+
+  // ─── Elecciones legislativas (F2.2, SPEC §4.2) ────────────────────────────
+  // recomposeLegislature (legislative-elections.ts) cada
+  // SENATE_ELECTION_CYCLE_YEARS: nueva popularidad por partido, bancas
+  // reasignadas por metodo de resto mayor (preserva el total fijo de cada
+  // camara), senadores individuales regenerados proporcionalmente.
+
+  /** Cuanto se mueve la popularidad del oficialista por cada punto de
+   *  aprobacion sobre/bajo 50. La oposicion se mueve al reves, repartido
+   *  entre los partidos opositores. */
+  ELECTION_APPROVAL_SWING_FACTOR: 0.3,
+
+  /** Swing aleatorio por partido (±puntos de popularidad), independiente
+   *  de la aprobacion — las elecciones no son 100% predecibles. */
+  ELECTION_RANDOM_SWING_MAGNITUDE: 4,
 
   // ─── Movilidad social ─────────────────────────────────────────────────────
 

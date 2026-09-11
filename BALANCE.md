@@ -218,6 +218,46 @@ cualquier ministerio sin cambios.
 
 ---
 
+## Elecciones legislativas (F2.2, SPEC §4.2)
+
+Antes de F2.2 las bancas del Congreso se generaban una vez en `game-factory.ts`
+al crear la partida y nunca se recomponían — el Congreso era un obstáculo
+estático durante toda la partida. `SENATE_ELECTION_CYCLE_YEARS` (4 años) ya
+estaba declarada en `balance.ts` desde antes, pero nunca conectada.
+
+**Formula** (`legislative-elections.ts:runLegislativeElection`):
+```
+approvalSwing = (aprobacionGeneral - 50) × ELECTION_APPROVAL_SWING_FACTOR
+oficialista:  popularidad += approvalSwing + swing_aleatorio
+oposicion:    popularidad += -approvalSwing / n_partidos_opositores + swing_aleatorio
+```
+Las popularidades se renormalizan a que sumen 100, y las bancas se reparten
+por **método de resto mayor** (cada partido recibe el piso de su cuota
+exacta; las unidades sobrantes van a los mayores restos decimales) —
+preserva el total EXACTO de bancas de cada cámara, no cambia el tamaño del
+Congreso, solo quién lo ocupa.
+
+**Ajustar:**
+- `SENATE_ELECTION_CYCLE_YEARS`: cada cuántos años se recompone (default 4)
+- `ELECTION_APPROVAL_SWING_FACTOR` (0.3): cuánto pesa la aprobación del
+  gobierno en el resultado — subir para que gobernar bien/mal importe más
+- `ELECTION_RANDOM_SWING_MAGNITUDE` (±4): cuánta imprevisibilidad tienen las
+  elecciones independiente de la gestión
+
+**Nota sobre la muestra de senadores:** `Party.seatsLower/seatsUpper` son
+las bancas "reales" (pueden ser cientos), pero `simulateSenateVote`
+(congress.ts) ya vota sobre una muestra representativa más chica (los
+`Senator[]` individuales con `personalIdeology` propia). La elección
+preserva el TAMAÑO de esa muestra, no el total real de bancas — ver el
+comentario en `runLegislativeElection`.
+
+**Pendiente de diseño, no resuelto en F2.2:** qué pasa con las legislativas
+si el jugador aprobó `autogolpe-constitucional` o `reeleccion-indefinida`
+(el catálogo de leyes ya las tiene). Hoy la elección se celebra igual,
+sin verificar el régimen vigente.
+
+---
+
 ## Decisiones bloqueantes ante crisis (F2.1, SPEC §7.10)
 
 "Hay un brote de epidemia, ¿declarás cuarentena nacional?" — a diferencia de

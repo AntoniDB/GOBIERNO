@@ -855,6 +855,35 @@ export async function advanceMonth(
       });
     }
 
+    // i. Elecciones legislativas (F2.2) — solo si el motor recompuso el
+    // Congreso este mes (senial: el evento "legislative-election-*" que
+    // genera turn.ts). Sin esto se reescribirian Party/Senator cada mes.
+    const hadLegislativeElection = newEvents.some((e) => e.id.startsWith("legislative-election-"));
+    if (hadLegislativeElection) {
+      for (const p of newState.parties) {
+        await tx.party.update({
+          where: { id: p.id },
+          data: { popularity: p.popularity, seatsLower: p.seatsLower, seatsUpper: p.seatsUpper },
+        });
+      }
+      // Los senadores se reemplazan por completo: la eleccion cambia quien
+      // ocupa las bancas, no tiene sentido "actualizar" uno por uno.
+      await tx.senator.deleteMany({ where: { gameId } });
+      for (const s of newState.senators) {
+        await tx.senator.create({
+          data: {
+            id: s.id,
+            gameId,
+            partyId: s.partyId,
+            name: s.name,
+            personalIdeology: s.personalIdeology as Record<string, unknown>,
+            chamber: s.chamber,
+            loyalty: s.loyalty,
+          },
+        });
+      }
+    }
+
     // i. Decisiones bloqueantes nuevas (F2.1) — solo las que no existian ya
     const existingDecisionIds = new Set(
       (game.pendingDecisions ?? []).map((pd: Record<string, unknown>) => pd.id as string),
