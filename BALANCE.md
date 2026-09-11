@@ -218,6 +218,40 @@ cualquier ministerio sin cambios.
 
 ---
 
+## Decisiones bloqueantes ante crisis (F2.1, SPEC §7.10)
+
+"Hay un brote de epidemia, ¿declarás cuarentena nacional?" — a diferencia de
+un `Event` pasivo (se resuelve solo, el jugador solo lee el resultado en
+notificaciones), una entrada en `CRISIS_DECISIONS` bloquea `advanceMonth`
+hasta que el jugador elige una opcion.
+
+**Para añadir una decision nueva:**
+1. Añadir una entrada a `CRISIS_DECISIONS` en `balance.ts`, con `key` = el
+   `EventType` que la dispara (no importa si el evento lo genera
+   `CRISIS_DETECTORS` de health-crises.ts o el sistema general de
+   `events.ts` — `turn.ts` PASO 11e los revisa genericamente por `type`).
+2. Cada `DecisionOption` declara sus `effects` (`regimeMetrics` y/o
+   `treasuryDelta`, ambos opcionales). Sin logica de codigo adicional.
+3. Nada mas que tocar: la deteccion (PASO 11e), el bloqueo (`advanceMonth`),
+   la persistencia (`PendingDecision`) y la UI (`pending-decision-modal.tsx`)
+   ya son genericos.
+
+**Piezas del sistema:**
+- `src/lib/engine/crisis-decisions.ts` — funciones puras:
+  `detectNewPendingDecisions`, `findDecisionOption`,
+  `applyDecisionOptionEffects` (clampa metricas de regimen a [0,100]).
+- `PendingDecision` (schema) — autocontenida, sin FK a `Event`: los ids de
+  `Event` que genera el motor no coinciden con el id autogenerado al
+  persistir (ver ISSUES.md), asi que el contexto para renderizar
+  (`context.eventDescription`) se copia directo del evento al detectarse.
+- `resolvePendingDecision` (`app/actions/decisions.ts`) — Server Action
+  independiente: aplica los efectos de inmediato (NO avanza el mes, no pasa
+  por `processTurn`) y marca la decision resuelta.
+- El modal (`pending-decision-modal.tsx`) no tiene boton de cerrar — es
+  deliberado, refleja que la decision es obligatoria.
+
+---
+
 ## Costos fijos escalados por poblacion (F0.1)
 
 Todo costo fijo en USD (organismos, leyes, programas, LRD, contratacion de

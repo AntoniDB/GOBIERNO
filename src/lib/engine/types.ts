@@ -61,6 +61,22 @@ export interface GameState {
   tradeBalance: number;
   totalImports: number;
   totalExports: number;
+  pendingDecisions: PendingDecisionState[];
+}
+
+/**
+ * Decision bloqueante ante una crisis (F2.1, SPEC §7.10): a diferencia de un
+ * Event pasivo, el jugador debe elegir una opcion de CRISIS_DECISIONS
+ * (balance.ts) antes de que advanceMonth vuelva a aceptar avanzar el mes.
+ */
+export interface PendingDecisionState {
+  id: string;
+  decisionKey: string;
+  eventType: string;
+  context: Record<string, unknown>;
+  createdAt: string;
+  resolvedAt: string | null;
+  chosenOptionKey: string | null;
 }
 
 export interface ResourceStockState {

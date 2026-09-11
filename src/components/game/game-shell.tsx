@@ -8,6 +8,7 @@ import { useState, useEffect } from "react";
 import { Sparkles } from "lucide-react";
 import { NotificationsPanel } from "@/components/game/notifications-panel";
 import { AiAdvisorPanel } from "@/components/game/ai-advisor-panel";
+import { PendingDecisionModal } from "@/components/game/pending-decision-modal";
 import { checkAiAvailability } from "@/app/actions/ai";
 
 const NAV_ITEMS = [
@@ -79,6 +80,10 @@ export function GameShell({ children }: { children: React.ReactNode }) {
 
   const unresolvedCount = (gameState?.events ?? []).filter((e) => !e.resolvedAt).length;
 
+  // F2.1: mientras haya una decision de crisis sin resolver, no se puede
+  // avanzar el mes. El modal (montado siempre) exige elegir una opcion.
+  const hasPendingDecisions = (gameState?.pendingDecisions ?? []).some((d) => !d.resolvedAt);
+
   const president =
     gameState?.officials?.find((o) => o.role === "POLITICAL_LEADER")?.name ?? "Presidente";
 
@@ -95,6 +100,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
     : "—";
 
   async function handleAdvance() {
+    if (hasPendingDecisions) return; // el modal bloqueante ya esta visible
     try {
       await advanceMonth();
       setShowNotifications(true);
@@ -250,17 +256,18 @@ export function GameShell({ children }: { children: React.ReactNode }) {
         >
           <button
             onClick={handleAdvance}
-            disabled={!gameState || isLoading || !!gameOver}
+            disabled={!gameState || isLoading || !!gameOver || hasPendingDecisions}
+            title={hasPendingDecisions ? "Resuelve la decisión pendiente para poder avanzar" : undefined}
             style={{
               cursor:
-                !gameState || isLoading || !!gameOver ? "not-allowed" : "pointer",
+                !gameState || isLoading || !!gameOver || hasPendingDecisions ? "not-allowed" : "pointer",
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
               gap: 8,
               padding: "0 24px",
               height: 42,
-              background: isLoading ? "#008E8A" : "#00C2B8",
+              background: hasPendingDecisions ? "#FF2090" : isLoading ? "#008E8A" : "#00C2B8",
               border: "2.5px solid #FFFFFF",
               boxShadow: "3px 3px 0 #FFFFFF",
               fontFamily: ff,
@@ -271,7 +278,11 @@ export function GameShell({ children }: { children: React.ReactNode }) {
               opacity: !gameState || !!gameOver ? 0.5 : 1,
             }}
           >
-            {isLoading ? "▶ PROCESANDO..." : "▶ AVANZAR"}
+            {hasPendingDecisions
+              ? "⚠ DECISIÓN PENDIENTE"
+              : isLoading
+                ? "▶ PROCESANDO..."
+                : "▶ AVANZAR"}
           </button>
           <div
             style={{
@@ -441,6 +452,7 @@ export function GameShell({ children }: { children: React.ReactNode }) {
       </div>
 
       <NotificationsPanel open={showNotifications} onOpenChange={setShowNotifications} />
+      <PendingDecisionModal />
       {aiAvailable && (
         <AiAdvisorPanel
           open={showAdvisor}

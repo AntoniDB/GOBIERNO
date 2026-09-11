@@ -224,6 +224,7 @@ model Game {
   programs      MinistryProgram[]
   tradeGoods    TradeGood[]
   tradeFlows    TradeFlow[]
+  pendingDecisions PendingDecision[]
 
   @@index([userId])
   @@index([status])
@@ -574,6 +575,31 @@ model LongRunningDecision {
 
   @@index([gameId])
   @@index([gameId, status])
+}
+
+// ─── Decisiones bloqueantes ante crisis (F2.1, SPEC §7.10) ───────────────────
+// "Hay un brote de epidemia, ¿declarás cuarentena nacional?" — a diferencia
+// de los eventos pasivos (Event), estas bloquean advanceMonth hasta que el
+// jugador elige una opcion. Autocontenida (no FK a Event: los ids de Event
+// que genera el motor no coinciden con el id autogenerado al persistir —
+// ver ISSUES.md — asi que el contexto para renderizar vive aqui mismo).
+model PendingDecision {
+  id              String    @id @default(uuid())
+  gameId          String
+  /// Clave en CRISIS_DECISIONS (balance.ts), ej: "disease_outbreak_response"
+  decisionKey     String
+  /// EventType que la disparo, solo para trazabilidad/debug
+  eventType       String
+  /// Datos para interpolar en el texto (diseaseName, regionName, severity...)
+  context         Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  chosenOptionKey String?
+
+  game            Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
+  @@index([gameId, resolvedAt])
 }
 
 model ResourceStock {

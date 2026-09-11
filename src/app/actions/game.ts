@@ -58,6 +58,7 @@ async function fetchGameData(gameId: string) {
       programs: true,
       tradeGoods: true,
       tradeFlows: true,
+      pendingDecisions: true,
     },
   });
 }
@@ -304,6 +305,15 @@ function buildGameState(
       status: p.status as string,
       startedAt: (p.startedAt as Date).toISOString(),
       deactivatedAt: p.deactivatedAt ? (p.deactivatedAt as Date).toISOString() : null,
+    })),
+    pendingDecisions: (game.pendingDecisions ?? []).map((pd: Record<string, unknown>) => ({
+      id: pd.id as string,
+      decisionKey: pd.decisionKey as string,
+      eventType: pd.eventType as string,
+      context: (pd.context ?? {}) as Record<string, unknown>,
+      createdAt: (pd.createdAt as Date).toISOString(),
+      resolvedAt: pd.resolvedAt ? (pd.resolvedAt as Date).toISOString() : null,
+      chosenOptionKey: pd.chosenOptionKey as string | null,
     })),
   };
 }

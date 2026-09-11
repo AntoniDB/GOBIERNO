@@ -661,3 +661,99 @@ export const BALANCE = {
 } as const;
 
 export type BalanceConfig = typeof BALANCE;
+
+// ─── Decisiones bloqueantes ante crisis (F2.1, SPEC §7.10) ───────────────────
+// "Hay un brote de epidemia, ¿declarás cuarentena nacional?" — a diferencia
+// de un Event pasivo (que se resuelve solo y solo se lee en notificaciones),
+// una entrada aqui bloquea advanceMonth hasta que el jugador elige una
+// opcion (ver PendingDecision en el schema y crisis-decisions.ts).
+//
+// Cualquier EventType puede tener una entrada, sin importar si lo genera
+// health-crises.ts (CRISIS_DETECTORS) o events.ts (el sistema mas viejo de
+// eventos generales) — turn.ts los revisa genericamente por `type` despues
+// de recolectar los eventos del mes, sin conocer que sistema los produjo.
+
+/** Efecto numerico de elegir una opcion. Todos los campos son opcionales. */
+export interface DecisionOptionEffects {
+  /** Deltas sobre las 7 metricas de regimen (ver RegimeMetricsState). */
+  regimeMetrics?: Partial<{
+    powerConcentration: number;
+    pressFreedom: number;
+    judicialIndependence: number;
+    politicalPluralism: number;
+    civilLiberties: number;
+    transparency: number;
+    militarySubordination: number;
+  }>;
+  /** Costo (negativo) o ingreso (positivo) inmediato en tesoreria. */
+  treasuryDelta?: number;
+}
+
+export interface DecisionOption {
+  key: string;
+  label: string;
+  description: string;
+  effects: DecisionOptionEffects;
+}
+
+export interface CrisisDecisionSpec {
+  decisionKey: string;
+  title: string;
+  options: DecisionOption[];
+}
+
+/**
+ * Registro por EventType. Añadir una decision nueva (de cualquier
+ * ministerio) es añadir una entrada aqui — turn.ts no necesita cambios.
+ */
+export const CRISIS_DECISIONS: Record<string, CrisisDecisionSpec> = {
+  DISEASE_OUTBREAK: {
+    decisionKey: "disease_outbreak_response",
+    title: "Brote epidémico",
+    options: [
+      {
+        key: "cuarentena_nacional",
+        label: "Declarar cuarentena nacional",
+        description: "Frena el contagio de forma agresiva restringiendo movimiento en todo el país, a costa de libertades civiles y actividad económica.",
+        effects: { regimeMetrics: { civilLiberties: -8 }, treasuryDelta: -80_000_000 },
+      },
+      {
+        key: "medidas_focalizadas",
+        label: "Medidas focalizadas en la región afectada",
+        description: "Respuesta moderada: aísla solo la zona afectada, con menor costo político y económico pero más lenta.",
+        effects: { treasuryDelta: -30_000_000 },
+      },
+      {
+        key: "no_intervenir",
+        label: "No intervenir",
+        description: "Confía en que el sistema de salud existente contendrá el brote por su cuenta. Sin costo inmediato, pero el riesgo queda sin mitigar.",
+        effects: {},
+      },
+    ],
+  },
+
+  HOSPITAL_COLLAPSE: {
+    decisionKey: "hospital_collapse_response",
+    title: "Colapso hospitalario",
+    options: [
+      {
+        key: "hospitales_militares",
+        label: "Habilitar hospitales de campaña militares",
+        description: "El ejército instala capacidad temporal. Alivio rápido, pero normaliza el uso de fuerzas armadas en asuntos civiles.",
+        effects: { regimeMetrics: { militarySubordination: -3 }, treasuryDelta: -40_000_000 },
+      },
+      {
+        key: "triage_emergencia",
+        label: "Protocolo de triage de emergencia",
+        description: "Prioriza casos críticos con los recursos existentes. Sin costo adicional, pero la calidad de atención general se resiente.",
+        effects: {},
+      },
+      {
+        key: "transferir_pacientes",
+        label: "Transferir pacientes a regiones vecinas",
+        description: "Redistribuye la carga a costa de tiempo de traslado y coordinación logística.",
+        effects: { treasuryDelta: -15_000_000 },
+      },
+    ],
+  },
+};

@@ -11,7 +11,7 @@ import { simulateSenateVote } from "@/lib/engine/congress";
 import { scaleByPopulation } from "@/lib/balance";
 import type {
   GameState, MinistryProgramState, MonthSnapshotData, RegimeMetricsState, LawCatalogEntry,
-  TradeGoodCategory, TradeFlowDirection,
+  TradeGoodCategory, TradeFlowDirection, PendingDecisionState,
 } from "@/lib/engine/types";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -260,6 +260,15 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       monthlyCost: tf.monthlyCost as number,
       isActive: tf.isActive as boolean,
     })),
+    pendingDecisions: (game.pendingDecisions ?? []).map((pd: Record<string, unknown>) => ({
+      id: pd.id as string,
+      decisionKey: pd.decisionKey as string,
+      eventType: pd.eventType as string,
+      context: (pd.context ?? {}) as Record<string, unknown>,
+      createdAt: (pd.createdAt as Date).toISOString(),
+      resolvedAt: pd.resolvedAt ? (pd.resolvedAt as Date).toISOString() : null,
+      chosenOptionKey: pd.chosenOptionKey as string | null,
+    })),
   };
 }
 
@@ -287,6 +296,7 @@ async function fetchGameData(gameId: string) {
       programs: true,
       tradeGoods: true,
       tradeFlows: true,
+      pendingDecisions: true,
     },
   });
 }
@@ -332,6 +342,20 @@ export async function advanceMonth(
       idealIdeology: asIdeology(l.idealIdeology),
       cost: l.cost,
     });
+  }
+
+  // ─── Decisiones bloqueantes (F2.1, SPEC §7.10) ──────────────────────────
+  // No se puede avanzar el mes mientras haya una decision de crisis sin
+  // resolver. El cliente deberia deshabilitar el boton de avanzar antes de
+  // llegar aqui (ver pendingDecisions en el store) — esto es la ultima
+  // linea de defensa del lado del servidor.
+  const unresolvedDecisions = (game.pendingDecisions ?? []).filter(
+    (pd: Record<string, unknown>) => !pd.resolvedAt,
+  );
+  if (unresolvedDecisions.length > 0) {
+    throw new Error(
+      "No se puede avanzar el mes: hay decisiones pendientes por resolver.",
+    );
   }
 
   // ─── Idempotencia: si el mes actual ya tiene snapshot, es un duplicado ──
@@ -827,6 +851,23 @@ export async function advanceMonth(
           description: evt.description,
           effectsApplied: evt.effectsApplied as Record<string, unknown>,
           resolvedAt: evt.resolvedAt ? new Date(evt.resolvedAt) : null,
+        },
+      });
+    }
+
+    // i. Decisiones bloqueantes nuevas (F2.1) — solo las que no existian ya
+    const existingDecisionIds = new Set(
+      (game.pendingDecisions ?? []).map((pd: Record<string, unknown>) => pd.id as string),
+    );
+    for (const pd of (newState.pendingDecisions ?? []) as PendingDecisionState[]) {
+      if (existingDecisionIds.has(pd.id)) continue;
+      await tx.pendingDecision.create({
+        data: {
+          id: pd.id,
+          gameId,
+          decisionKey: pd.decisionKey,
+          eventType: pd.eventType,
+          context: pd.context as Record<string, unknown>,
         },
       });
     }

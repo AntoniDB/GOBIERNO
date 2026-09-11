@@ -61,6 +61,7 @@ import {
   updateEfficiencyStreak,
   type CrisisContext,
 } from "./health-crises";
+import { detectNewPendingDecisions } from "./crisis-decisions";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -910,6 +911,19 @@ export function processTurn(
 
   // Actualizar streak de eficiencia de Salud (para avance medico Crisis 5)
   updateEfficiencyStreak(newState);
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PASO 11e: Detectar decisiones bloqueantes (F2.1, SPEC §7.10)
+  // Revisa los eventos generados hasta ahora este mes (PASO 9-11d, de
+  // cualquier sistema) contra CRISIS_DECISIONS. Si alguno bloquea,
+  // advanceMonth (app/actions/turn.ts) rechazara el proximo avance hasta
+  // que el jugador la resuelva via resolvePendingDecision.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  newState.pendingDecisions = [
+    ...(newState.pendingDecisions ?? []),
+    ...detectNewPendingDecisions(allNewEvents),
+  ];
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 12: Generar coberturas mediáticas (eventos + decisiones)

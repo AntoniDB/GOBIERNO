@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import type { GameState, TurnInput, TurnOutput, TurnNotification, GameOverResult, MonthSnapshotData } from "@/lib/engine/types";
 import { advanceMonth as advanceMonthAction } from "@/app/actions/turn";
+import { resolvePendingDecision as resolvePendingDecisionAction } from "@/app/actions/decisions";
+import { getGameState } from "@/app/actions/game";
 
 export interface GameStore {
   // ─── Estado ────────────────────────────────────────────────────────────────
@@ -18,6 +20,7 @@ export interface GameStore {
   setGameId: (id: string) => void;
   setSnapshots: (snapshots: MonthSnapshotData[]) => void;
   advanceMonth: () => Promise<void>;
+  resolveDecision: (decisionId: string, optionKey: string) => Promise<void>;
   updateBudget: (ministryKey: string, percent: number) => void;
   updateSubDecision: (ministryKey: string, key: string, value: number | boolean) => void;
   proposeLaw: (lawKey: string) => void;
@@ -86,6 +89,23 @@ export const useGameStore = create<GameStore>((set, get) => ({
         snapshots: [...get().snapshots, result.monthSnapshot],
       });
       get().resetPendingInput();
+    } finally {
+      set({ isLoading: false });
+    }
+  },
+
+  resolveDecision: async (decisionId: string, optionKey: string) => {
+    const { gameId } = get();
+    if (!gameId) {
+      throw new Error("No se puede resolver la decision: gameId es nulo");
+    }
+    set({ isLoading: true });
+    try {
+      await resolvePendingDecisionAction(gameId, decisionId, optionKey);
+      // La resolucion no pasa por processTurn (no avanza el mes) — refresca
+      // el estado completo para reflejar treasury/regimeMetrics/pendingDecisions.
+      const freshState = await getGameState(gameId);
+      if (freshState) set({ gameState: freshState });
     } finally {
       set({ isLoading: false });
     }
