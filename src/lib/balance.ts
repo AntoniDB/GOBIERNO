@@ -951,6 +951,85 @@ export const BALANCE = {
   PRISON_RIOT_INVESTMENT_THRESHOLD: 30,
   PRISON_RIOT_BASE_PROB: 0.05,
   PRISON_RIOT_CIVIL_LIBERTIES_PENALTY: -3,
+
+  // ─── Ministerio de Defensa — catalogo de ramas militares (F3.4) ───────────
+  // Reemplaza el uso agregado de `efficiency`×`budgetPercent` en el riesgo de
+  // golpe (game-over.ts) por 3 ramas (ARMY/NAVY/AIR_FORCE) con readiness y
+  // loyalty propias — la condicion `golpe_estado` deja de ser un solo roll
+  // de probabilidad agregado y pasa a depender de la rama mas debil/desleal
+  // (TODO historico en game-factory.ts/resource-balance.ts: "generales
+  // individuales con lealtad y faccion hacen emergente golpe_estado").
+  // incidenceRate-equivalente aqui es `readiness` (mas alto = mejor,
+  // al reves que incidenceRate de Seguridad) y `loyalty` (mas alto = mejor).
+  DEFENSE_READINESS_BASE: 35,
+  DEFENSE_READINESS_EFFICIENCY_FACTOR: 0.5,
+  /** NAVY/AIR_FORCE responden mas a gastoEquipamiento (capital-intensivas); ARMY es mas estable. */
+  DEFENSE_READINESS_EQUIPMENT_BONUS_NAVY_AIRFORCE: 0.3,
+
+  DEFENSE_LOYALTY_BASE: 40,
+  DEFENSE_LOYALTY_SUBORDINATION_FACTOR: 0.45,
+  DEFENSE_LOYALTY_CORRUPTION_FACTOR: 0.25,
+
+  // BUGFIX aplicado desde el dia 1 (ver EDUCATION_CATALOG_DRIFT_RATE): readiness
+  // y loyalty CONVERGEN hacia el objetivo de formula en vez de saltar de golpe,
+  // para que el bono de MILITARY_MODERNIZATION/OFFICER_LOYALTY_PROGRAM (PASO
+  // 4c) no se borre en el mismo turno cuando PASO 8 recalcula el catalogo.
+  DEFENSE_CATALOG_DRIFT_RATE: 0.35,
+
+  /** Umbral de loyalty por debajo del cual el riesgo de golpe (game-over.ts) sube. */
+  DEFENSE_LOYALTY_COUP_RISK_THRESHOLD: 30,
+  /** Cuanto sube coupRisk por cada punto de loyalty debajo del umbral, en la rama mas desleal. */
+  DEFENSE_LOYALTY_COUP_RISK_FACTOR: 0.6,
+
+  // ─── Programas operativos de Defensa (F3.4) ───────────────────────────────
+  PROGRAM_MILITARY_MODERNIZATION_COST: 7_000_000,
+  PROGRAM_OFFICER_LOYALTY_PROGRAM_COST: 5_000_000,
+  PROGRAM_CIVIC_ACTION_PROGRAM_COST: 4_000_000,
+
+  MILITARY_MODERNIZATION_READINESS_INCREASE: 0.8,
+  MILITARY_MODERNIZATION_READINESS_MAX: 90,
+  OFFICER_LOYALTY_PROGRAM_LOYALTY_INCREASE: 0.8,
+  OFFICER_LOYALTY_PROGRAM_LOYALTY_MAX: 90,
+  /** CIVIC_ACTION_PROGRAM inyecta directamente al stock de infrastructure_capacity (recurso, no catalogo — seguro tocarlo, ver resource-balance.ts). */
+  CIVIC_ACTION_PROGRAM_INFRASTRUCTURE_BONUS: 15,
+
+  // ─── Recursos cross-ministry: soldados e infraestructura militar (F3.4) ───
+  // Defensa PRODUCE y CONSUME soldiers (auto-loop, igual que Educacion con
+  // teachers): tropasActivas via conscripcion (servicioMilitar la duplica),
+  // consumido como sostenimiento de las tropas activas declaradas. Tambien
+  // PRODUCE infrastructure_capacity (cuerpo de ingenieros militares), sin
+  // consumidor todavia — espera a Infraestructura (Fase 5). Resuelve el TODO
+  // historico de resource-balance.ts/game-factory.ts.
+  /** Multiplicador de conscripcion si servicioMilitar (obligatorio) esta activo. */
+  DEFENSE_SOLDIER_SERVICIO_MILITAR_MULTIPLIER: 1.6,
+  /** Sostenimiento de las tropas activas declaradas: >1 porque rotacion/desgaste exige mas que el headcount nominal. */
+  DEFENSE_SOLDIER_UPKEEP_RATIO: 1.05,
+  DEFENSE_INFRASTRUCTURE_PRODUCTION_FACTOR: 0.5,
+
+  // ─── Crisis de Defensa (F3.4) ──────────────────────────────────────────────
+
+  // Crisis 1: Desercion/motin de una rama (GENERAL_DEFECTION) — loyalty
+  // critica en alguna rama + baja subordinacion militar general. Penaliza
+  // readiness de esa rama temporalmente Y presiona militarySubordination de
+  // inmediato (mismo patron que PRISON_RIOT con civilLiberties: se aplica en
+  // PASO 11, despues de que PASO 10 ya corrio regenerateRegimeMetrics este
+  // turno, asi que no se cancela sola).
+  GENERAL_DEFECTION_LOYALTY_THRESHOLD: 20,
+  GENERAL_DEFECTION_SUBORDINATION_THRESHOLD: 40,
+  GENERAL_DEFECTION_BASE_PROB: 0.05,
+  GENERAL_DEFECTION_READINESS_PENALTY: 15,
+  GENERAL_DEFECTION_DURATION_MONTHS: 3,
+  GENERAL_DEFECTION_SUBORDINATION_PENALTY: -4,
+
+  // Crisis 2: Falla de equipamiento (EQUIPMENT_CRISIS) — gastoEquipamiento
+  // muy bajo + readiness ya deteriorada. Efecto inmediato (sin duracion,
+  // como BANK_RUN): golpe puntual de tesoreria (reparacion de emergencia) +
+  // caida puntual de readiness en la rama peor equipada (NAVY/AIR_FORCE).
+  EQUIPMENT_CRISIS_SPENDING_THRESHOLD: 20,
+  EQUIPMENT_CRISIS_READINESS_THRESHOLD: 30,
+  EQUIPMENT_CRISIS_BASE_PROB: 0.05,
+  EQUIPMENT_CRISIS_TREASURY_COST: 8_000_000,
+  EQUIPMENT_CRISIS_READINESS_PENALTY: 12,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

@@ -65,6 +65,7 @@ export interface GameState {
   educationLevels: EducationLevelState[];
   economicSectors: EconomicSectorState[];
   securityCategories: SecurityCategoryState[];
+  defenseBranches: DefenseBranchState[];
 }
 
 /**
@@ -99,6 +100,13 @@ export interface SecurityCategoryState {
   category: "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING";
   incidenceRate: number;
   clearanceRate: number;
+}
+
+export interface DefenseBranchState {
+  id: string;
+  branch: "ARMY" | "NAVY" | "AIR_FORCE";
+  readiness: number;
+  loyalty: number;
 }
 
 /**

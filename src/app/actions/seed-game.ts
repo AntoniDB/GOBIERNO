@@ -20,6 +20,7 @@ import {
   generateEducationLevels,
   generateEconomicSectors,
   generateSecurityCategories,
+  generateDefenseBranches,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -261,6 +262,12 @@ export async function createInitialGame(
   const securityCategoryData = generateSecurityCategories(cfg);
   for (const cat of securityCategoryData) {
     await prismaClient.securityCategory.create({ data: { gameId, ...cat } });
+  }
+
+  // ── Ramas militares (F3.4) ───────────────────────────────────────────
+  const defenseBranchData = generateDefenseBranches(cfg);
+  for (const branch of defenseBranchData) {
+    await prismaClient.defenseBranch.create({ data: { gameId, ...branch } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

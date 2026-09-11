@@ -174,6 +174,20 @@ const ECONOMY_PROGRAM_TYPES = [
   { type: "EXPORT_PROMOTION", label: "Promoción de exportaciones (servicios)" },
 ] as const;
 
+const DEFENSE_BRANCH_LABEL: Record<string, string> = {
+  ARMY: "Ejército",
+  NAVY: "Marina",
+  AIR_FORCE: "Fuerza Aérea",
+};
+
+/** F3.4: programas reales de Defensa, mismo patrón de Educación/Economía/
+ *  Seguridad — tocan el catálogo persistente `defenseBranches`. */
+const DEFENSE_PROGRAM_TYPES = [
+  { type: "MILITARY_MODERNIZATION", label: "Modernización militar" },
+  { type: "OFFICER_LOYALTY_PROGRAM", label: "Programa de lealtad de oficiales" },
+  { type: "CIVIC_ACTION_PROGRAM", label: "Acción cívica militar" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -380,6 +394,15 @@ function DefenseDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const defenseBranches = gameState?.defenseBranches ?? [];
+  const defensePrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "DEFENSE",
+  );
+
   return (
     <div className="space-y-5">
       <NumberInputControl
@@ -402,6 +425,38 @@ function DefenseDecisions({
         value={(subDecisions.servicioMilitar as boolean) ?? false}
         onChange={(v) => onChange("servicioMilitar", v)}
       />
+
+      {defenseBranches.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por rama</Label>
+          {defenseBranches.map((b) => (
+            <div key={b.branch} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{DEFENSE_BRANCH_LABEL[b.branch] ?? b.branch}</span>
+              <span className="tabular-nums">
+                Listeza {b.readiness.toFixed(0)} · Lealtad {b.loyalty.toFixed(0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {DEFENSE_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = defensePrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

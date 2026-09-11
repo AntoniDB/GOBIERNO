@@ -62,6 +62,7 @@ async function fetchGameData(gameId: string) {
       educationLevels: true,
       economicSectors: true,
       securityCategories: true,
+      defenseBranches: true,
     },
   });
 }
@@ -337,6 +338,12 @@ function buildGameState(
       category: c.category as "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING",
       incidenceRate: c.incidenceRate as number,
       clearanceRate: c.clearanceRate as number,
+    })),
+    defenseBranches: (game.defenseBranches ?? []).map((b: Record<string, unknown>) => ({
+      id: b.id as string,
+      branch: b.branch as "ARMY" | "NAVY" | "AIR_FORCE",
+      readiness: b.readiness as number,
+      loyalty: b.loyalty as number,
     })),
   };
 }

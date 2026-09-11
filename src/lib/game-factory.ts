@@ -330,8 +330,9 @@ export function generateMinistryResources(): Record<string, { produced: Record<s
   // teachers/engineers) y F3.2 (ECONOMY → industrial_output) ya no
   // necesitan entrada aqui — declaran productionMode/consumptionMode
   // "computed" directo en MINISTRY_RESOURCE_PROFILES (resource-balance.ts),
-  // sin pasar por el fallback de valores fijos que lee esta funcion.
-  // TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
+  // F3.4 (DEFENSE → soldiers/infrastructure_capacity) tampoco: mismo
+  // patron "computed" directo. sin pasar por el fallback de valores fijos
+  // que lee esta funcion.
   return {};
 }
 
@@ -658,6 +659,30 @@ export function generateSecurityCategories(cfg: PresetConfig): SecurityCategoryS
     { category: "VIOLENT", incidenceRate: Math.min(80, Math.round(28 + socialPenalty * 0.4)), clearanceRate: 40 },
     { category: "PROPERTY", incidenceRate: Math.min(80, Math.round(30 + socialPenalty * 0.7)), clearanceRate: 35 },
     { category: "DRUG_TRAFFICKING", incidenceRate: Math.min(80, Math.round(24 + socialPenalty * 0.3)), clearanceRate: 30 },
+  ];
+}
+
+// ─── Catálogo de ramas militares (F3.4) ─────────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateDefenseBranches (defense.ts) segun gastoEquipamiento/tropasActivas y
+// la subordinacion militar/corrupcion real del ministerio.
+
+export interface DefenseBranchSeed {
+  branch: "ARMY" | "NAVY" | "AIR_FORCE";
+  readiness: number;
+  loyalty: number;
+}
+
+export function generateDefenseBranches(cfg: PresetConfig): DefenseBranchSeed[] {
+  // Regimenes con baja subordinacion militar arrancan con lealtad mas baja
+  // (mas cerca del umbral de riesgo de golpe), especialmente en ARMY (la
+  // rama históricamente mas golpista en la literatura comparada).
+  const loyaltyPenalty = Math.max(0, 60 - cfg.regimeMetrics.militarySubordination) * 0.3;
+
+  return [
+    { branch: "ARMY", readiness: 45, loyalty: Math.max(15, Math.round(55 - loyaltyPenalty * 1.2)) },
+    { branch: "NAVY", readiness: 40, loyalty: Math.max(20, Math.round(55 - loyaltyPenalty * 0.8)) },
+    { branch: "AIR_FORCE", readiness: 40, loyalty: Math.max(20, Math.round(55 - loyaltyPenalty * 0.8)) },
   ];
 }
 

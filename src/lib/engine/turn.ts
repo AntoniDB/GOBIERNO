@@ -62,6 +62,7 @@ import { runLegislativeElection } from "./legislative-elections";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
+import { updateDefenseBranches } from "./defense";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -707,6 +708,10 @@ export function processTurn(
   // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
   newState.securityCategories = updateSecurityCategories(newState);
   newState.crimeRate = calculateAggregateCrimeRate(newState.securityCategories);
+  // F3.4: catálogo por rama militar — sin agregado legacy que reemplazar
+  // (defenseImpact en game-over.ts sigue usando efficiency×budgetPercent;
+  // el catálogo aporta el modificador de golpe por lealtad, ver ese archivo).
+  newState.defenseBranches = updateDefenseBranches(newState);
   // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
   newState.educationLevels = updateEducationLevels(newState);
   newState.educationLevel = calculateAggregateEducationLevel(newState.educationLevels);

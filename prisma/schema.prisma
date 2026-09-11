@@ -125,6 +125,8 @@ enum EventType {
   BANK_RUN
   ORGANIZED_CRIME_ESCALATION
   PRISON_RIOT
+  GENERAL_DEFECTION
+  EQUIPMENT_CRISIS
 }
 
 enum TradeGoodCategory {
@@ -177,6 +179,9 @@ enum ProgramType {
   COMMUNITY_POLICING
   ANTI_TRAFFICKING_TASKFORCE
   PRISON_REFORM
+  MILITARY_MODERNIZATION
+  OFFICER_LOYALTY_PROGRAM
+  CIVIC_ACTION_PROGRAM
 }
 
 enum ProgramStatus {
@@ -243,6 +248,7 @@ model Game {
   educationLevels  EducationLevel[]
   economicSectors  EconomicSector[]
   securityCategories SecurityCategory[]
+  defenseBranches  DefenseBranch[]
 
   @@index([userId])
   @@index([status])
@@ -683,6 +689,26 @@ model SecurityCategory {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, category])
+  @@index([gameId])
+}
+
+// ─── Catálogo de ramas militares (F3.4) ──────────────────────────────────────
+// Reemplaza el uso agregado de efficiency×budgetPercent en el riesgo de golpe
+// (game-over.ts) por 3 ramas con readiness y loyalty propias — un solo
+// general desleal ya es un riesgo, aunque las otras ramas sean leales.
+model DefenseBranch {
+  id        String @id @default(uuid())
+  gameId    String
+  /// "ARMY" | "NAVY" | "AIR_FORCE"
+  branch    String
+  /// Listeza operativa 0-100: f(eficiencia del ministerio, gastoEquipamiento)
+  readiness Float  @default(35)
+  /// Subordinación al poder civil 0-100: f(militarySubordination del régimen, corrupción del ministerio)
+  loyalty   Float  @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, branch])
   @@index([gameId])
 }
 

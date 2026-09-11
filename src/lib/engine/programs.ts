@@ -38,6 +38,11 @@ import {
   applyAntiTraffickingTaskforceProgram,
   applyPrisonReformProgram,
 } from "./security";
+import {
+  applyMilitaryModernizationProgram,
+  applyOfficerLoyaltyProgram,
+  applyCivicActionProgram,
+} from "./defense";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -153,6 +158,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Reforma carcelaria",
     baseCost: BALANCE.PROGRAM_PRISON_REFORM_COST,
     applyEffect: (state) => applyPrisonReformProgram(state),
+  },
+  // F3.4 — Ministerio de Defensa
+  MILITARY_MODERNIZATION: {
+    ministryKey: "DEFENSE",
+    label: () => "Modernización militar",
+    baseCost: BALANCE.PROGRAM_MILITARY_MODERNIZATION_COST,
+    applyEffect: (state) => applyMilitaryModernizationProgram(state),
+  },
+  OFFICER_LOYALTY_PROGRAM: {
+    ministryKey: "DEFENSE",
+    label: () => "Programa de lealtad de oficiales",
+    baseCost: BALANCE.PROGRAM_OFFICER_LOYALTY_PROGRAM_COST,
+    applyEffect: (state) => applyOfficerLoyaltyProgram(state),
+  },
+  CIVIC_ACTION_PROGRAM: {
+    ministryKey: "DEFENSE",
+    label: () => "Acción cívica militar",
+    baseCost: BALANCE.PROGRAM_CIVIC_ACTION_PROGRAM_COST,
+    applyEffect: (state) => applyCivicActionProgram(state),
   },
 };
 

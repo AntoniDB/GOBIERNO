@@ -23,6 +23,7 @@ import { calculateMedicalProduction, calculateMedicalDemand } from "./medical-pr
 import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerProduction } from "./education";
 import { calculateIndustrialOutputProduction } from "./economic-sectors";
 import { calculatePrisonCapacityProduction } from "./security";
+import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastructureCapacityProduction } from "./defense";
 
 export interface ResourceType {
   key: string;
@@ -67,8 +68,6 @@ export interface ResourceProfile {
  * Cada entrada declara los perfiles que el ministerio produce/consume.
  * El motor los itera sin conocer detalles especificos — añadir dependencias
  * nuevas es añadir entradas aqui, no reescribir calculateResourceFlows.
- *
- * TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
  */
 export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
   ECONOMY: [
@@ -88,6 +87,26 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       key: "prison_capacity",
       productionMode: "computed",
       computeProduction: (_min, state) => calculatePrisonCapacityProduction(state),
+      consumptionMode: "fixed",
+    },
+  ],
+  DEFENSE: [
+    {
+      // F3.4: auto-loop — Defensa produce Y consume soldiers (conscripcion
+      // de tropasActivas vs sostenimiento de esas mismas tropas), igual
+      // patron que Educacion con teachers. Resuelve el TODO historico.
+      key: "soldiers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateSoldierProduction(state),
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateSoldierDemand(state),
+    },
+    {
+      // F3.4: sin consumidor todavia — se acumula a la espera de
+      // Infraestructura (Fase 5). Resuelve el TODO historico.
+      key: "infrastructure_capacity",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateInfrastructureCapacityProduction(state),
       consumptionMode: "fixed",
     },
   ],

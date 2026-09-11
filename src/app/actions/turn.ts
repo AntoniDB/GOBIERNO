@@ -289,6 +289,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       incidenceRate: c.incidenceRate as number,
       clearanceRate: c.clearanceRate as number,
     })),
+    defenseBranches: (game.defenseBranches ?? []).map((b: Record<string, unknown>) => ({
+      id: b.id as string,
+      branch: b.branch as "ARMY" | "NAVY" | "AIR_FORCE",
+      readiness: b.readiness as number,
+      loyalty: b.loyalty as number,
+    })),
   };
 }
 
@@ -320,6 +326,7 @@ async function fetchGameData(gameId: string) {
       educationLevels: true,
       economicSectors: true,
       securityCategories: true,
+      defenseBranches: true,
     },
   });
 }
@@ -834,6 +841,23 @@ export async function advanceMonth(
         update: {
           incidenceRate: cat.incidenceRate,
           clearanceRate: cat.clearanceRate,
+        },
+      });
+    }
+
+    for (const branch of newState.defenseBranches ?? []) {
+      await tx.defenseBranch.upsert({
+        where: { gameId_branch: { gameId, branch: branch.branch } },
+        create: {
+          id: branch.id.startsWith("defense-branch-") ? undefined : branch.id,
+          gameId,
+          branch: branch.branch,
+          readiness: branch.readiness,
+          loyalty: branch.loyalty,
+        },
+        update: {
+          readiness: branch.readiness,
+          loyalty: branch.loyalty,
         },
       });
     }

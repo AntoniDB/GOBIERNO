@@ -282,8 +282,8 @@ describe("processResourceBalance", () => {
           producedResources: { teachers: 50 },
         }),
         crearMinisterio({
-          id: "min-econ-cons",
-          key: "DEFENSE",
+          id: "min-just-cons",
+          key: "JUSTICE",
           efficiency: 50,
           consumedResources: { teachers: 30 },
         }),
@@ -297,9 +297,9 @@ describe("processResourceBalance", () => {
     const teacherStock = state.resourceStocks.find((s) => s.resourceType === "teachers");
     expect(teacherStock?.quantity).toBeGreaterThanOrEqual(19); // con decaimiento
 
-    // Eficiencia de DEFENSE ajustada: consume 30 teachers, stock 20 → deficit 0.667
+    // Eficiencia de JUSTICE (sin perfil propio) ajustada: consume 30 teachers, stock 20 → deficit 0.667
     // eff = 50 * 0.667 = 33.3
-    const consMin = state.ministries.find((m) => m.key === "DEFENSE");
+    const consMin = state.ministries.find((m) => m.key === "JUSTICE");
     expect(consMin?.efficiency).toBeCloseTo(33.3, 0);
   });
 

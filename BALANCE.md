@@ -394,6 +394,76 @@ F3.5 cuando se resuelva la deuda de corrupción pre/post-judicial
 
 ---
 
+## Ministerio de Defensa — núcleo común (F3.4, sept 2026)
+
+Cuarto ministerio profundizado. Antes de F3.4, `tropasActivas`/
+`gastoEquipamiento`/`servicioMilitar` existían en la UI pero **ningún
+cálculo del motor las leía** — el riesgo de golpe (`game-over.ts`) solo
+usaba `efficiency×budgetPercent` del ministerio, agregado, sin generales
+individuales. Resuelve el TODO histórico de
+`resource-balance.ts`/`game-factory.ts`: *"generales individuales con
+lealtad y facción hacen emergente golpe_estado, hoy un roll de
+probabilidad"*.
+
+**Las 4 piezas** (`src/lib/engine/defense.ts`):
+
+1. **Catálogo — `DefenseBranch`** (ARMY/NAVY/AIR_FORCE):
+   ```
+   readiness_rama = BASE + EFICIENCIA_FACTOR × ministryImpact × equipmentBonus(rama)
+     donde equipmentBonus(ARMY) = 1 (estable)
+           equipmentBonus(NAVY|AIR_FORCE) = 1 + gastoEquipamiento/100 × BONUS (capital-intensivas)
+   loyalty_rama = BASE + SUBORDINACION_FACTOR × regimeMetrics.militarySubordination
+                       − CORRUPCION_FACTOR × ministry.internalCorruption
+   ```
+   `readiness`/`loyalty` usan DRIFT desde el día 1 (`DEFENSE_CATALOG_DRIFT_RATE`)
+   — ver la sección de bugfix de F3.1/F3.2 más arriba.
+
+2. **Golpe de estado emergente**: `game-over.ts` **no reemplaza** su
+   `defenseImpact` existente (sigue usando `efficiency×budgetFactor`, para
+   no romper los tests ya calibrados contra esa fórmula) — en cambio,
+   `calculateLoyaltyCoupRiskModifier(state.defenseBranches)` se SUMA como
+   término adicional a `coupRisk`, usando la rama **más desleal**, no el
+   promedio: un solo general descontento ya es un riesgo, aunque las otras
+   dos ramas sean leales. Sin catálogo (partidas previas a F3.4), el
+   modificador es 0 — compatibilidad total con partidas/tests existentes.
+
+3. **Programas** — `MILITARY_MODERNIZATION` (sube readiness en las 3
+   ramas), `OFFICER_LOYALTY_PROGRAM` (sube loyalty en las 3 ramas),
+   `CIVIC_ACTION_PROGRAM` (inyecta directo al **stock** de
+   `infrastructure_capacity` — a diferencia de los otros 2, toca un
+   recurso, no el catálogo: los stocks de recursos son acumuladores
+   aditivos por diseño (`stock[t] += prod[t] − cons[t]`, ver cabecera de
+   `resource-balance.ts`), así que no sufren el bug de PASO 4c/PASO 8 y no
+   necesitan drift).
+
+4. **Recursos** — Defensa produce Y consume `soldiers` (auto-loop, igual
+   que Educación con teachers): conscripción de `tropasActivas` (duplicada
+   si `servicioMilitar` está activo) vs. sostenimiento de esas mismas
+   tropas. También produce `infrastructure_capacity` (cuerpo de ingenieros
+   militares), sin consumidor todavía — espera a Infraestructura (Fase 5).
+   Ambos tipos de recurso YA estaban declarados en `RESOURCE_TYPES` desde
+   antes de F3.1 (`soldiers`/`infrastructure_capacity`, bonusX calibrado),
+   esperando a que Defensa les diera un perfil — resuelve el TODO histórico.
+
+5. **Crisis** — `GENERAL_DEFECTION` (loyalty crítica en alguna rama + baja
+   subordinación militar general → penaliza readiness de esa rama
+   temporalmente y presiona `militarySubordination` de inmediato, mismo
+   patrón que `PRISON_RIOT` con `civilLiberties`) y `EQUIPMENT_CRISIS`
+   (gasto muy bajo + readiness de NAVY ya deteriorada → golpe puntual de
+   tesorería y readiness, como `BANK_RUN`).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Defensa — catálogo de ramas militares" de `balance.ts`.
+
+**Fuera de alcance de F3.4** (documentado, no implementado): oficiales
+individuales con nombre/facción propia por rama (el TODO histórico hablaba
+de "generales", aquí se modela a nivel de rama agregada, no de individuo —
+paridad total con Salud llevaría a un roster de oficiales, candidato para
+Fase 4 si Defensa resulta elegida), LRD propios (construcción de bases,
+programas de misiles) y desglose regional del catálogo.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

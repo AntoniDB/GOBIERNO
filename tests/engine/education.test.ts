@@ -101,6 +101,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     educationLevels: crearNiveles(),
     economicSectors: [],
     securityCategories: [],
+    defenseBranches: [],
     ...overrides,
   };
 }
