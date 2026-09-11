@@ -17,6 +17,7 @@ import {
   generateTradeGoodsAndFlows,
   generateEducationLevels,
   generateEconomicSectors,
+  generateSecurityCategories,
   getPresetConfig,
 } from "@/lib/game-factory";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
@@ -28,11 +29,12 @@ import type { PresetKey, Difficulty } from "@/lib/game-factory";
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
     prisma.economicSector.count({ where: { gameId } }),
+    prisma.securityCategory.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -45,7 +47,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     });
     await seedTradeGoods(gameId, game?.population ?? 10_000_000);
   }
-  if (educationLevelCount === 0 || economicSectorCount === 0) {
+  if (educationLevelCount === 0 || economicSectorCount === 0 || securityCategoryCount === 0) {
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       select: { preset: true, difficulty: true },
@@ -54,6 +56,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     const difficulty = (game?.difficulty as Difficulty) ?? "normal";
     if (educationLevelCount === 0) await seedEducationLevels(gameId, preset, difficulty);
     if (economicSectorCount === 0) await seedEconomicSectors(gameId, preset, difficulty);
+    if (securityCategoryCount === 0) await seedSecurityCategories(gameId, preset, difficulty);
   }
 }
 
@@ -101,6 +104,18 @@ async function seedEconomicSectors(
   const sectors = generateEconomicSectors(cfg);
   for (const sec of sectors) {
     await prisma.economicSector.create({ data: { gameId, ...sec } });
+  }
+}
+
+async function seedSecurityCategories(
+  gameId: string,
+  preset: PresetKey,
+  difficulty: Difficulty,
+): Promise<void> {
+  const cfg = getPresetConfig(preset, difficulty);
+  const categories = generateSecurityCategories(cfg);
+  for (const cat of categories) {
+    await prisma.securityCategory.create({ data: { gameId, ...cat } });
   }
 }
 

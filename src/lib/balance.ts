@@ -870,6 +870,87 @@ export const BALANCE = {
   BANK_RUN_BASE_PROB: 0.04,
   BANK_RUN_TREASURY_LOSS_RATIO: 0.05,
   BANK_RUN_SERVICES_PRODUCTIVITY_PENALTY: 15,
+
+  // ─── Ministerio de Seguridad — catalogo de categorias de crimen (F3.3) ────
+  // Reemplaza el `crimeRate` agregado (antes solo eficiencia×pobreza×desempleo,
+  // sin leer patrullajeUrbano/politicaDrogas/inversionCarceles). 3 categorias:
+  // VIOLENT/PROPERTY (bajan con patrullajeUrbano), DRUG_TRAFFICKING (baja con
+  // postura represiva de politicaDrogas, a costa de libertades civiles).
+  // Reutiliza el orden de magnitud de CRIME_SECURITY_FACTOR/CRIME_POVERTY_FACTOR/
+  // CRIME_UNEMPLOYMENT_FACTOR (arriba) para que el agregado de las 3 categorias
+  // converja al mismo rango que el calculo legacy con sliders neutrales (50/50).
+  SECURITY_VIOLENT_BASE: 30,
+  SECURITY_PROPERTY_BASE: 32,
+  SECURITY_TRAFFICKING_BASE: 25,
+  SECURITY_EFFICIENCY_FACTOR: 0.35,
+  SECURITY_POVERTY_FACTOR_VIOLENT: 0.15,
+  SECURITY_POVERTY_FACTOR_PROPERTY: 0.35,
+  SECURITY_UNEMPLOYMENT_FACTOR_PROPERTY: 0.45,
+  /** Bono de supresion directa a DRUG_TRAFFICKING cuando politicaDrogas es represiva (< 50) */
+  SECURITY_REPRESSIVE_ENFORCEMENT_BONUS: 0.4,
+  /** Deterrencia: mas clearanceRate del mes anterior reduce un poco la incidencia de este mes */
+  SECURITY_CLEARANCE_DETERRENCE_FACTOR: 0.08,
+
+  /** clearanceRate objetivo: eficiencia del ministerio + inversion en carceles (capacidad de proceso) */
+  SECURITY_CLEARANCE_BASE: 30,
+  SECURITY_CLEARANCE_EFFICIENCY_FACTOR: 0.4,
+  SECURITY_CLEARANCE_PRISON_INVESTMENT_FACTOR: 0.2,
+
+  // BUGFIX aplicado desde el dia 1 aqui (lección de EDUCATION_CATALOG_DRIFT_RATE/
+  // ECONOMY_PRODUCTIVITY_DRIFT_RATE): incidenceRate/clearanceRate CONVERGEN
+  // hacia el objetivo de formula en vez de saltar de golpe, para que el bono
+  // de COMMUNITY_POLICING/ANTI_TRAFFICKING_TASKFORCE/PRISON_REFORM (PASO 4c)
+  // no se borre en el mismo turno cuando PASO 8 recalcula el catalogo.
+  SECURITY_CATALOG_DRIFT_RATE: 0.35,
+
+  // ── Politica antidrogas y libertades civiles ───────────────────────────
+  // politicaDrogas represiva (< umbral) tensiona libertades civiles cada mes
+  // mientras se mantenga; preventiva (> umbral) las recupera levemente.
+  // Delta mensual pequeño (no un decreto puntual como REGIME_ESTADO_EMERGENCIA_
+  // MENSUAL: -10) porque es una postura de politica sostenida, no una accion.
+  // civilLiberties es un campo PERSISTENTE que calculateRegimeMetrics acumula
+  // via deltas (no lo recalcula de cero), asi que tocarlo aqui es seguro.
+  SECURITY_REPRESSIVE_DRUGS_THRESHOLD: 30,
+  SECURITY_REPRESSIVE_DRUGS_CIVIL_LIBERTIES_PENALTY: -1.5,
+  SECURITY_PREVENTIVE_DRUGS_THRESHOLD: 70,
+  SECURITY_PREVENTIVE_DRUGS_CIVIL_LIBERTIES_BONUS: 1,
+
+  // ─── Programas operativos de Seguridad (F3.3) ─────────────────────────────
+  PROGRAM_COMMUNITY_POLICING_COST: 5_500_000,
+  PROGRAM_ANTI_TRAFFICKING_TASKFORCE_COST: 6_000_000,
+  PROGRAM_PRISON_REFORM_COST: 4_000_000,
+
+  COMMUNITY_POLICING_INCIDENCE_DECREASE: 0.8,
+  COMMUNITY_POLICING_INCIDENCE_MIN: 10,
+  ANTI_TRAFFICKING_INCIDENCE_DECREASE: 1,
+  ANTI_TRAFFICKING_INCIDENCE_MIN: 8,
+  PRISON_REFORM_CLEARANCE_INCREASE: 0.8,
+  PRISON_REFORM_CLEARANCE_MAX: 85,
+
+  // ─── Recurso cross-ministry: capacidad carcelaria (F3.3) ──────────────────
+  // Producido por Seguridad via inversionCarceles; sin consumidor todavia
+  // (espera a Justicia, F3.5), igual que industrial_output esperaba a
+  // Infraestructura. bonusX se declara en resource-balance.ts:RESOURCE_TYPES.
+  SECURITY_PRISON_CAPACITY_FACTOR: 0.6,
+
+  // ─── Crisis de Seguridad (F3.3) ────────────────────────────────────────────
+
+  // Crisis 1: Escalada de crimen organizado (ORGANIZED_CRIME_ESCALATION) —
+  // trafico e incidencia violenta altos a la vez. Pico temporal de VIOLENT
+  // (mismo patron remainingMonths que TEACHER_STRIKE/CAPITAL_FLIGHT).
+  ORGANIZED_CRIME_TRAFFICKING_THRESHOLD: 55,
+  ORGANIZED_CRIME_VIOLENT_THRESHOLD: 50,
+  ORGANIZED_CRIME_BASE_PROB: 0.06,
+  ORGANIZED_CRIME_VIOLENT_PENALTY: 15,
+  ORGANIZED_CRIME_DURATION_MONTHS: 3,
+
+  // Crisis 2: Motin carcelario (PRISON_RIOT) — poca capacidad carcelaria
+  // (stock bajo) + baja inversion. Efecto inmediato (sin duracion, como
+  // BANK_RUN): golpe puntual a aprobacion y libertades civiles.
+  PRISON_RIOT_CAPACITY_STOCK_THRESHOLD: 20,
+  PRISON_RIOT_INVESTMENT_THRESHOLD: 30,
+  PRISON_RIOT_BASE_PROB: 0.05,
+  PRISON_RIOT_CIVIL_LIBERTIES_PENALTY: -3,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

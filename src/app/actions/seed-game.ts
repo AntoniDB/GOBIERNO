@@ -19,6 +19,7 @@ import {
   generateTradeGoodsAndFlows,
   generateEducationLevels,
   generateEconomicSectors,
+  generateSecurityCategories,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -254,6 +255,12 @@ export async function createInitialGame(
   const economicSectorData = generateEconomicSectors(cfg);
   for (const sec of economicSectorData) {
     await prismaClient.economicSector.create({ data: { gameId, ...sec } });
+  }
+
+  // ── Categorías de crimen (F3.3) ──────────────────────────────────────
+  const securityCategoryData = generateSecurityCategories(cfg);
+  for (const cat of securityCategoryData) {
+    await prismaClient.securityCategory.create({ data: { gameId, ...cat } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

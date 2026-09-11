@@ -174,6 +174,21 @@ const ECONOMY_PROGRAM_TYPES = [
   { type: "EXPORT_PROMOTION", label: "Promoción de exportaciones (servicios)" },
 ] as const;
 
+const SECURITY_CATEGORY_LABEL: Record<string, string> = {
+  VIOLENT: "Crimen violento",
+  PROPERTY: "Crimen contra la propiedad",
+  DRUG_TRAFFICKING: "Narcotráfico",
+};
+
+/** F3.3: programas reales de Seguridad, mismo patrón de Educación/Economía —
+ *  tocan el catálogo persistente `securityCategories`, nunca `crimeRate`
+ *  directamente (se recalcula agregado a partir del catálogo cada turno). */
+const SECURITY_PROGRAM_TYPES = [
+  { type: "COMMUNITY_POLICING", label: "Patrullaje comunitario" },
+  { type: "ANTI_TRAFFICKING_TASKFORCE", label: "Fuerza especial antinarcóticos" },
+  { type: "PRISON_REFORM", label: "Reforma carcelaria" },
+] as const;
+
 function EducationDecisions({
   subDecisions,
   onChange,
@@ -398,6 +413,15 @@ function SecurityDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const securityCategories = gameState?.securityCategories ?? [];
+  const securityPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "SECURITY",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -426,6 +450,38 @@ function SecurityDecisions({
         unit="%"
         onChange={(v) => onChange("inversionCarceles", v)}
       />
+
+      {securityCategories.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por categoría</Label>
+          {securityCategories.map((cat) => (
+            <div key={cat.category} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{SECURITY_CATEGORY_LABEL[cat.category] ?? cat.category}</span>
+              <span className="tabular-nums">
+                Incidencia {cat.incidenceRate.toFixed(0)} · Esclarecimiento {cat.clearanceRate.toFixed(0)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {SECURITY_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = securityPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

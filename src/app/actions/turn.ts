@@ -283,6 +283,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       productivity: s.productivity as number,
       outputShare: s.outputShare as number,
     })),
+    securityCategories: (game.securityCategories ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      category: c.category as "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING",
+      incidenceRate: c.incidenceRate as number,
+      clearanceRate: c.clearanceRate as number,
+    })),
   };
 }
 
@@ -313,6 +319,7 @@ async function fetchGameData(gameId: string) {
       pendingDecisions: true,
       educationLevels: true,
       economicSectors: true,
+      securityCategories: true,
     },
   });
 }
@@ -810,6 +817,23 @@ export async function advanceMonth(
         update: {
           productivity: sec.productivity,
           outputShare: sec.outputShare,
+        },
+      });
+    }
+
+    for (const cat of newState.securityCategories ?? []) {
+      await tx.securityCategory.upsert({
+        where: { gameId_category: { gameId, category: cat.category } },
+        create: {
+          id: cat.id.startsWith("security-category-") ? undefined : cat.id,
+          gameId,
+          category: cat.category,
+          incidenceRate: cat.incidenceRate,
+          clearanceRate: cat.clearanceRate,
+        },
+        update: {
+          incidenceRate: cat.incidenceRate,
+          clearanceRate: cat.clearanceRate,
         },
       });
     }

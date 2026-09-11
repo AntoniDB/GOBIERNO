@@ -30,7 +30,6 @@ import {
   calculateHealth,
   calculateHealthRegional,
   calculateFoodSecurity,
-  calculateCrime,
   calculateGini,
   calculateSocialMobility,
   calculateLifeExpectancy,
@@ -62,6 +61,7 @@ import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
+import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -704,7 +704,9 @@ export function processTurn(
   newState.unemploymentRate = calculateUnemployment(newState);
   newState.sickRate = calculateHealthRegional(newState);
   newState.foodSecurity = calculateFoodSecurity(newState);
-  newState.crimeRate = calculateCrime(newState);
+  // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
+  newState.securityCategories = updateSecurityCategories(newState);
+  newState.crimeRate = calculateAggregateCrimeRate(newState.securityCategories);
   // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
   newState.educationLevels = updateEducationLevels(newState);
   newState.educationLevel = calculateAggregateEducationLevel(newState.educationLevels);
@@ -837,6 +839,12 @@ export function processTurn(
     newState.regimeMetrics,
     metricsBefore
   );
+
+  // F3.3: presión mensual de politicaDrogas sobre libertades civiles. Se
+  // aplica DESPUÉS de regenerateRegimeMetrics (no antes) para que la
+  // regeneración de este turno no la compare como "sin cambios" y la
+  // cancele — el próximo turno ya la ve como el nuevo valor de partida.
+  applyDrugPolicyRegimePressure(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 11: Disparar eventos aleatorios

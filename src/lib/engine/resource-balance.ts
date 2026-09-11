@@ -22,6 +22,7 @@ import { BALANCE } from "../balance";
 import { calculateMedicalProduction, calculateMedicalDemand } from "./medical-professionals";
 import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerProduction } from "./education";
 import { calculateIndustrialOutputProduction } from "./economic-sectors";
+import { calculatePrisonCapacityProduction } from "./security";
 
 export interface ResourceType {
   key: string;
@@ -37,6 +38,7 @@ export const RESOURCE_TYPES: ResourceType[] = [
   { key: "soldiers", label: "Soldados", bonusX: 50 },
   { key: "infrastructure_capacity", label: "Capacidad de infraestructura", bonusX: 100 },
   { key: "industrial_output", label: "Produccion industrial", bonusX: 80 },
+  { key: "prison_capacity", label: "Capacidad carcelaria", bonusX: 40 },
 ];
 
 /**
@@ -76,6 +78,16 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       key: "industrial_output",
       productionMode: "computed",
       computeProduction: (_min, state) => calculateIndustrialOutputProduction(state),
+      consumptionMode: "fixed",
+    },
+  ],
+  SECURITY: [
+    {
+      // F3.3: sin consumidor todavia — se acumula a la espera de Justicia
+      // (F3.5), igual que industrial_output antes de Infraestructura.
+      key: "prison_capacity",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculatePrisonCapacityProduction(state),
       consumptionMode: "fixed",
     },
   ],

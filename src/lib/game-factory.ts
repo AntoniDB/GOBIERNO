@@ -637,6 +637,30 @@ export function generateEconomicSectors(cfg: PresetConfig): EconomicSectorSeed[]
   ];
 }
 
+// ─── Catálogo de categorías de crimen (F3.3) ───────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateSecurityCategories (security.ts) segun patrullajeUrbano/politicaDrogas
+// y la eficiencia real del ministerio.
+
+export interface SecurityCategorySeed {
+  category: "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING";
+  incidenceRate: number;
+  clearanceRate: number;
+}
+
+export function generateSecurityCategories(cfg: PresetConfig): SecurityCategorySeed[] {
+  // Paises con mas pobreza/desempleo arrancan con mas incidencia, mas
+  // marcada en PROPERTY (crimen ligado a necesidad economica) que en
+  // VIOLENT o DRUG_TRAFFICKING.
+  const socialPenalty = cfg.povertyRate * 0.3 + cfg.unemploymentRate * 0.3;
+
+  return [
+    { category: "VIOLENT", incidenceRate: Math.min(80, Math.round(28 + socialPenalty * 0.4)), clearanceRate: 40 },
+    { category: "PROPERTY", incidenceRate: Math.min(80, Math.round(30 + socialPenalty * 0.7)), clearanceRate: 35 },
+    { category: "DRUG_TRAFFICKING", incidenceRate: Math.min(80, Math.round(24 + socialPenalty * 0.3)), clearanceRate: 30 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;

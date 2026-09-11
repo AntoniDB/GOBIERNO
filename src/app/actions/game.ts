@@ -61,6 +61,7 @@ async function fetchGameData(gameId: string) {
       pendingDecisions: true,
       educationLevels: true,
       economicSectors: true,
+      securityCategories: true,
     },
   });
 }
@@ -330,6 +331,12 @@ function buildGameState(
       sector: s.sector as "PRIMARY" | "INDUSTRIAL" | "SERVICES",
       productivity: s.productivity as number,
       outputShare: s.outputShare as number,
+    })),
+    securityCategories: (game.securityCategories ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      category: c.category as "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING",
+      incidenceRate: c.incidenceRate as number,
+      clearanceRate: c.clearanceRate as number,
     })),
   };
 }

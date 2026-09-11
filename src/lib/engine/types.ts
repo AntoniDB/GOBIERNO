@@ -64,6 +64,7 @@ export interface GameState {
   pendingDecisions: PendingDecisionState[];
   educationLevels: EducationLevelState[];
   economicSectors: EconomicSectorState[];
+  securityCategories: SecurityCategoryState[];
 }
 
 /**
@@ -91,6 +92,13 @@ export interface EconomicSectorState {
   sector: "PRIMARY" | "INDUSTRIAL" | "SERVICES";
   productivity: number;
   outputShare: number;
+}
+
+export interface SecurityCategoryState {
+  id: string;
+  category: "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING";
+  incidenceRate: number;
+  clearanceRate: number;
 }
 
 /**

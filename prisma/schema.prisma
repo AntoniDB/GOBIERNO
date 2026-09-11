@@ -123,6 +123,8 @@ enum EventType {
   BRAIN_DRAIN
   CAPITAL_FLIGHT
   BANK_RUN
+  ORGANIZED_CRIME_ESCALATION
+  PRISON_RIOT
 }
 
 enum TradeGoodCategory {
@@ -172,6 +174,9 @@ enum ProgramType {
   EMPLOYMENT_PLAN
   SME_CREDIT
   EXPORT_PROMOTION
+  COMMUNITY_POLICING
+  ANTI_TRAFFICKING_TASKFORCE
+  PRISON_REFORM
 }
 
 enum ProgramStatus {
@@ -237,6 +242,7 @@ model Game {
   pendingDecisions PendingDecision[]
   educationLevels  EducationLevel[]
   economicSectors  EconomicSector[]
+  securityCategories SecurityCategory[]
 
   @@index([userId])
   @@index([status])
@@ -657,6 +663,26 @@ model EconomicSector {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, sector])
+  @@index([gameId])
+}
+
+// ─── Catálogo de categorías de crimen (F3.3) ─────────────────────────────────
+// Sustituye al `crimeRate` agregado por un desglose por categoría: VIOLENT y
+// PROPERTY bajan con patrullajeUrbano, DRUG_TRAFFICKING baja con una postura
+// represiva de politicaDrogas (a costa de libertades civiles).
+model SecurityCategory {
+  id            String @id @default(uuid())
+  gameId        String
+  /// "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING"
+  category      String
+  /// Incidencia 0-100: f(eficiencia del ministerio, patrullaje/politica de drogas, pobreza/desempleo)
+  incidenceRate Float  @default(30)
+  /// % de casos esclarecidos/perseguidos — deterrencia + insumo futuro para Justicia (F3.5)
+  clearanceRate Float  @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, category])
   @@index([gameId])
 }
 

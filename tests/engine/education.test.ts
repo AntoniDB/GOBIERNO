@@ -100,6 +100,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     pendingDecisions: [],
     educationLevels: crearNiveles(),
     economicSectors: [],
+    securityCategories: [],
     ...overrides,
   };
 }

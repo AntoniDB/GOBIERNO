@@ -294,6 +294,106 @@ resulta elegida.
 
 ---
 
+## ⚠️ BUGFIX post-F3.1/F3.2: catálogos deben usar drift, no snap (sept 2026)
+
+Antes de empezar F3.3, se detectó por inspección (no por un test fallando)
+que los 6 programas persistentes de F3.1/F3.2 (SCHOLARSHIP_PROGRAM,
+LITERACY_CAMPAIGN, TEACHER_TRAINING, EMPLOYMENT_PLAN, SME_CREDIT,
+EXPORT_PROMOTION) eran **no-ops reales**: `updateEducationLevels`/
+`updateEconomicSectors` (PASO 8) recomputaban qualityIndex/enrollmentRate/
+dropoutRate/productivity **de golpe** desde la fórmula ministerial,
+ignorando el valor que el programa acababa de tocar en PASO 4c (antes).
+Confirmado empíricamente con un test ad-hoc: con o sin programa activo, el
+resultado de `updateEconomicSectors` era numéricamente idéntico.
+
+Se coló porque cada `applyX()` se probaba en aislamiento (mutar + verificar
+al instante) y ningún test ejercitaba la secuencia completa PASO 4c → PASO 8.
+
+**Fix aplicado:** esos campos ahora CONVERGEN (drift) hacia el objetivo de
+fórmula en vez de saltar de golpe — mismo patrón que ya usaba `outputShare`
+desde F3.2 (`ECONOMY_SHARE_DRIFT_RATE`), generalizado al resto de campos que
+los programas tocan (`EDUCATION_CATALOG_DRIFT_RATE`,
+`ECONOMY_PRODUCTIVITY_DRIFT_RATE`). El bono de un programa activo ahora
+persiste una fracción `(1 - DRIFT_RATE)` por turno en vez de desaparecer al
+instante.
+
+**Regla para cualquier catálogo nuevo de aquí en adelante (F3.3+): si un
+programa puede tocar un campo del catálogo, ese campo DEBE converger por
+drift hacia el objetivo de fórmula — nunca reemplazarlo de golpe.** Y el
+test de ese programa debe simular la secuencia PASO 4c → PASO 8 (aplicar
+el programa, luego llamar a `updateX(state)`), no solo probar `applyX()`
+aislado — ver los tests de regresión en `education.test.ts`,
+`economic-sectors.test.ts` y `security.test.ts` como plantilla.
+
+**Nota aparte, no afectada por este bug:** los efectos de CRISIS (huelga
+docente, fuga de capitales, etc.) no sufren este problema porque se aplican
+en PASO 11, DESPUÉS del PASO 8 de ese mismo turno — el efecto sí persiste
+hasta el próximo mes, momento en que se reaplica fresco mientras la crisis
+siga activa (`remainingMonths > 0`). Solo los PROGRAMAS persistentes
+(aplicados en PASO 4c, ANTES de PASO 8) tenían este problema.
+
+---
+
+## Ministerio de Seguridad — núcleo común (F3.3, sept 2026)
+
+Tercer ministerio profundizado. Antes de F3.3, las sub-decisiones
+`patrullajeUrbano`/`politicaDrogas`/`inversionCarceles` existían en la UI
+pero **ningún cálculo del motor las leía** — `crimeRate` solo dependía de
+eficiencia×pobreza×desempleo (`calculateCrime`, indicators.ts).
+
+**Las 4 piezas** (`src/lib/engine/security.ts`):
+
+1. **Catálogo — `SecurityCategory`** (VIOLENT/PROPERTY/DRUG_TRAFFICKING):
+   ```
+   incidencia_VIOLENT/PROPERTY = BASE − EFICIENCIA_FACTOR × ministryImpact × patrullajeUrbano/100
+                                  + factor×pobreza (+ factor×desempleo en PROPERTY)
+   incidencia_DRUG_TRAFFICKING = BASE − EFICIENCIA_FACTOR × ministryImpact
+                                  × (1 + represividad × BONUS_REPRESIVO)
+   incidencia -= clearanceRate_mes_anterior × DETERRENCE_FACTOR   (deterrencia)
+   clearanceRate = BASE + EFICIENCIA_FACTOR×ministryImpact + INVERSION_FACTOR×inversionCarceles
+   ```
+   `incidenceRate`/`clearanceRate` usan DRIFT desde el día 1 (lección del
+   bugfix de arriba) — `SECURITY_CATALOG_DRIFT_RATE`.
+
+2. **Tensión eficacia vs libertades civiles** (SPEC §4.1, señalada por el
+   plan como la razón de ser de este ministerio): `politicaDrogas`
+   represiva suprime `DRUG_TRAFFICKING` de forma directa, pero
+   `applyDrugPolicyRegimePressure` presiona `regimeMetrics.civilLiberties`
+   a la baja cada mes mientras se mantenga esa postura (postura preventiva
+   la recupera levemente). `civilLiberties` es un campo que
+   `calculateRegimeMetrics` ACUMULA vía deltas (no lo recalcula de cero
+   cada turno, a diferencia de `crimeRate`/`gdp`/`educationLevel`), así que
+   tocarlo directamente aquí es seguro — pero debe aplicarse DESPUÉS de
+   `regenerateRegimeMetrics` en `turn.ts`, no antes: si se aplica antes,
+   `regenerateRegimeMetrics` compara el valor contra sí mismo como "sin
+   cambios este turno" y la regeneración pasiva lo cancela parcialmente.
+
+3. **Programas** — `COMMUNITY_POLICING` (baja VIOLENT+PROPERTY),
+   `ANTI_TRAFFICKING_TASKFORCE` (baja DRUG_TRAFFICKING), `PRISON_REFORM`
+   (sube clearanceRate en las 3 categorías).
+
+4. **Recursos** — produce `prison_capacity` (inversionCarceles ×
+   ministryImpact), sin consumidor todavía — espera a Justicia (F3.5),
+   igual que `industrial_output` esperó a Infraestructura.
+
+5. **Crisis** — `ORGANIZED_CRIME_ESCALATION` (tráfico + violencia altos a
+   la vez → pico temporal de VIOLENT) y `PRISON_RIOT` (poca capacidad
+   carcelaria + baja inversión → golpe puntual a libertades civiles; la
+   aprobación ya baja sola vía `severity` del evento, no hace falta
+   tocarla a mano).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Seguridad — catálogo..." de `balance.ts`.
+
+**Fuera de alcance de F3.3** (documentado, no implementado): LRD propios y
+desglose regional del catálogo — mismo criterio que Educación/Economía.
+`clearanceRate` queda calculado y usado para deterrencia, pero su consumo
+real por Justicia (reducir reincidencia, acelerar casos) se implementa en
+F3.5 cuando se resuelva la deuda de corrupción pre/post-judicial
+(`KNOWN_ISSUES.md` #1).
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

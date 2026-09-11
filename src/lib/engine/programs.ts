@@ -33,6 +33,11 @@ import {
   applySmeCreditProgram,
   applyExportPromotionProgram,
 } from "./economic-sectors";
+import {
+  applyCommunityPolicingProgram,
+  applyAntiTraffickingTaskforceProgram,
+  applyPrisonReformProgram,
+} from "./security";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -129,6 +134,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Promoción de exportaciones",
     baseCost: BALANCE.PROGRAM_EXPORT_PROMOTION_COST,
     applyEffect: (state) => applyExportPromotionProgram(state),
+  },
+  // F3.3 — Ministerio de Seguridad
+  COMMUNITY_POLICING: {
+    ministryKey: "SECURITY",
+    label: () => "Patrullaje comunitario",
+    baseCost: BALANCE.PROGRAM_COMMUNITY_POLICING_COST,
+    applyEffect: (state) => applyCommunityPolicingProgram(state),
+  },
+  ANTI_TRAFFICKING_TASKFORCE: {
+    ministryKey: "SECURITY",
+    label: () => "Fuerza especial antinarcóticos",
+    baseCost: BALANCE.PROGRAM_ANTI_TRAFFICKING_TASKFORCE_COST,
+    applyEffect: (state) => applyAntiTraffickingTaskforceProgram(state),
+  },
+  PRISON_REFORM: {
+    ministryKey: "SECURITY",
+    label: () => "Reforma carcelaria",
+    baseCost: BALANCE.PROGRAM_PRISON_REFORM_COST,
+    applyEffect: (state) => applyPrisonReformProgram(state),
   },
 };
 
