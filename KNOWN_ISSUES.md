@@ -26,13 +26,18 @@
 
 ---
 
-## 2. Backfill de nuevas entidades para partidas existentes
+## 2. Backfill de nuevas entidades para partidas existentes — ✅ RESUELTO (F0.2, sept 2026)
 
-**Descripción:** Cada sesión que agrega entidades nuevas al modelo de datos deja las partidas existentes sin esos registros. El motor tiene fallbacks (ej: sin enfermedades → `calculateHealth` viejo), pero los valores mostrados no reflejan la nueva mecánica hasta que el jugador crea una partida nueva.
+**Descripción original:** Cada sesión que agrega entidades nuevas al modelo de datos deja las partidas existentes sin esos registros. El motor tiene fallbacks (ej: sin enfermedades → `calculateHealth` viejo), pero los valores mostrados no reflejan la nueva mecánica hasta que el jugador crea una partida nueva.
 
-**Impacto:** El jugador ve valores inconsistentes (ej: sickRate al 3% en vez de ~41%) hasta que se ejecuta un script de backfill manual. Esto va a repetirse en Salud-3, Educación-1, Defensa-1, etc.
+**Corrección aplicada — patrón `ensureSeedIntegrity`** (tal como proponía el commit `77bad4e`):
+- `src/lib/seed-integrity.ts` (nuevo): `ensureSeedIntegrity(gameId)`, llamada al inicio de `getGameState()` (`app/actions/game.ts`). Un `COUNT` por entidad antes de escribir — no toca partidas que ya están completas.
+- Cubre las dos entidades que ya tenían script de backfill manual: enfermedades (+ `DiseasePrevalence`) y bienes comerciables (+ `TradeFlow`). Los scripts `scripts/backfill-diseases.ts` y `scripts/backfill-trade-data.ts` quedaron redundantes y se borraron.
+- **DRY además de backfill:** el catálogo de 14 enfermedades y la generación de bienes/flujos de comercio vivían duplicados verbatim en 3 archivos (`seed-game.ts`, los 2 scripts). Extraídos a fuente única en `game-factory.ts` (`DISEASE_CATALOG`, `generateTradeGoodsAndFlows(population)`) — `seed-game.ts` (partida nueva) y `seed-integrity.ts` (backfill) consumen exactamente los mismos datos, así que nunca pueden divergir.
 
-**Propuesta de solución:** Ver recomendación en el commit `77bad4e` (patrón `ensureSeedIntegrity` al cargar partida). No implementada aún — evaluar en la próxima sesión que agregue entidades.
+**Hallazgo adyacente corregido de paso:** `app/actions/game.ts` (usado por `dashboard`, `congreso` y `justicia` al cargar página) **nunca hidrataba** `tradeGoods`/`tradeFlows`/`tradeBalance`/`totalImports`/`totalExports`/`sanctionsMultiplier` en `GameState` — el panel de comercio (`trade-panel.tsx`) aparecía vacío hasta el primer `advanceMonth` (que sí los hidrata, en `app/actions/turn.ts`). Sin esto, backfillear filas de `TradeGood` no se veía en el dashboard. Corregido con el mismo mapeo que ya usaba `turn.ts`.
+
+**Alcance NO cubierto** (fuera de lo que pedían los 2 scripts existentes, evaluar si hace falta más adelante): `Region` también puede faltar en partidas muy viejas (`regions.length === 0` cae a `calculateHealth` legacy en `indicators.ts:401`), pero a diferencia de diseases/trade, la tabla `Region` ya existía desde el esquema inicial (stub de fase 2) — su estado "vacío vs con columnas por defecto de una migración posterior" es más ambiguo y no se investigó a fondo. Revisar si una partida realmente antigua (previa a `add_health_regions`) se beneficiaría de un backfill similar.
 
 ---
 

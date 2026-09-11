@@ -5,6 +5,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { scaleByPopulation } from "@/lib/balance";
+import { ensureSeedIntegrity } from "@/lib/seed-integrity";
 import type {
   GameState,
   RegimeMetricsState,
@@ -12,6 +13,8 @@ import type {
   LawCatalogEntry,
   Ideology,
   RegionState,
+  TradeGoodCategory,
+  TradeFlowDirection,
 } from "@/lib/engine/types";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -53,6 +56,8 @@ async function fetchGameData(gameId: string) {
       diseases: true,
       diseasePrevalences: true,
       programs: true,
+      tradeGoods: true,
+      tradeFlows: true,
     },
   });
 }
@@ -84,6 +89,36 @@ function buildGameState(
     lifeExpectancy: latestSnapshot?.lifeExpectancy ?? 68,
     seed: game.seed,
     consecutiveLowApprovalMonths: (game as Record<string, unknown>).consecutiveLowApprovalMonths as number ?? 0,
+    // Comercio exterior (Salud-3B-i) — antes ausente de este hidratador: el
+    // dashboard mostraba el panel de comercio vacio hasta el primer
+    // advanceMonth (que sí lo hidrataba). Corregido junto con F0.2.
+    sanctionsMultiplier: (game as Record<string, unknown>).sanctionsMultiplier as number ?? 1.0,
+    tradeBalance: latestSnapshot?.tradeBalance ?? 0,
+    totalImports: latestSnapshot?.totalImports ?? 0,
+    totalExports: latestSnapshot?.totalExports ?? 0,
+    tradeGoods: (game.tradeGoods ?? []).map((tg: Record<string, unknown>) => ({
+      id: tg.id as string,
+      gameId: tg.gameId as string,
+      key: tg.key as string,
+      category: tg.category as TradeGoodCategory,
+      name: tg.name as string,
+      description: tg.description as string | null,
+      baseCostPerUnit: tg.baseCostPerUnit as number,
+      unitDescription: tg.unitDescription as string,
+      demandPerCapita: tg.demandPerCapita as number,
+    })),
+    tradeFlows: (game.tradeFlows ?? []).map((tf: Record<string, unknown>) => ({
+      id: tf.id as string,
+      gameId: tf.gameId as string,
+      tradeGoodId: tf.tradeGoodId as string,
+      direction: tf.direction as TradeFlowDirection,
+      monthlyVolume: tf.monthlyVolume as number,
+      targetVolume: tf.targetVolume as number,
+      unitCost: tf.unitCost as number,
+      sanctionsMultiplier: (tf.sanctionsMultiplier as number) ?? 1.0,
+      monthlyCost: tf.monthlyCost as number,
+      isActive: tf.isActive as boolean,
+    })),
     ministries: game.ministries.map((m: Record<string, unknown>) => ({
       id: m.id as string,
       key: m.key as string,
@@ -296,6 +331,10 @@ async function verifyOwnership(gameId: string): Promise<string> {
  */
 export async function getGameState(gameId: string): Promise<GameState | null> {
   await verifyOwnership(gameId);
+
+  // Siembra lo que falte antes de leer (KNOWN_ISSUES.md #2). Idempotente y
+  // barato — solo escribe si faltan enfermedades o bienes comerciables.
+  await ensureSeedIntegrity(gameId);
 
   const [game, latestMetrics, latestSnapshot, lawCatalog] = await Promise.all([
     fetchGameData(gameId),

@@ -615,6 +615,123 @@ export function generateMedia(): MediaData[] {
   ];
 }
 
+// ─── Catálogo de enfermedades (Salud-3A Capa C) ────────────────────────────
+// Fuente única usada tanto al crear una partida nueva (seed-game.ts) como al
+// hacer backfill de partidas existentes (lib/seed-integrity.ts). Antes vivía
+// duplicada verbatim en 3 archivos — ver KNOWN_ISSUES.md #2.
+
+export interface DiseaseSeed {
+  name: string;
+  category: string;
+  contagionRate: number;
+  mortalityRate: number;
+  prevalenceBase: number;
+  hasVaccine: boolean;
+  preventionSensitivity: number;
+  monthlyCostPerPatient: number;
+  classAffinity: Record<string, number>;
+}
+
+export const DISEASE_CATALOG: DiseaseSeed[] = [
+  { name: "Gripe estacional", category: "TRANSMISSIBLE", contagionRate: 0.15, mortalityRate: 0.001, prevalenceBase: 10, hasVaccine: true, preventionSensitivity: 0.8, monthlyCostPerPatient: 200, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "Dengue", category: "TRANSMISSIBLE", contagionRate: 0.08, mortalityRate: 0.005, prevalenceBase: 5, hasVaccine: false, preventionSensitivity: 0.6, monthlyCostPerPatient: 500, classAffinity: { EXTREME_POVERTY: 1.5, POVERTY: 1.3, MIDDLE: 0.7, ELITE: 0.5 } },
+  { name: "Tuberculosis", category: "TRANSMISSIBLE", contagionRate: 0.03, mortalityRate: 0.02, prevalenceBase: 3, hasVaccine: true, preventionSensitivity: 0.5, monthlyCostPerPatient: 1200, classAffinity: { EXTREME_POVERTY: 2.0, POVERTY: 1.5, MIDDLE: 0.5, ELITE: 0.2 } },
+  { name: "VIH", category: "TRANSMISSIBLE", contagionRate: 0.01, mortalityRate: 0.05, prevalenceBase: 2, hasVaccine: false, preventionSensitivity: 0.7, monthlyCostPerPatient: 3000, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "COVID-X", category: "TRANSMISSIBLE", contagionRate: 0.20, mortalityRate: 0.015, prevalenceBase: 1, hasVaccine: true, preventionSensitivity: 0.9, monthlyCostPerPatient: 1500, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.2 } },
+  { name: "Parasitos", category: "TRANSMISSIBLE", contagionRate: 0.06, mortalityRate: 0.002, prevalenceBase: 8, hasVaccine: false, preventionSensitivity: 0.4, monthlyCostPerPatient: 300, classAffinity: { EXTREME_POVERTY: 2.5, POVERTY: 1.8, MIDDLE: 0.5, ELITE: 0.1 } },
+  { name: "Neumonia", category: "TRANSMISSIBLE", contagionRate: 0.04, mortalityRate: 0.03, prevalenceBase: 4, hasVaccine: true, preventionSensitivity: 0.6, monthlyCostPerPatient: 2000, classAffinity: { EXTREME_POVERTY: 1.3, POVERTY: 1.2, MIDDLE: 0.8, ELITE: 0.7 } },
+  { name: "Diabetes", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.01, prevalenceBase: 8, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 800, classAffinity: { EXTREME_POVERTY: 0.7, POVERTY: 0.8, MIDDLE: 1.3, ELITE: 1.2 } },
+  { name: "Hipertension", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.008, prevalenceBase: 14, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 600, classAffinity: { EXTREME_POVERTY: 0.6, POVERTY: 0.8, MIDDLE: 1.2, ELITE: 1.3 } },
+  { name: "Cancer", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.04, prevalenceBase: 2.5, hasVaccine: false, preventionSensitivity: 0.3, monthlyCostPerPatient: 5000, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.0, ELITE: 1.1 } },
+  { name: "EPOC", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.02, prevalenceBase: 4, hasVaccine: false, preventionSensitivity: 0.3, monthlyCostPerPatient: 1000, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "Depresion", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.001, prevalenceBase: 12, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 400, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.3, ELITE: 1.0 } },
+  { name: "Ansiedad", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.001, prevalenceBase: 10, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 350, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.3, ELITE: 1.0 } },
+  { name: "Adicciones", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.005, prevalenceBase: 5, hasVaccine: false, preventionSensitivity: 0.4, monthlyCostPerPatient: 900, classAffinity: { EXTREME_POVERTY: 1.4, POVERTY: 1.3, MIDDLE: 0.8, ELITE: 0.7 } },
+];
+
+// ─── Comercio exterior inicial (Salud-3B-i) ────────────────────────────────
+// Fuente única usada tanto al crear una partida nueva como al hacer backfill
+// de partidas existentes. Antes vivía duplicada verbatim en 3 archivos.
+
+export interface TradeGoodSeed {
+  key: string;
+  category: string;
+  name: string;
+  description: string;
+  baseCostPerUnit: number;
+  unitDescription: string;
+  demandPerCapita: number;
+}
+
+export interface TradeFlowSeed {
+  goodKey: string;
+  direction: "IMPORT" | "EXPORT";
+  monthlyVolume: number;
+  targetVolume: number;
+  unitCost: number;
+  monthlyCost: number;
+}
+
+/** Demanda base por habitante usada para dimensionar los flujos iniciales. */
+export const TRADE_DEMAND_PER_CAPITA = 0.00001;
+
+/**
+ * Genera el catálogo de bienes comerciables y sus flujos de importación
+ * iniciales (mix 70% genéricos / 30% marca), dimensionados por población.
+ * Función pura — usada tanto por seed-game.ts (partida nueva) como por
+ * lib/seed-integrity.ts (backfill de partidas existentes).
+ */
+export function generateTradeGoodsAndFlows(population: number): {
+  goods: TradeGoodSeed[];
+  flows: TradeFlowSeed[];
+} {
+  const demandBase = Math.ceil(population * TRADE_DEMAND_PER_CAPITA);
+  const genericVolume = Math.ceil(demandBase * 0.7);
+  const brandVolume = Math.ceil(demandBase * 0.3);
+
+  const goods: TradeGoodSeed[] = [
+    {
+      key: "medicamentos_genericos",
+      category: "MEDICAMENTS_GENERIC",
+      name: "Medicamentos genéricos",
+      description: "Medicamentos esenciales de bajo costo para cobertura basica",
+      baseCostPerUnit: 50,
+      unitDescription: "Tratamiento mensual para 100 personas",
+      demandPerCapita: TRADE_DEMAND_PER_CAPITA,
+    },
+    {
+      key: "medicamentos_marca",
+      category: "MEDICAMENTS_BRAND",
+      name: "Medicamentos de marca",
+      description: "Farmacos de patente con mayor efectividad y menor mortalidad",
+      baseCostPerUnit: 200,
+      unitDescription: "Tratamiento mensual para 100 personas",
+      demandPerCapita: TRADE_DEMAND_PER_CAPITA,
+    },
+  ];
+
+  const flows: TradeFlowSeed[] = [
+    {
+      goodKey: "medicamentos_genericos",
+      direction: "IMPORT",
+      monthlyVolume: genericVolume,
+      targetVolume: genericVolume,
+      unitCost: 50,
+      monthlyCost: genericVolume * 50,
+    },
+    {
+      goodKey: "medicamentos_marca",
+      direction: "IMPORT",
+      monthlyVolume: brandVolume,
+      targetVolume: brandVolume,
+      unitCost: 200,
+      monthlyCost: brandVolume * 200,
+    },
+  ];
+
+  return { goods, flows };
+}
+
 export const LAW_CATALOG = [
   { key: "subsidio-alimentario", name: "Subsidio Alimentario", description: "Programa de subsidio directo para alimentos basicos a familias de bajos recursos.", effectsJson: { povertyRate: -5, approval: { EXTREME_POVERTY: 8, POVERTY: 4, MIDDLE: -1, ELITE: -2 } }, idealIdeology: { economic: -60, social: 40, authority: -10 }, cost: 500000000 },
   { key: "impuesto-progresivo", name: "Impuesto Progresivo a la Renta", description: "Sistema impositivo donde los que mas ganan pagan mayor porcentaje.", effectsJson: { taxRevenue: 15, approval: { EXTREME_POVERTY: 5, POVERTY: 3, MIDDLE: 0, ELITE: -8 }, gini: -3 }, idealIdeology: { economic: -70, social: 30, authority: 0 }, cost: 0 },
