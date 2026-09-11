@@ -229,6 +229,7 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
     programs: (game.programs ?? []).map((p: Record<string, unknown>) => ({
       id: p.id as string,
       type: p.type as MinistryProgramState["type"],
+      ministryKey: (p.ministryKey as string) ?? "HEALTH",
       parameters: (p.parameters ?? {}) as Record<string, unknown>,
       monthlyCost: p.monthlyCost as number,
       status: p.status as MinistryProgramState["status"],
@@ -714,6 +715,7 @@ export async function advanceMonth(
           id: prog.id,
           game: { connect: { id: gameId } },
           type: prog.type as string,
+          ministryKey: prog.ministryKey ?? "HEALTH",
           parameters: prog.parameters as Record<string, unknown>,
           monthlyCost: prog.monthlyCost,
           status: prog.status as string,

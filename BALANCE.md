@@ -163,6 +163,61 @@ Para rebalancear la simulacion:
 
 ---
 
+## Como profundizar un ministerio (Fase 1, sept 2026)
+
+Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban
+acoplados a Salud por `switch` sobre el tipo. Replicarlos en los 7 ministerios
+restantes hubiera significado editar `turn.ts` y 3 archivos del motor en cada
+sesion. F1 los llevo al mismo modelo de **registro** que ya usaba
+`resource-balance.ts` (`MINISTRY_RESOURCE_PROFILES`): el motor central itera
+sobre un registro sin conocer el ministerio o los detalles de cada entrada;
+añadir algo nuevo es añadir una entrada al registro, no tocar el motor.
+
+**Los 4 registros a rellenar al profundizar un ministerio** (ninguno requiere
+tocar `turn.ts`; las 3 primeras orquestaciones en `turn.ts` ya son agnosticas):
+
+1. **Recursos cross-ministry** — `resource-balance.ts:MINISTRY_RESOURCE_PROFILES[ministryKey]`.
+   Declara que produce/consume el ministerio. Ver `medical-professionals.ts`
+   como plantilla de `computeProduction`/`computeConsumption`.
+2. **Programas persistentes** — `programs.ts:MINISTRY_PROGRAM_PROFILES[type]`.
+   Cada entrada declara `ministryKey`, `label`, `baseCost` (se escala por
+   poblacion automaticamente) y un `applyEffect?` opcional. Requiere sumar el
+   nuevo valor al enum `ProgramType` en `schema.prisma` (+ migracion) — el
+   codigo del motor no necesita cambios, solo la entrada del registro.
+   `MinistryProgram.ministryKey` (columna, default `HEALTH`) permite que cada
+   panel de ministerio filtre solo sus propios programas — ver el filtro en
+   `programs-panel.tsx` como ejemplo a replicar en el panel del ministerio nuevo.
+3. **Decisiones de varios meses (LRD)** — `long-running-decisions.ts:LRD_EFFECT_HANDLERS[type]`.
+   Un handler `(lrd, state) => void` por tipo. Requiere sumar el valor al enum
+   `LRDecisionType` (+ migracion). Sin columna de ministerio: cada tipo ya es
+   ministerio-especifico por nombre, y cada ministerio expone sus propios
+   builders de UI (ver `buildHospitalConstructionInput` como plantilla).
+4. **Crisis** — `health-crises.ts:CRISIS_DETECTORS[ministryKey]` (a pesar del
+   nombre del archivo, el registro es generico — mover a un archivo propio
+   si el ministerio nuevo no es Salud). Cada `CrisisDetector` declara
+   `eventType`, `notificationType`, `notificationTitle`, `detect(state, rng, ctx)`
+   y un `applyEffects?` opcional que puede generar notificaciones propias
+   (ver `applyMalpracticeEffects` como plantilla para efectos que abren casos
+   judiciales o similares). `ctx: CrisisContext` es el unico dato que `turn.ts`
+   precalcula una vez por turno (hoy solo `completedLRDTypes`) — todo lo demas
+   que un detector necesite, debe leerlo de `state` directamente.
+
+**Lo que NO se generalizo — decision deliberada:** `Region.healthCoverage`
+(facilities/beds/operationalCost por nivel hospitalario) se evaluo para
+generalizar a `Region.coverage: Record<ministryKey, CoveragePerLevel>`, pero
+se descarto: los niveles de cobertura de Salud (camas, facilities) no tienen
+un shape que sirva a Educacion (escuelas/docentes) o Seguridad
+(comisarias/patrullas) sin degradar a un `Record<string, unknown>` sin
+tipado — que no es mejor que la alternativa. **El patron correcto es que
+cada ministerio que necesite desglose territorial anada su PROPIA columna
+JSON a `Region`** (`educationCoverage`, `securityCoverage`, etc.), siguiendo
+el precedente de `healthCoverage`, en vez de forzar un shape unico. Los
+campos ya genericos de `Region` (`populationPercent`, `povertyRate`,
+`infrastructureLevel`, `accessModifier`, `povertyModifier`, `type`) sirven a
+cualquier ministerio sin cambios.
+
+---
+
 ## Costos fijos escalados por poblacion (F0.1)
 
 Todo costo fijo en USD (organismos, leyes, programas, LRD, contratacion de

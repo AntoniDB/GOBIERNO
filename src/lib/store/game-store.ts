@@ -32,7 +32,7 @@ export interface GameStore {
   dissolveOrganism: (organismId: string) => void;
   startLongRunningDecision: (type: string, name: string, totalMonths: number, monthlyCost: number, parameters?: Record<string, unknown>, effectOnCompletion?: Record<string, unknown>) => void;
   cancelLongRunningDecision: (lrdId: string) => void;
-  startProgram: (type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM", parameters?: Record<string, unknown>, monthlyCost?: number) => void;
+  startProgram: (type: string, parameters?: Record<string, unknown>, monthlyCost?: number) => void;
   cancelProgram: (programId: string) => void;
   updateTradeFlowTarget: (tradeFlowId: string, targetVolume: number) => void;
 }

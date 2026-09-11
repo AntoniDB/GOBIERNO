@@ -33,7 +33,11 @@ export function ProgramsPanel() {
 
   if (!gameState) return null;
 
-  const programs = (gameState.programs ?? []).filter((p) => p.status === "ACTIVE");
+  // Filtrado por ministryKey (F1.1): sin esto, los programas de otros
+  // ministerios (Educacion-3, etc.) aparecerian mezclados en este panel.
+  const programs = (gameState.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && (p.ministryKey ?? "HEALTH") === "HEALTH",
+  );
   const totalCost = programs.reduce((s, p) => s + p.monthlyCost, 0);
 
   return (

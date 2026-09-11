@@ -5,7 +5,7 @@
 // Cada función de detección recibe GameState + rng y devuelve EventState[].
 // La orquestación está en turn.ts PASO 11c.
 
-import type { GameState, EventState, RegionState } from "./types";
+import type { GameState, EventState, RegionState, TurnNotification } from "./types";
 import type { DiseaseState } from "./diseases";
 import { calculateNationalSaturationMortality } from "./indicators";
 import { isMedicationShortage, calculateImportCoverage } from "./trade";
@@ -388,3 +388,148 @@ export function updateEfficiencyStreak(state: GameState): void {
     state.healthEfficiencyStreak = 0;
   }
 }
+
+// ─── Registro de crisis por ministerio (F1.3) ──────────────────────────────
+// Antes, turn.ts PASO 11c/11d invocaba cada una de las 5 funciones detectX
+// de este archivo por nombre, en secuencia, con notificaciones y logica de
+// "auto-proponer ley"/"abrir caso judicial" entretejidas inline. Añadir una
+// crisis de otro ministerio significaba editar ese bloque de turn.ts.
+//
+// CRISIS_DETECTORS generaliza eso: turn.ts recorre el registro sin conocer
+// detalles especificos de cada crisis — añadir una crisis nueva es añadir
+// una entrada aqui (o en el registro de otro ministerio), no tocar turn.ts.
+//
+// Las 5 funciones detectX/applyOutbreakEffects de arriba quedan intactas
+// (mismas firmas, mismo comportamiento) — el registro solo las envuelve.
+
+/** Contexto agnostico de ministerio que turn.ts arma una vez por turno. */
+export interface CrisisContext {
+  /** Tipos de LRD (LRDecisionType) que se completaron este mes. */
+  completedLRDTypes: string[];
+}
+
+export interface CrisisDetector {
+  eventType: string;
+  notificationType: TurnNotification["type"];
+  notificationTitle: string;
+  detect: (state: GameState, rng: () => number, ctx: CrisisContext) => EventState[];
+  /** Efecto posterior a la deteccion (ej: abrir caso judicial). Puede generar notificaciones propias. */
+  applyEffects?: (state: GameState, rng: () => number) => TurnNotification[];
+}
+
+/**
+ * Efecto de un escandalo de mala praxis detectado este mes: baja la
+ * reputacion del director senalado y abre caso judicial automatico si hay
+ * fiscal y juez disponibles. Antes vivia inline en turn.ts PASO 11d.
+ */
+export function applyMalpracticeEffects(
+  state: GameState,
+  rng: () => number,
+): TurnNotification[] {
+  const notifications: TurnNotification[] = [];
+
+  const eventsThisMonth = state.events.filter(
+    (e) =>
+      e.year === state.currentYear &&
+      e.month === state.currentMonth &&
+      e.type === "MALPRACTICE_SCANDAL",
+  );
+
+  for (const ev of eventsThisMonth) {
+    const fx = ev.effectsApplied as Record<string, unknown>;
+    const dirId = fx.directorOfficialId as string | undefined;
+    if (!dirId || !fx.opensJudicialCase) continue;
+
+    const target = state.officials.find((o) => o.id === dirId);
+    if (!target) continue;
+
+    target.reputation = Math.max(0, target.reputation - ((fx.reputationHit as number) ?? 0));
+
+    const prosecutors = state.officials.filter((o) => o.role === "PROSECUTOR" && o.status === "ACTIVE");
+    const judges = state.officials.filter((o) => o.role === "JUDGE" && o.status === "ACTIVE");
+    if (prosecutors.length === 0 || judges.length === 0) continue;
+
+    state.judicialCases.push({
+      id: `auto-malpractice-${dirId}-${state.currentYear}-${state.currentMonth}`,
+      defendantOfficialId: dirId,
+      caseType: "CORRUPTION",
+      currentPhase: "INVESTIGATION",
+      monthsInPhase: 0,
+      evidenceStrength: 40 + Math.floor(rng() * 30),
+      prosecutorId: prosecutors[0].id,
+      judgeId: judges[0].id,
+      verdict: null,
+      sentenceMonths: null,
+    });
+    target.status = "INVESTIGATED";
+
+    notifications.push({
+      type: "case",
+      title: "Caso abierto por mala praxis",
+      description: `Se ha abierto una investigacion judicial contra ${target.name} por el escandalo de mala praxis en el Ministerio de Salud.`,
+    });
+  }
+
+  return notifications;
+}
+
+/** Las 5 crisis de Salud-3B-ii, envueltas para el registro generico. */
+export const HEALTH_CRISIS_DETECTORS: CrisisDetector[] = [
+  {
+    eventType: "DISEASE_OUTBREAK",
+    notificationType: "crisis",
+    notificationTitle: "Brote epidémico",
+    detect: (state, rng) => detectDiseaseOutbreak(state, rng),
+    applyEffects: (state) => {
+      // El 2do parametro de applyOutbreakEffects no se usa internamente
+      // (lee state.events directamente) — se mantiene por compatibilidad.
+      applyOutbreakEffects(state, []);
+      return [];
+    },
+  },
+  {
+    eventType: "HOSPITAL_COLLAPSE",
+    notificationType: "crisis",
+    notificationTitle: "Colapso hospitalario",
+    detect: (state, rng) => detectHospitalCollapse(state, rng),
+  },
+  {
+    eventType: "MEDICATION_SHORTAGE",
+    notificationType: "crisis",
+    notificationTitle: "Escasez de medicamentos",
+    detect: (state) => {
+      const wasShortage = state.events.some(
+        (e) => e.type === "MEDICATION_SHORTAGE" && !e.resolvedAt,
+      );
+      return detectMedicationShortage(state, wasShortage);
+    },
+  },
+  {
+    eventType: "MALPRACTICE_SCANDAL",
+    notificationType: "crisis",
+    notificationTitle: "Escándalo de mala praxis",
+    detect: (state, rng) => detectMalpracticeScandal(state, rng),
+    applyEffects: (state, rng) => applyMalpracticeEffects(state, rng),
+  },
+  {
+    eventType: "MEDICAL_BREAKTHROUGH",
+    notificationType: "info",
+    notificationTitle: "Avance médico",
+    detect: (state, rng, ctx) => {
+      const researchCompletedThisMonth = ctx.completedLRDTypes.includes("MEDICAL_RESEARCH");
+      const alreadyBenefitedDiseaseIds = state.events
+        .filter((e) => e.type === "MEDICAL_BREAKTHROUGH" && e.effectsApplied)
+        .map((e) => (e.effectsApplied as Record<string, unknown>).diseaseId as string)
+        .filter(Boolean);
+      return detectMedicalBreakthrough(state, rng, researchCompletedThisMonth, alreadyBenefitedDiseaseIds);
+    },
+  },
+];
+
+/**
+ * Registro de crisis por ministerio (MinistryKey). turn.ts PASO 11c/11d
+ * recorre todas las entradas sin conocer el ministerio de cada una.
+ */
+export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
+  HEALTH: HEALTH_CRISIS_DETECTORS,
+};

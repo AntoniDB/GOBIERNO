@@ -298,6 +298,7 @@ function buildGameState(
     programs: (game.programs ?? []).map((p: Record<string, unknown>) => ({
       id: p.id as string,
       type: p.type as string,
+      ministryKey: (p.ministryKey as string) ?? "HEALTH",
       parameters: (p.parameters ?? {}) as Record<string, unknown>,
       monthlyCost: p.monthlyCost as number,
       status: p.status as string,

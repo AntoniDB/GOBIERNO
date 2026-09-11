@@ -254,7 +254,13 @@ export interface LongRunningDecisionState {
 
 export interface MinistryProgramState {
   id: string;
-  type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM";
+  /**
+   * ProgramType (enum Prisma) — string generico en el motor para que añadir
+   * un tipo nuevo (otro ministerio) no requiera tocar este archivo. La forma
+   * de cada tipo se declara en MINISTRY_PROGRAM_PROFILES (programs.ts).
+   */
+  type: string;
+  ministryKey: string;
   /** diseaseId (vacunación), null para los demás tipos */
   parameters: Record<string, unknown>;
   monthlyCost: number;
@@ -375,7 +381,7 @@ export interface TurnInput {
   }>;
   cancelDecisionIds?: string[];
   newPrograms?: Array<{
-    type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM";
+    type: string;
     parameters?: Record<string, unknown>;
     monthlyCost?: number;
   }>;

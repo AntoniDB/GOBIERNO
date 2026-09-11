@@ -87,6 +87,7 @@ function crearPrograma(overrides?: Partial<MinistryProgramState>): MinistryProgr
   return {
     id: "prog-1",
     type: "VACCINATION_CAMPAIGN",
+    ministryKey: "HEALTH",
     parameters: { diseaseId: "d-gripe", diseaseName: "Gripe estacional" },
     monthlyCost: BALANCE.PROGRAM_VACCINATION_COST,
     status: "ACTIVE",

@@ -694,6 +694,10 @@ model MinistryProgram {
   id             String          @id @default(uuid())
   gameId          String
   type           ProgramType
+  /// Ministerio dueño del programa (MinistryKey). Default HEALTH: hasta F1
+  /// todo programa era implícitamente de Salud (KNOWN_ISSUES.md, Fase 1).
+  /// Deriva de MINISTRY_PROGRAM_PROFILES[type].ministryKey al crearse.
+  ministryKey    String          @default("HEALTH")
   parameters     Json            @default("{}")
   monthlyCost    Float           @default(0)
   status          ProgramStatus  @default(ACTIVE)
@@ -704,6 +708,7 @@ model MinistryProgram {
 
   @@index([gameId])
   @@index([gameId, status])
+  @@index([gameId, ministryKey])
   @@index([type])
 }
 

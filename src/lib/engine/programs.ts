@@ -39,10 +39,53 @@ export function getMentalHealthDiseases(state: GameState): DiseaseStateInput[] {
   return (state.diseases ?? []).filter((d) => d.category === "MENTAL_HEALTH");
 }
 
+/**
+ * Perfil de un tipo de programa (ProgramType): a que ministerio pertenece,
+ * como se etiqueta en UI, su costo base y su efecto al aplicarse cada mes.
+ * El motor central (applyProgramEffects, defaultCostFor, programLabel) itera
+ * sobre este registro sin conocer detalles especificos de cada tipo — añadir
+ * un programa nuevo (otro ministerio) es añadir una entrada aqui, no
+ * reescribir esas funciones ni tocar turn.ts (que ya llama a
+ * createNewPrograms/advancePrograms de forma agnostica desde PASO 4c).
+ */
+export interface ProgramProfile {
+  ministryKey: string;
+  label: (prog: MinistryProgramState) => string;
+  /** Costo mensual base, calibrado contra REFERENCE_POPULATION (balance.ts). */
+  baseCost: number;
+  /** Efecto mensual mientras el programa esta ACTIVE. Opcional. */
+  applyEffect?: (state: GameState, prog: MinistryProgramState) => void;
+}
+
+function buildDiseasesById(state: GameState): Map<string, DiseaseStateInput> {
+  return new Map((state.diseases ?? []).map((d) => [d.id, d]));
+}
+
+export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
+  VACCINATION_CAMPAIGN: {
+    ministryKey: "HEALTH",
+    label: (prog) => `Campaña de vacunación — ${prog.parameters.diseaseName ?? prog.parameters.diseaseId ?? "enfermedad"}`,
+    baseCost: BALANCE.PROGRAM_VACCINATION_COST,
+    applyEffect: (state, prog) => applyVaccinationCampaign(state, prog, buildDiseasesById(state)),
+  },
+  PREVENTION_EDUCATION: {
+    ministryKey: "HEALTH",
+    label: () => "Programa de prevención sanitaria",
+    baseCost: BALANCE.PROGRAM_PREVENTION_COST,
+    applyEffect: (state, prog) => applyPreventionEducation(state, prog, buildDiseasesById(state)),
+  },
+  MENTAL_HEALTH_PROGRAM: {
+    ministryKey: "HEALTH",
+    label: () => "Programa de salud mental",
+    baseCost: BALANCE.PROGRAM_MENTAL_HEALTH_COST,
+    applyEffect: (state, prog) => applyMentalHealthProgram(state, prog, buildDiseasesById(state)),
+  },
+};
+
 /** Crea un programa desde el input del jugador. */
 export function createProgram(
   state: GameState,
-  type: MinistryProgramState["type"],
+  type: string,
   parameters: Record<string, unknown> = {},
   monthlyCost?: number,
   idx = 0,
@@ -52,6 +95,7 @@ export function createProgram(
   return {
     id,
     type,
+    ministryKey: MINISTRY_PROGRAM_PROFILES[type]?.ministryKey ?? "HEALTH",
     parameters,
     monthlyCost: cost,
     status: "ACTIVE",
@@ -65,18 +109,8 @@ export function createProgram(
  * (KNOWN_ISSUES.md #4). Sin `population`, devuelve el baseline calibrado
  * contra REFERENCE_POPULATION sin cambios.
  */
-export function defaultCostFor(
-  type: MinistryProgramState["type"],
-  population?: number,
-): number {
-  switch (type) {
-    case "VACCINATION_CAMPAIGN":
-      return scaleByPopulation(BALANCE.PROGRAM_VACCINATION_COST, population);
-    case "PREVENTION_EDUCATION":
-      return scaleByPopulation(BALANCE.PROGRAM_PREVENTION_COST, population);
-    case "MENTAL_HEALTH_PROGRAM":
-      return scaleByPopulation(BALANCE.PROGRAM_MENTAL_HEALTH_COST, population);
-  }
+export function defaultCostFor(type: string, population?: number): number {
+  return scaleByPopulation(MINISTRY_PROGRAM_PROFILES[type]?.baseCost ?? 0, population);
 }
 
 /**
@@ -180,19 +214,9 @@ export function applyProgramEffects(
     });
   }
 
-  // Procesar cada programa activo en orden
+  // Procesar cada programa activo via su perfil registrado
   for (const prog of activePrograms) {
-    switch (prog.type) {
-      case "VACCINATION_CAMPAIGN":
-        applyVaccinationCampaign(state, prog, diseasesById);
-        break;
-      case "PREVENTION_EDUCATION":
-        applyPreventionEducation(state, prog, diseasesById);
-        break;
-      case "MENTAL_HEALTH_PROGRAM":
-        applyMentalHealthProgram(state, prog, diseasesById);
-        break;
-    }
+    MINISTRY_PROGRAM_PROFILES[prog.type]?.applyEffect?.(state, prog);
   }
 
   // Programas inactivos: revertir prevalencias hacia prevalenceBase
@@ -387,12 +411,5 @@ export function programNotifications(
 
 /** Label legible para mostrar en UI. */
 export function programLabel(prog: MinistryProgramState): string {
-  switch (prog.type) {
-    case "VACCINATION_CAMPAIGN":
-      return `Campaña de vacunación — ${prog.parameters.diseaseName ?? prog.parameters.diseaseId ?? "enfermedad"}`;
-    case "PREVENTION_EDUCATION":
-      return "Programa de prevención sanitaria";
-    case "MENTAL_HEALTH_PROGRAM":
-      return "Programa de salud mental";
-  }
+  return MINISTRY_PROGRAM_PROFILES[prog.type]?.label(prog) ?? prog.type;
 }
