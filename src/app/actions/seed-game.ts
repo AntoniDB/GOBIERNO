@@ -17,6 +17,7 @@ import {
   LAW_CATALOG,
   DISEASE_CATALOG,
   generateTradeGoodsAndFlows,
+  generateEducationLevels,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -240,6 +241,12 @@ export async function createInitialGame(
   const mediaData = generateMedia();
   for (const m of mediaData) {
     await prismaClient.media.create({ data: { gameId, ...m } });
+  }
+
+  // ── Niveles educativos (F3.1) ────────────────────────────────────────
+  const educationLevelData = generateEducationLevels(cfg);
+  for (const lvl of educationLevelData) {
+    await prismaClient.educationLevel.create({ data: { gameId, ...lvl } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

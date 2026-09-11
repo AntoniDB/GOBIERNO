@@ -23,6 +23,11 @@ import type {
   TurnNotification,
 } from "./types";
 import { BALANCE, scaleByPopulation } from "../balance";
+import {
+  applyScholarshipProgram,
+  applyLiteracyCampaign,
+  applyTeacherTrainingProgram,
+} from "./education";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -79,6 +84,27 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Programa de salud mental",
     baseCost: BALANCE.PROGRAM_MENTAL_HEALTH_COST,
     applyEffect: (state, prog) => applyMentalHealthProgram(state, prog, buildDiseasesById(state)),
+  },
+  // F3.1 — Ministerio de Educación (labels estaticos: a diferencia de la
+  // vacunacion de Salud, ningun programa de Educacion parametriza por
+  // enfermedad/entidad elegida).
+  SCHOLARSHIP_PROGRAM: {
+    ministryKey: "EDUCATION",
+    label: () => "Becas estudiantiles",
+    baseCost: BALANCE.PROGRAM_SCHOLARSHIP_COST,
+    applyEffect: (state) => applyScholarshipProgram(state),
+  },
+  LITERACY_CAMPAIGN: {
+    ministryKey: "EDUCATION",
+    label: () => "Campaña de alfabetización",
+    baseCost: BALANCE.PROGRAM_LITERACY_COST,
+    applyEffect: (state) => applyLiteracyCampaign(state),
+  },
+  TEACHER_TRAINING: {
+    ministryKey: "EDUCATION",
+    label: () => "Formación docente",
+    baseCost: BALANCE.PROGRAM_TEACHER_TRAINING_COST,
+    applyEffect: (state) => applyTeacherTrainingProgram(state),
   },
 };
 

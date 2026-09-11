@@ -163,6 +163,58 @@ Para rebalancear la simulacion:
 
 ---
 
+## Ministerio de Educación — núcleo común (F3.1, sept 2026)
+
+Primer ministerio profundizado siguiendo el patrón de registros que dejó
+lista la Fase 1 (ver sección siguiente). Antes de F3.1, las sub-decisiones
+`primaria`/`secundaria`/`superior`/`enfoqueSTEM`/`becas` existían en la UI
+pero **ningún cálculo del motor las leía** — confirmado por grep antes de
+empezar la sesión. `educationLevel` era solo `eficiencia × presupuesto`,
+igual para cualquier reparto entre niveles.
+
+**Las 4 piezas** (`src/lib/engine/education.ts`):
+
+1. **Catálogo — `EducationLevel`** (PRIMARY/SECONDARY/TERTIARY):
+   ```
+   qualityIndex_nivel = EDUCATION_BASE
+     + EDUCATION_EDU_FACTOR × ministryImpact × (shareNivel / 33.33) × teacherFactor
+   enrollmentRate = EDUCATION_ENROLLMENT_BASE + factor×quality + factor×pobreza
+   dropoutRate    = EDUCATION_DROPOUT_BASE - factor×quality + factor×pobreza
+   completionRate = enrollmentRate × (1 - dropoutRate/100)
+   ```
+   Con reparto balanceado (33/33/34) y sin escasez de docentes, converge al
+   mismo valor que el cálculo legacy — por eso `calculateAggregateEducationLevel`
+   puede reemplazar a `calculateEducation` sin discontinuidad para partidas
+   que nunca tocaron los sliders.
+
+2. **Programas** — `SCHOLARSHIP_PROGRAM` (baja deserción en TERTIARY),
+   `LITERACY_CAMPAIGN` (sube matrícula en PRIMARY), `TEACHER_TRAINING` (sube
+   calidad en los 3 niveles). El toggle legacy `becas` se mantiene sin
+   efecto por compatibilidad, igual que `vacunacion`/`saludMental` en Salud.
+
+3. **Recursos** — Educación produce `teachers` (nivel TERTIARY) y los
+   **autoconsume** (PRIMARY+SECONDARY necesitan planta docente): desinvertir
+   en superior degrada la calidad de los OTROS niveles vía escasez, sin
+   tocar `efficiency` de gestión. También produce `engineers`
+   (TERTIARY × `enfoqueSTEM`) — sin consumidor todavía, se acumula a la
+   espera de Economía-3/Infraestructura, igual que `medical_professionals`
+   esperó a que existiera Salud.
+
+4. **Crisis** — `TEACHER_STRIKE` (el nivel con peor `qualityIndex` sostenida
+   puede entrar en huelga, penalidad temporal) y `BRAIN_DRAIN` (aprobación
+   baja + stock de profesionales formados → parte emigra).
+
+**Ajustar:** todas las constantes viven en el bloque
+"Catálogo de niveles educativos (F3.1...)" de `balance.ts`, agrupadas por
+sub-sistema (matrícula/deserción, producción de recursos, programas, crisis).
+
+**Fuera de alcance de F3.1** (documentado, no implementado): LRD propios
+(construcción de universidades, reformas curriculares) y desglose regional
+del catálogo — quedan para una eventual profundización completa en Fase 4,
+si Educación resulta elegida.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

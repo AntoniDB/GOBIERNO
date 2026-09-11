@@ -62,6 +62,21 @@ export interface GameState {
   totalImports: number;
   totalExports: number;
   pendingDecisions: PendingDecisionState[];
+  educationLevels: EducationLevelState[];
+}
+
+/**
+ * Catálogo de niveles educativos (F3.1). Reemplaza al `educationLevel`
+ * agregado (solo eficiencia×presupuesto) por un desglose real por etapa,
+ * igual que Disease reemplazó al sickRate agregado en Salud-3A Capa C.
+ */
+export interface EducationLevelState {
+  id: string;
+  level: "PRIMARY" | "SECONDARY" | "TERTIARY";
+  enrollmentRate: number;
+  dropoutRate: number;
+  completionRate: number;
+  qualityIndex: number;
 }
 
 /**

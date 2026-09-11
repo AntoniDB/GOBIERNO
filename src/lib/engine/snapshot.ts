@@ -12,11 +12,11 @@ import {
   calculateHealthRegional,
   calculateFoodSecurity,
   calculateCrime,
-  calculateEducation,
   calculateGini,
   calculateInflationSimple,
 } from "./indicators";
 import { calculateGDP } from "./economy";
+import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -45,7 +45,8 @@ export function createMonthSnapshot(
   const sickRate = calculateHealthRegional(state);
   const foodSecurity = calculateFoodSecurity(state);
   const crimeRate = calculateCrime(state);
-  const educationLevel = calculateEducation(state);
+  // F3.1: agregado del catálogo por nivel, no el legacy eficiencia×presupuesto.
+  const educationLevel = calculateAggregateEducationLevel(updateEducationLevels(state));
   const inflation = calculateInflationSimple(state);
   const gini = calculateGini(state, state.activeLaws);
   const gdp = calculateGDP(state);

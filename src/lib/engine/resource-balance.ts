@@ -20,6 +20,7 @@
 import type { GameState, MinistryState, ResourceStockState } from "./types";
 import { BALANCE } from "../balance";
 import { calculateMedicalProduction, calculateMedicalDemand } from "./medical-professionals";
+import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerProduction } from "./education";
 
 export interface ResourceType {
   key: string;
@@ -74,6 +75,26 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       productionMode: "computed",
       // output = (budget/100) × (efficiency/100) × population × FACTOR_CONVERSION
       computeProduction: (_min, state) => calculateMedicalProduction(state),
+      consumptionMode: "fixed",
+    },
+    {
+      // F3.1: auto-loop — Educacion produce Y consume teachers (primaria/
+      // secundaria necesitan la planta docente que forma el propio nivel
+      // superior). Desinvertir en superior degrada la calidad de los otros
+      // niveles via escasez, sin tocar `efficiency` de gestion.
+      key: "teachers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateTeacherProduction(state),
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateTeacherDemand(state),
+    },
+    {
+      // F3.1: sin consumidor todavia — se acumula a la espera de
+      // Economia-3/Infraestructura, igual que medical_professionals
+      // esperaba a que existiera Salud.
+      key: "engineers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateEngineerProduction(state),
       consumptionMode: "fixed",
     },
   ],

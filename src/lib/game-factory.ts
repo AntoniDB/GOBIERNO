@@ -326,8 +326,11 @@ export function generateMinistries(): MinistryData[] {
  * de cada ministerio (ej: Salud-3 producira medical_professionals).
  */
 export function generateMinistryResources(): Record<string, { produced: Record<string, number>; consumed: Record<string, number> }> {
-  // TODO Salud-3: HEALTH produce medical_professionals
-  // TODO Educacion-3: EDUCATION produce teachers, engineers
+  // Salud-3 (HEALTH/EDUCATION → medical_professionals) y F3.1 (EDUCATION →
+  // teachers/engineers) ya no necesitan entrada aqui — declaran
+  // productionMode/consumptionMode "computed" directo en
+  // MINISTRY_RESOURCE_PROFILES (resource-balance.ts), sin pasar por el
+  // fallback de valores fijos que lee esta funcion.
   // TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
   // TODO Economia-3: ECONOMY produce industrial_output
   return {};
@@ -568,6 +571,46 @@ export function generateSocialClasses(cfg: PresetConfig): SocialClassData[] {
       educationLevel: 90,
       healthAccess: 95,
     },
+  ];
+}
+
+// ─── Catálogo de niveles educativos (F3.1) ─────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateEducationLevels (education.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface EducationLevelSeed {
+  level: "PRIMARY" | "SECONDARY" | "TERTIARY";
+  enrollmentRate: number;
+  dropoutRate: number;
+  completionRate: number;
+  qualityIndex: number;
+}
+
+export function generateEducationLevels(cfg: PresetConfig): EducationLevelSeed[] {
+  // Paises con mas pobreza arrancan con peor educacion en los 3 niveles,
+  // y la brecha entre primaria y superior es mayor cuanto peor el preset
+  // (superior es lo primero que se resiente cuando el estado esta debil).
+  const povertyPenalty = cfg.povertyRate * 0.4;
+
+  const seed = (base: number, gap: number): EducationLevelSeed => {
+    const quality = Math.max(15, base - povertyPenalty - gap);
+    const enrollment = Math.max(20, 85 - povertyPenalty - gap * 1.5);
+    const dropout = Math.min(50, 8 + povertyPenalty * 0.5 + gap * 0.8);
+    return {
+      level: "PRIMARY", // sobreescrito por el caller
+      enrollmentRate: Math.round(enrollment),
+      dropoutRate: Math.round(dropout),
+      completionRate: Math.round(enrollment * (1 - dropout / 100)),
+      qualityIndex: Math.round(quality),
+    };
+  };
+
+  return [
+    { ...seed(60, 0), level: "PRIMARY" },
+    { ...seed(55, 5), level: "SECONDARY" },
+    { ...seed(50, 12), level: "TERTIARY" },
   ];
 }
 

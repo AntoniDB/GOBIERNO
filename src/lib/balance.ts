@@ -673,6 +673,87 @@ export const BALANCE = {
   BREAKTHROUGH_EFFICIENCY_STREAK: 3,           // meses consecutivos necesarios
   BREAKTHROUGH_MORTALITY_REDUCTION: 0.8,       // factor multiplicativo (1 - 0.8 = 20% reduccion)
   BREAKTHROUGH_MORTALITY_FLOOR_RATIO: 0.05,    // piso: mortalityRate no baja de 5% del original
+
+  // ─── Catálogo de niveles educativos (F3.1, núcleo común Fase 3) ───────────
+  // qualityIndex_nivel = EDUCATION_BASE
+  //   + EDUCATION_EDU_FACTOR × ministryImpact × (shareNivel / 33.33) × teacherFactor
+  // shareNivel = subDecisions.primaria/secundaria/superior (suman 100 —
+  //  overinvertir un nivel a costa de otro sube su calidad y baja la del resto).
+  // Reutiliza EDUCATION_BASE/EDUCATION_EDU_FACTOR (arriba) para que un reparto
+  // perfectamente balanceado (33/33/34) converja al valor del calculo legacy.
+
+  /** Umbrales de poblacion/matricula/desercion — ver calculateEnrollmentRate. */
+  EDUCATION_ENROLLMENT_BASE: 40,
+  EDUCATION_ENROLLMENT_QUALITY_FACTOR: 0.5,
+  EDUCATION_ENROLLMENT_POVERTY_FACTOR: -0.3,
+
+  EDUCATION_DROPOUT_BASE: 25,
+  EDUCATION_DROPOUT_QUALITY_FACTOR: -0.2,
+  EDUCATION_DROPOUT_POVERTY_FACTOR: 0.25,
+
+  /** Factor de reparto: nivel con exactamente 1/3 del presupuesto = factor 1.0 */
+  EDUCATION_LEVEL_SHARE_BASELINE: 33.33,
+
+  // ─── Produccion de docentes e ingenieros (F3.1) ───────────────────────────
+  // teachers: produce Educacion (nivel superior), CONSUME la propia Educacion
+  // (primaria+secundaria necesitan planta docente) — auto-loop de recursos:
+  // desinvertir en superior degrada la calidad de los otros niveles via
+  // escasez de docentes, sin tocar `efficiency` de gestion del ministerio.
+  // engineers: produce Educacion (superior × enfoqueSTEM), sin consumidor
+  // aun — se acumula en stock nacional a la espera de Economia-3/Infraestructura,
+  // igual que medical_professionals esperaba a Salud antes de existir.
+
+  /** output_docentes = (shareSuperior/100) × (efficiency/100) × population × factor */
+  TEACHER_PRODUCTION_FACTOR: 0.0006,
+
+  /** demanda_docentes = Σ(enrollmentRate% × population × levelPopulationShare) / ratio */
+  STUDENTS_PER_TEACHER_RATIO: 25,
+  /** Reparto poblacional entre primaria/secundaria para el calculo de demanda de docentes. */
+  EDUCATION_PRIMARY_POPULATION_SHARE: 0.15,
+  EDUCATION_SECONDARY_POPULATION_SHARE: 0.12,
+
+  /** output_ingenieros = (shareSuperior/100) × (enfoqueSTEM/100) × (efficiency/100) × population × factor */
+  ENGINEER_PRODUCTION_FACTOR: 0.0004,
+
+  // ─── Programas operativos de Educación (F3.1) ─────────────────────────────
+  // Mismo patron que Salud-3A Capa D: costo mensual fijo (escalado por
+  // poblacion), efecto sobre el catalogo mientras esten activos.
+
+  /** Costo mensual: becas estudiantiles (reduce desercion en TERTIARY) */
+  PROGRAM_SCHOLARSHIP_COST: 4_000_000,
+  /** Costo mensual: alfabetizacion (sube matricula/completion en PRIMARY) */
+  PROGRAM_LITERACY_COST: 2_500_000,
+  /** Costo mensual: formacion docente (sube qualityIndex en los 3 niveles) */
+  PROGRAM_TEACHER_TRAINING_COST: 5_000_000,
+
+  /** Reduccion de dropoutRate en TERTIARY mientras la beca este activa (pp/mes) */
+  SCHOLARSHIP_DROPOUT_REDUCTION: 0.6,
+  /** Minimo alcanzable de dropoutRate en TERTIARY con becas activas */
+  SCHOLARSHIP_DROPOUT_MIN_RATIO: 0.4,
+
+  /** Aumento de enrollmentRate en PRIMARY mientras la alfabetizacion este activa (pp/mes) */
+  LITERACY_ENROLLMENT_INCREASE: 0.5,
+  /** Maximo alcanzable de enrollmentRate en PRIMARY con alfabetizacion activa */
+  LITERACY_ENROLLMENT_MAX: 95,
+
+  /** Aumento de qualityIndex en los 3 niveles mientras formacion docente este activa (pp/mes) */
+  TEACHER_TRAINING_QUALITY_INCREASE: 0.8,
+  /** Maximo alcanzable de qualityIndex con formacion docente activa */
+  TEACHER_TRAINING_QUALITY_MAX: 90,
+
+  // ─── Crisis educativas (F3.1) ──────────────────────────────────────────────
+
+  // Crisis 1: Huelga docente (TEACHER_STRIKE) — subinversión sostenida en un nivel
+  TEACHER_STRIKE_QUALITY_THRESHOLD: 30,      // qualityIndex minima antes de arriesgar huelga
+  TEACHER_STRIKE_BASE_PROB: 0.05,            // probabilidad base mensual bajo el umbral
+  TEACHER_STRIKE_QUALITY_PENALTY: 15,        // caida temporal de qualityIndex del nivel afectado
+  TEACHER_STRIKE_DURATION_MONTHS: 2,         // meses que dura el impacto
+
+  // Crisis 2: Fuga de cerebros (BRAIN_DRAIN) — aprobacion baja + stock de
+  // ingenieros/docentes alto se escapa (emigran) en vez de quedarse
+  BRAIN_DRAIN_APPROVAL_THRESHOLD: 30,        // aprobacion general maxima para arriesgar fuga
+  BRAIN_DRAIN_BASE_PROB: 0.04,               // probabilidad base mensual bajo el umbral
+  BRAIN_DRAIN_STOCK_LOSS_RATIO: 0.25,        // % del stock de engineers/teachers que emigra
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

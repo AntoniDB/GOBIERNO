@@ -10,6 +10,7 @@ import type { DiseaseState } from "./diseases";
 import { calculateNationalSaturationMortality } from "./indicators";
 import { isMedicationShortage, calculateImportCoverage } from "./trade";
 import { BALANCE } from "../balance";
+import { EDUCATION_CRISIS_DETECTORS } from "./education";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -406,6 +407,8 @@ export function updateEfficiencyStreak(state: GameState): void {
 export interface CrisisContext {
   /** Tipos de LRD (LRDecisionType) que se completaron este mes. */
   completedLRDTypes: string[];
+  /** Aprobación general del gobierno este mes (F3.1: la usa BRAIN_DRAIN). */
+  generalApproval: number;
 }
 
 export interface CrisisDetector {
@@ -532,4 +535,5 @@ export const HEALTH_CRISIS_DETECTORS: CrisisDetector[] = [
  */
 export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   HEALTH: HEALTH_CRISIS_DETECTORS,
+  EDUCATION: EDUCATION_CRISIS_DETECTORS,
 };

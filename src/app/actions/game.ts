@@ -59,6 +59,7 @@ async function fetchGameData(gameId: string) {
       tradeGoods: true,
       tradeFlows: true,
       pendingDecisions: true,
+      educationLevels: true,
     },
   });
 }
@@ -314,6 +315,14 @@ function buildGameState(
       createdAt: (pd.createdAt as Date).toISOString(),
       resolvedAt: pd.resolvedAt ? (pd.resolvedAt as Date).toISOString() : null,
       chosenOptionKey: pd.chosenOptionKey as string | null,
+    })),
+    educationLevels: (game.educationLevels ?? []).map((l: Record<string, unknown>) => ({
+      id: l.id as string,
+      level: l.level as "PRIMARY" | "SECONDARY" | "TERTIARY",
+      enrollmentRate: l.enrollmentRate as number,
+      dropoutRate: l.dropoutRate as number,
+      completionRate: l.completionRate as number,
+      qualityIndex: l.qualityIndex as number,
     })),
   };
 }

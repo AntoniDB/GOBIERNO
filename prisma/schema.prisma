@@ -119,6 +119,8 @@ enum EventType {
   MEDICATION_SHORTAGE
   MALPRACTICE_SCANDAL
   MEDICAL_BREAKTHROUGH
+  TEACHER_STRIKE
+  BRAIN_DRAIN
 }
 
 enum TradeGoodCategory {
@@ -162,6 +164,9 @@ enum ProgramType {
   VACCINATION_CAMPAIGN
   PREVENTION_EDUCATION
   MENTAL_HEALTH_PROGRAM
+  SCHOLARSHIP_PROGRAM
+  LITERACY_CAMPAIGN
+  TEACHER_TRAINING
 }
 
 enum ProgramStatus {
@@ -225,6 +230,7 @@ model Game {
   tradeGoods    TradeGood[]
   tradeFlows    TradeFlow[]
   pendingDecisions PendingDecision[]
+  educationLevels  EducationLevel[]
 
   @@index([userId])
   @@index([status])
@@ -600,6 +606,31 @@ model PendingDecision {
 
   @@index([gameId])
   @@index([gameId, resolvedAt])
+}
+
+// ─── Catálogo de niveles educativos (F3.1) ───────────────────────────────────
+// Sustituye al educationLevel agregado (solo eficiencia×presupuesto) por un
+// desglose real por etapa — igual que Disease reemplazó al sickRate agregado
+// en Salud-3A Capa C. Un row por nivel (PRIMARY/SECONDARY/TERTIARY).
+model EducationLevel {
+  id             String @id @default(uuid())
+  gameId         String
+  /// "PRIMARY" | "SECONDARY" | "TERTIARY"
+  level          String
+  /// % de población en edad escolar matriculada en este nivel
+  enrollmentRate Float  @default(70)
+  /// % de deserción anual
+  dropoutRate    Float  @default(12)
+  /// % que termina el nivel (derivado de enrollment/dropout)
+  completionRate Float  @default(60)
+  /// Calidad educativa 0-100: f(presupuesto asignado a este nivel, eficiencia
+  /// del ministerio, escasez de docentes)
+  qualityIndex   Float  @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, level])
+  @@index([gameId])
 }
 
 model ResourceStock {

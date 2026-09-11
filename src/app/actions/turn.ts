@@ -269,6 +269,14 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       resolvedAt: pd.resolvedAt ? (pd.resolvedAt as Date).toISOString() : null,
       chosenOptionKey: pd.chosenOptionKey as string | null,
     })),
+    educationLevels: (game.educationLevels ?? []).map((l: Record<string, unknown>) => ({
+      id: l.id as string,
+      level: l.level as "PRIMARY" | "SECONDARY" | "TERTIARY",
+      enrollmentRate: l.enrollmentRate as number,
+      dropoutRate: l.dropoutRate as number,
+      completionRate: l.completionRate as number,
+      qualityIndex: l.qualityIndex as number,
+    })),
   };
 }
 
@@ -297,6 +305,7 @@ async function fetchGameData(gameId: string) {
       tradeGoods: true,
       tradeFlows: true,
       pendingDecisions: true,
+      educationLevels: true,
     },
   });
 }
@@ -750,6 +759,32 @@ export async function advanceMonth(
           parameters: prog.parameters as Record<string, unknown>,
           status: prog.status as string,
           deactivatedAt: prog.deactivatedAt ? new Date(prog.deactivatedAt) : null,
+        },
+      });
+    }
+
+    // l. Niveles educativos (F3.1): upsert — siempre son las mismas 3 filas
+    // (PRIMARY/SECONDARY/TERTIARY), recalculadas cada turno por
+    // updateEducationLevels. El unique([gameId, level]) del schema hace de
+    // llave natural si el id sintetico "edu-level-*" nunca llego a
+    // persistirse (partida cuyo backfill corrio despues de este turno).
+    for (const lvl of newState.educationLevels ?? []) {
+      await tx.educationLevel.upsert({
+        where: { gameId_level: { gameId, level: lvl.level } },
+        create: {
+          id: lvl.id.startsWith("edu-level-") ? undefined : lvl.id,
+          gameId,
+          level: lvl.level,
+          enrollmentRate: lvl.enrollmentRate,
+          dropoutRate: lvl.dropoutRate,
+          completionRate: lvl.completionRate,
+          qualityIndex: lvl.qualityIndex,
+        },
+        update: {
+          enrollmentRate: lvl.enrollmentRate,
+          dropoutRate: lvl.dropoutRate,
+          completionRate: lvl.completionRate,
+          qualityIndex: lvl.qualityIndex,
         },
       });
     }

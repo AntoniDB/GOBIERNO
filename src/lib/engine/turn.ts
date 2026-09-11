@@ -32,7 +32,6 @@ import {
   calculateHealthRegional,
   calculateFoodSecurity,
   calculateCrime,
-  calculateEducation,
   calculateGini,
   calculateInflationSimple,
   calculateSocialMobility,
@@ -63,6 +62,7 @@ import {
 } from "./health-crises";
 import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
+import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -706,7 +706,9 @@ export function processTurn(
   newState.sickRate = calculateHealthRegional(newState);
   newState.foodSecurity = calculateFoodSecurity(newState);
   newState.crimeRate = calculateCrime(newState);
-  newState.educationLevel = calculateEducation(newState);
+  // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
+  newState.educationLevels = updateEducationLevels(newState);
+  newState.educationLevel = calculateAggregateEducationLevel(newState.educationLevels);
   newState.inflation = calculateInflationSimple(newState);
   newState.gdp = calculateGDP(newState);
 
@@ -875,6 +877,7 @@ export function processTurn(
 
   const crisisContext: CrisisContext = {
     completedLRDTypes: (lrdResult.completed ?? []).map((lrd) => lrd.type),
+    generalApproval: currentApproval,
   };
 
   const autoProposedLaws: string[] = [];

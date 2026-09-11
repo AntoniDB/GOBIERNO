@@ -12,18 +12,25 @@
 // (ambos borrados) — mismo catalogo, mismo criterio, pero automatico.
 
 import { prisma } from "@/lib/prisma";
-import { DISEASE_CATALOG, generateTradeGoodsAndFlows } from "@/lib/game-factory";
+import {
+  DISEASE_CATALOG,
+  generateTradeGoodsAndFlows,
+  generateEducationLevels,
+  getPresetConfig,
+} from "@/lib/game-factory";
+import type { PresetKey, Difficulty } from "@/lib/game-factory";
 
 /**
- * Siembra en `gameId` cualquier entidad de las capas Salud-3A/3B que falte.
- * Seguro de llamar en cada carga de partida: si ya existen registros, no
- * hace nada. No lanza si `gameId` no existe (los COUNT devuelven 0 y el
- * fetch de poblacion usa el fallback).
+ * Siembra en `gameId` cualquier entidad de las capas Salud-3A/3B/F3.1 que
+ * falte. Seguro de llamar en cada carga de partida: si ya existen
+ * registros, no hace nada. No lanza si `gameId` no existe (los COUNT
+ * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
+    prisma.educationLevel.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -35,6 +42,17 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
       select: { population: true },
     });
     await seedTradeGoods(gameId, game?.population ?? 10_000_000);
+  }
+  if (educationLevelCount === 0) {
+    const game = await prisma.game.findUnique({
+      where: { id: gameId },
+      select: { preset: true, difficulty: true },
+    });
+    await seedEducationLevels(
+      gameId,
+      (game?.preset as PresetKey) ?? "estable_democratico",
+      (game?.difficulty as Difficulty) ?? "normal",
+    );
   }
 }
 
@@ -58,6 +76,18 @@ async function seedDiseases(gameId: string): Promise<void> {
     await prisma.diseasePrevalence.create({
       data: { gameId, diseaseId: disease.id, currentPrevalence: 0 },
     });
+  }
+}
+
+async function seedEducationLevels(
+  gameId: string,
+  preset: PresetKey,
+  difficulty: Difficulty,
+): Promise<void> {
+  const cfg = getPresetConfig(preset, difficulty);
+  const levels = generateEducationLevels(cfg);
+  for (const lvl of levels) {
+    await prisma.educationLevel.create({ data: { gameId, ...lvl } });
   }
 }
 

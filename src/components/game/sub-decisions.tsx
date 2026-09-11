@@ -144,6 +144,21 @@ function HealthDecisions({
   );
 }
 
+const LEVEL_LABEL: Record<string, string> = {
+  PRIMARY: "Primaria",
+  SECONDARY: "Secundaria",
+  TERTIARY: "Superior",
+};
+
+/** F3.1: programas reales de Educación — reemplazan en la práctica al toggle
+ *  legacy "becas" (que se mantiene sin efecto, por compatibilidad con
+ *  partidas existentes, igual que vacunacion/saludMental en Salud). */
+const EDUCATION_PROGRAM_TYPES = [
+  { type: "SCHOLARSHIP_PROGRAM", label: "Becas estudiantiles" },
+  { type: "LITERACY_CAMPAIGN", label: "Campaña de alfabetización" },
+  { type: "TEACHER_TRAINING", label: "Formación docente" },
+] as const;
+
 function EducationDecisions({
   subDecisions,
   onChange,
@@ -151,11 +166,20 @@ function EducationDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
   const primaria = (subDecisions.primaria as number) ?? 33;
   const secundaria = (subDecisions.secundaria as number) ?? 33;
   const superior = (subDecisions.superior as number) ?? 34;
   const total = primaria + secundaria + superior;
   const balanced = Math.abs(total - 100) < 0.5;
+
+  const educationLevels = gameState?.educationLevels ?? [];
+  const educationPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "EDUCATION",
+  );
 
   return (
     <div className="space-y-5">
@@ -197,8 +221,42 @@ function EducationDecisions({
         leftLabel="Humanidades"
         rightLabel="STEM"
       />
+
+      {educationLevels.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por nivel</Label>
+          {educationLevels.map((lvl) => (
+            <div key={lvl.level} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{LEVEL_LABEL[lvl.level] ?? lvl.level}</span>
+              <span className="tabular-nums">
+                Matrícula {lvl.enrollmentRate.toFixed(0)}% · Deserción {lvl.dropoutRate.toFixed(0)}% ·
+                {" "}Calidad {lvl.qualityIndex.toFixed(0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {EDUCATION_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = educationPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
+
       <ToggleControl
-        label="Becas estudiantiles"
+        label="Becas estudiantiles (legacy, sin efecto — ver programa real arriba)"
         value={(subDecisions.becas as boolean) ?? false}
         onChange={(v) => onChange("becas", v)}
       />
