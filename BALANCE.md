@@ -1349,6 +1349,47 @@ motivo de siempre.
 tests totales, antes 697). `npx tsc`: 139 (mismo baseline). `npx eslint`
 sin advertencias nuevas.
 
+### F4.5 — Seguridad Capa A: acceso estatal regional
+
+A diferencia de `calculateRegionalPovertyBreakdown` (F5.1, informativa),
+esta capa SÍ entra a un indicador real — mismo criterio que la Capa A de
+Economía (F4.1). `calculateCrimeRateWithRegions` (`infrastructure.ts`)
+extiende `calculateAggregateCrimeRate` (`security.ts`) con la dificultad de
+acceso estatal promedio: regiones con `accessModifier` alto (mal acceso —
+el mismo campo genérico que ya penaliza la cobertura de salud en
+`indicators.ts`, sembrado desde Salud-3A) son más difíciles de patrullar,
+elevando el crimen efectivo más allá de lo que el agregado de categorías
+por sí solo captura. Punto neutro en 0.5 (los presets sembrados varían
+~0.1 capital / ~0.9 región remota); acotado a
+`±REGIONAL_CRIME_ACCESS_CAP` (0.05) para no dominar el cálculo.
+
+Vive en `infrastructure.ts`, no en `security.ts`, por el mismo motivo que
+la Capa A de Economía: `Region` es una entidad genérica compartida entre
+ministerios (decisión F1.4), así que toda lectura regional vive junta
+independientemente de qué indicador afecte. A diferencia de la cadena de
+PIB (que necesitó separar helper/wrapper entre `infrastructure.ts` y
+`geopolitics.ts` para evitar un import circular), aquí no hay ese
+problema — `security.ts` no importa de `infrastructure.ts` ni viceversa —
+así que tanto el helper (`calculateRegionalAccessCrimePenalty`) como el
+wrapper (`calculateCrimeRateWithRegions`) viven juntos en
+`infrastructure.ts`, que importa `calculateAggregateCrimeRate` de
+`security.ts` sin problema.
+
+Los 2 call sites de `crimeRate` (`turn.ts` PASO de indicadores,
+`snapshot.ts`) se reescribieron para usar `calculateCrimeRateWithRegions`
+en vez de `calculateAggregateCrimeRate` directamente — mismo patrón que
+GDP. El import de `calculateAggregateCrimeRate` quedó sin uso en ambos
+archivos tras el cambio y se eliminó.
+
+**Verificación:** 10 tests nuevos en `infrastructure.test.ts` (710 tests
+totales, antes 700). `npx tsc`: 139 (mismo baseline). `npx eslint` sin
+advertencias nuevas. `scripts/simulate.ts` re-corrido: sigue en 0
+anomalías en los 3 presets.
+
+Con F4.4+F4.5, Seguridad tiene 2 capas nuevas (directores, regional) sobre
+el núcleo común de F3.3. Candidatos de continuación: LRD propios de
+Seguridad, o pasar a Educación (el otro candidato por impacto sistémico).
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

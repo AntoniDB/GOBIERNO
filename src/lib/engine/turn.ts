@@ -55,7 +55,7 @@ import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
-import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
+import { updateSecurityCategories, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
@@ -64,7 +64,7 @@ import { calculateFoodSecurityWithEnvironment } from "./environment";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures } from "./infrastructure";
+import { updateInfrastructures, calculateCrimeRateWithRegions } from "./infrastructure";
 import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithRegions, updateCountries } from "./geopolitics";
 
 /**
@@ -725,7 +725,9 @@ export function processTurn(
   newState.foodSecurity = calculateFoodSecurityWithEnvironment(newState);
   // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
   newState.securityCategories = updateSecurityCategories(newState);
-  newState.crimeRate = calculateAggregateCrimeRate(newState.securityCategories);
+  // Fase 4 (Seguridad Capa A): penalización/bono por dificultad de acceso
+  // estatal regional, encima del agregado de categorías.
+  newState.crimeRate = calculateCrimeRateWithRegions(newState, newState.securityCategories);
   // F3.4: catálogo por rama militar — sin agregado legacy que reemplazar
   // (defenseImpact en game-over.ts sigue usando efficiency×budgetPercent;
   // el catálogo aporta el modificador de golpe por lealtad, ver ese archivo).

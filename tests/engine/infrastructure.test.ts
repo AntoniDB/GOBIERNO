@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState } from "@/lib/engine/types";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState } from "@/lib/engine/types";
 import {
   calculateInfrastructureCoverage,
   calculateInfrastructureCondition,
@@ -12,6 +12,8 @@ import {
   calculateRegionalGDPShare,
   calculateRegionalGDPBreakdown,
   calculateRegionalDispersionPenalty,
+  calculateRegionalAccessCrimePenalty,
+  calculateCrimeRateWithRegions,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -361,6 +363,94 @@ describe("Economía Capa A — dispersión regional del PIB (Fase 4)", () => {
     calculateRegionalGDPBreakdown(state);
     calculateRegionalDispersionPenalty(state);
     expect(state.gdp).toBe(1_000_000);
+  });
+});
+
+function crearCategoriasSeguridad(): SecurityCategoryState[] {
+  return [
+    { id: "sec1", category: "VIOLENT", incidenceRate: 30, clearanceRate: 40 },
+    { id: "sec2", category: "PROPERTY", incidenceRate: 30, clearanceRate: 35 },
+    { id: "sec3", category: "DRUG_TRAFFICKING", incidenceRate: 30, clearanceRate: 30 },
+  ];
+}
+
+describe("Seguridad Capa A — acceso estatal regional (Fase 4)", () => {
+  it("calculateRegionalAccessCrimePenalty: acceso promedio neutro (0.5) no penaliza ni bonifica", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, accessModifier: 0.5 }),
+        crearRegion({ id: "r2", populationPercent: 50, accessModifier: 0.5 }),
+      ],
+    });
+    expect(calculateRegionalAccessCrimePenalty(state)).toBeCloseTo(0, 5);
+  });
+
+  it("peor acceso promedio (accessModifier alto) penaliza (positivo, sube el crimen)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+    });
+    expect(calculateRegionalAccessCrimePenalty(state)).toBeGreaterThan(0);
+  });
+
+  it("mejor acceso promedio (accessModifier bajo) bonifica (negativo, baja el crimen)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.1 })],
+    });
+    expect(calculateRegionalAccessCrimePenalty(state)).toBeLessThan(0);
+  });
+
+  it("sin regiones, no hay penalizacion", () => {
+    const state = crearEstadoBase({ regions: [] });
+    expect(calculateRegionalAccessCrimePenalty(state)).toBe(0);
+  });
+
+  it("acotado a ±REGIONAL_CRIME_ACCESS_CAP", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 1.0 })],
+    });
+    expect(calculateRegionalAccessCrimePenalty(state)).toBeLessThanOrEqual(BALANCE.REGIONAL_CRIME_ACCESS_CAP);
+  });
+
+  it("calculateCrimeRateWithRegions: mal acceso sube el crimen respecto al agregado solo", () => {
+    const categories = crearCategoriasSeguridad();
+    const stateBuenAcceso = crearEstadoBase({
+      securityCategories: categories,
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.1 })],
+    });
+    const stateMalAcceso = crearEstadoBase({
+      securityCategories: categories,
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+    });
+    expect(calculateCrimeRateWithRegions(stateMalAcceso)).toBeGreaterThan(calculateCrimeRateWithRegions(stateBuenAcceso));
+  });
+
+  it("sin regiones, se comporta igual que calculateAggregateCrimeRate", () => {
+    const categories = crearCategoriasSeguridad();
+    const state = crearEstadoBase({ securityCategories: categories, regions: [] });
+    const expected = categories.reduce((acc, c) => acc + c.incidenceRate, 0) / categories.length;
+    expect(calculateCrimeRateWithRegions(state)).toBeCloseTo(expected, 1);
+  });
+
+  it("acepta un array de categorias explicito (para snapshot.ts / uso puntual)", () => {
+    const categories = crearCategoriasSeguridad();
+    const state = crearEstadoBase({ securityCategories: [], regions: [] });
+    expect(calculateCrimeRateWithRegions(state, categories)).toBeGreaterThan(0);
+  });
+
+  it("nunca es negativo ni supera 100", () => {
+    const state = crearEstadoBase({
+      securityCategories: crearCategoriasSeguridad(),
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 1.0 })],
+    });
+    const result = calculateCrimeRateWithRegions(state);
+    expect(result).toBeGreaterThanOrEqual(0);
+    expect(result).toBeLessThanOrEqual(100);
+  });
+
+  it("no reemplaza el agregado nacional (state.crimeRate no se modifica por estas funciones puras)", () => {
+    const state = crearEstadoBase({ crimeRate: 25, securityCategories: crearCategoriasSeguridad() });
+    calculateCrimeRateWithRegions(state);
+    expect(state.crimeRate).toBe(25);
   });
 });
 

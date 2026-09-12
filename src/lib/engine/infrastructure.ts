@@ -40,11 +40,13 @@ import type {
   MinistryState,
   RegionState,
   EconomicSectorState,
+  SecurityCategoryState,
   EventState,
 } from "./types";
 import { BALANCE } from "../balance";
 import { getMinistryImpact } from "./indicators";
 import { calculateGDPWithSectors } from "./economic-sectors";
+import { calculateAggregateCrimeRate } from "./security";
 import type { CrisisDetector } from "./health-crises";
 
 const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
@@ -267,6 +269,54 @@ export function calculateRegionalDispersionPenalty(state: GameState): number {
   // manejable antes de aplicar REGIONAL_GDP_DISPERSION_FACTOR.
   const raw = -(stdDev / 50) * BALANCE.REGIONAL_GDP_DISPERSION_FACTOR;
   return Math.max(-BALANCE.REGIONAL_GDP_DISPERSION_CAP, Math.min(BALANCE.REGIONAL_GDP_DISPERSION_CAP, raw));
+}
+
+// ─── Seguridad Capa A — regional (Fase 4, sept 2026) ────────────────────────
+// Mismo espíritu que la Capa A de Economía (arriba): a diferencia de
+// calculateRegionalPovertyBreakdown (F5.1, informativa, sin call site real),
+// esta SÍ afecta un indicador real — calculateCrimeRateWithRegions extiende
+// calculateAggregateCrimeRate (security.ts) con la dificultad de acceso
+// estatal promedio (accessModifier, campo genérico de Region sembrado desde
+// Salud-3A). Vive aquí, no en security.ts, por el mismo motivo que la Capa A
+// de Economía: Region es una entidad genérica compartida (decisión F1.4),
+// toda lectura regional vive junta independientemente de qué indicador afecte.
+
+/**
+ * Penalización/bono al crimen nacional por dificultad de acceso estatal
+ * promedio (ponderada por población): regiones con `accessModifier` alto
+ * (mal acceso — el mismo campo que ya penaliza la cobertura de salud en
+ * indicators.ts) son más difíciles de patrullar/vigilar, así que un
+ * promedio nacional peor que el punto neutro (0.5) eleva el crimen efectivo
+ * más allá de lo que el agregado de categorías por sí solo captura — y un
+ * promedio mejor lo reduce. Acotado a ±REGIONAL_CRIME_ACCESS_CAP.
+ */
+export function calculateRegionalAccessCrimePenalty(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length === 0) return 0;
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedAccess = regions.reduce(
+    (acc, r) => acc + (r.accessModifier ?? 0.5) * (r.populationPercent / totalPop),
+    0
+  );
+  // 0.5 es el punto neutro: ni penaliza ni beneficia. Los presets sembrados
+  // (game-factory.ts:generateRegions) varían entre ~0.1 (capital, buen
+  // acceso) y ~0.9 (region remota, mal acceso).
+  const raw = (weightedAccess - 0.5) * BALANCE.REGIONAL_CRIME_ACCESS_FACTOR;
+  return Math.max(-BALANCE.REGIONAL_CRIME_ACCESS_CAP, Math.min(BALANCE.REGIONAL_CRIME_ACCESS_CAP, raw));
+}
+
+/**
+ * Crimen nacional con dificultad de acceso regional: extiende
+ * `calculateAggregateCrimeRate` (security.ts) — mismo patrón de wrapper-chain
+ * que el resto de la Fase 3/4/5.
+ */
+export function calculateCrimeRateWithRegions(
+  state: GameState,
+  categories?: SecurityCategoryState[],
+): number {
+  const baseCrimeRate = calculateAggregateCrimeRate(categories ?? state.securityCategories ?? []);
+  const penalty = calculateRegionalAccessCrimePenalty(state);
+  return Math.max(0, Math.min(100, baseCrimeRate * (1 + penalty)));
 }
 
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──

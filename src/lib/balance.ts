@@ -1533,6 +1533,14 @@ export const BALANCE = {
   // consumidor pleno, el ingreso mensual sea significativo pero no domine
   // el tesoro (decenas de millones, no miles de millones).
   ECONOMY_EXPORT_UNIT_PRICE: 8000,
+
+  // ─── Seguridad Capa A — regional (F4.5, Fase 4, sept 2026) ─────────────────
+  // calculateRegionalAccessCrimePenalty (infrastructure.ts) penaliza/bonifica
+  // el crimen segun la dificultad de acceso estatal promedio (accessModifier
+  // ponderado por poblacion). Acotado para no dominar el calculo (mismo
+  // espiritu que REGIONAL_GDP_DISPERSION_CAP).
+  REGIONAL_CRIME_ACCESS_FACTOR: 0.3,
+  REGIONAL_CRIME_ACCESS_CAP: 0.05,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;
