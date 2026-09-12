@@ -10,6 +10,7 @@ import {
   buildMilitaryBaseInput,
   buildCommunityCenterInput,
   buildCourthouseInput,
+  buildIrrigationSystemInput,
 } from "@/lib/engine/long-running-decisions";
 import { BALANCE } from "@/lib/balance";
 
@@ -395,7 +396,42 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
     });
   });
 
-  it("los 6 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
+  describe("AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION", () => {
+    it("sube infrastructureLevel de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 40 })] });
+      const completed = [
+        crearLrd({ type: "AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.AGRICULTURE_IRRIGATION_INFRA_BOOST);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 95 })] });
+      const completed = [
+        crearLrd({ type: "AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBeLessThanOrEqual(100);
+    });
+
+    it("region inexistente no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [
+        crearLrd({ type: "AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "no-existe" } }),
+      ];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildIrrigationSystemInput arma el payload correcto", () => {
+      const input = buildIrrigationSystemInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.AGRICULTURE_IRRIGATION_DURATION);
+      expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  it("los 7 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
     const state = crearEstadoBase({
       regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6, infrastructureLevel: 40, povertyModifier: 1.2 })],
       resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 500 }],

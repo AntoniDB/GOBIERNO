@@ -60,11 +60,10 @@ import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads, applyRegionalJusticeAccessPressure } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
 import { calculateUnemploymentWithLabor } from "./labor";
-import { calculateFoodSecurityWithEnvironment } from "./environment";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion } from "./infrastructure";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion, calculateFoodSecurityWithRegions } from "./infrastructure";
 import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithTreaties, updateCountries, processTreatyProposals, updateTreaties } from "./geopolitics";
 
 /**
@@ -746,9 +745,10 @@ export function processTurn(
   // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
   // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).
   newState.agricultureSectors = updateAgricultureSectors(newState);
-  // F5.3: bono/penalidad de calidad ambiental (Medio Ambiente), no el
-  // legacy `calculateFoodSecurityWithTrade` solo.
-  newState.foodSecurity = calculateFoodSecurityWithEnvironment(newState);
+  // F5.3/Fase 4: bono/penalidad de calidad ambiental (Medio Ambiente) +
+  // bono/penalidad de infraestructura rural regional (Agricultura Capa A),
+  // no el legacy `calculateFoodSecurityWithTrade` solo.
+  newState.foodSecurity = calculateFoodSecurityWithRegions(newState);
   // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
   newState.securityCategories = updateSecurityCategories(newState);
   // Fase 4 (Seguridad Capa A): penalización/bono por dificultad de acceso

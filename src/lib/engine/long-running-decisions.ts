@@ -231,6 +231,17 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     // ademas de la nueva de Justicia (calculateRegionalJusticeAccessPressure).
     region.accessModifier = Math.max(0, region.accessModifier - BALANCE.JUSTICE_COURTHOUSE_ACCESS_REDUCTION);
   },
+
+  AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    // Mismo campo que EDUCATION_UNIVERSITY_CONSTRUCTION (infrastructureLevel)
+    // — alimenta directamente calculateRegionalFoodSecurityBonus (Agricultura
+    // Capa A), que solo lee regiones type=RURAL.
+    region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.AGRICULTURE_IRRIGATION_INFRA_BOOST);
+  },
 };
 
 /**
@@ -414,6 +425,27 @@ export function buildCourthouseInput(
     name: `Construcción de juzgado — ${regionName}`,
     totalMonths: BALANCE.JUSTICE_COURTHOUSE_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.JUSTICE_COURTHOUSE_COST, population),
+    parameters: { regionId },
+  };
+}
+
+/** Construye la configuracion de LRD de sistema de riego (Agricultura). */
+export function buildIrrigationSystemInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION",
+    name: `Sistema de riego — ${regionName}`,
+    totalMonths: BALANCE.AGRICULTURE_IRRIGATION_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.AGRICULTURE_IRRIGATION_COST, population),
     parameters: { regionId },
   };
 }

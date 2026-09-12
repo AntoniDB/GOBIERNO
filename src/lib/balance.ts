@@ -1630,6 +1630,20 @@ export const BALANCE = {
   JUSTICE_COURTHOUSE_COST: 4_500_000,
   JUSTICE_COURTHOUSE_DURATION: 15,
   JUSTICE_COURTHOUSE_ACCESS_REDUCTION: 0.15,
+
+  // ─── Agricultura Capa A — regional (F4.15, Fase 4, sept 2026) ──────────────
+  // calculateRegionalFoodSecurityBonus (infrastructure.ts) bonifica/penaliza
+  // la seguridad alimentaria segun la infraestructura promedio de las
+  // regiones RURAL (unica Capa A que filtra por tipo de region, no promedia
+  // todas). Multiplicativo (mismo criterio que Economia/Seguridad/Educacion),
+  // acotado para no dominar el calculo.
+  REGIONAL_FOOD_SECURITY_INFRA_FACTOR: 0.3,
+  REGIONAL_FOOD_SECURITY_INFRA_CAP: 0.05,
+
+  /** Agricultura: sistema de riego — sube infrastructureLevel de una región RURAL elegida (LRD propia, F4.15). */
+  AGRICULTURE_IRRIGATION_COST: 4_000_000,
+  AGRICULTURE_IRRIGATION_DURATION: 18,
+  AGRICULTURE_IRRIGATION_INFRA_BOOST: 15,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

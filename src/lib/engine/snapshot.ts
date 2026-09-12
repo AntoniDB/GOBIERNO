@@ -15,10 +15,9 @@ import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./ec
 import { updateSecurityCategories } from "./security";
 import { updateAgricultureSectors } from "./agriculture";
 import { updateSocialProgramCoverages } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion } from "./infrastructure";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion, calculateFoodSecurityWithRegions } from "./infrastructure";
 import { calculateGDPWithTreaties } from "./geopolitics";
 import { calculateUnemploymentWithLabor } from "./labor";
-import { calculateFoodSecurityWithEnvironment } from "./environment";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -52,8 +51,9 @@ export function createMonthSnapshot(
   const sickRate = calculateHealthRegional(state);
   // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.
   const freshAgricultureSectors = updateAgricultureSectors(state);
-  // F5.3: bono/penalidad de calidad ambiental (Medio Ambiente).
-  const foodSecurity = calculateFoodSecurityWithEnvironment(state, freshAgricultureSectors);
+  // F5.3/Fase 4: bono/penalidad de calidad ambiental (Medio Ambiente) +
+  // bono/penalidad de infraestructura rural regional (Agricultura Capa A).
+  const foodSecurity = calculateFoodSecurityWithRegions(state, freshAgricultureSectors);
   // F3.3/Fase 4: agregado del catálogo por categoría + penalización/bono
   // por acceso estatal regional (Seguridad Capa A), no el legacy
   // `crimeRate` simple ni solo el agregado de categorías.

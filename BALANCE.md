@@ -1767,6 +1767,96 @@ tsc`: 139 (mismo baseline). `npx eslint`: sin ninguna advertencia nueva.
 Con esto, **6 de los 7 ministerios de Fase 3** tienen su primera ronda de
 profundización de Fase 4. Queda Agricultura.
 
+## Fase 4 — Agricultura (7mo y último ministerio): F4.14 + F4.15 + LRD (sept 2026)
+
+### F4.14 — directores nominales (EXCEPCIÓN: solo 2, no 3)
+
+**Único caso de esta sesión con menos de 3 directores.** Deliberado, no un
+descuido: `AgricultureSectorState` (F3.6) es el único catálogo de Fase 3
+con 2 categorías (`SMALLHOLDER`/`AGROINDUSTRY`), no 3 — mismo motivo por
+el que F3.6 documentó "único con 2 sectores no 3, ya que Agricultura solo
+tiene 2 sub-decisiones en el SPEC". El principio rector de toda esta sesión
+(especialidades calcadas del catálogo real, nunca inventadas para llenar
+un número redondo) exige 2 directores aquí, no 3:
+`agricultura_pequenoproductor`, `agricultura_agroindustria`.
+`officials[42..43]` — el array de `generateOfficials` termina en 44
+posiciones (0-43) en vez de 45, primer caso donde el conteo total no sube
+de a 3.
+
+### F4.15 — infraestructura rural regional
+
+Extiende la cadena de seguridad alimentaria ya existente
+(`calculateFoodSecurityWithTrade` [Agricultura, F3.6] →
+`calculateFoodSecurityWithEnvironment` [Ambiente, F5.3] →
+`calculateFoodSecurityWithRegions` [aquí, nuevo final]).
+
+**Primera Capa A que filtra regiones por `type` en vez de promediar
+todas:** `calculateRegionalFoodSecurityBonus` solo considera regiones
+`type === "RURAL"` — la seguridad alimentaria depende específicamente de
+la infraestructura de las zonas productoras (caminos para sacar la
+cosecha, electrificación), no del promedio nacional; una capital con
+excelente infraestructura no compensa que las zonas rurales estén
+aisladas. Las 6 Capas A anteriores (Economía, Seguridad, Educación,
+Defensa, Desarrollo Social) promedian TODAS las regiones sin distinción de
+tipo — esta es la primera excepción, justificada porque "seguridad
+alimentaria nacional" y "estado de las zonas urbanas" son conceptualmente
+independientes de un modo que crimen/educación/pobreza no lo son. Si la
+partida no sembró ninguna región `RURAL`, el bono es `0` (sin romper nada).
+
+Multiplicativo (mismo criterio que Economía/Seguridad/Educación —
+`povertyRate`/`coupRisk` son las únicas 2 excepciones aditivas, por ser
+escalas de puntos 0-100 en vez de factores relativos). Los 2 call sites de
+`foodSecurity` (`turn.ts`, `snapshot.ts`) migrados; el import de
+`calculateFoodSecurityWithEnvironment` quedó sin uso en ambos y se eliminó.
+
+### LRD propia — `AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION`
+
+Mismo campo que `EDUCATION_UNIVERSITY_CONSTRUCTION` (`infrastructureLevel`)
+— sube la infraestructura de una región elegida, alimentando directamente
+`calculateRegionalFoodSecurityBonus` (que solo lee `RURAL`, así que el
+efecto es más fuerte si se elige una región rural, aunque la función no lo
+exige).
+
+**Verificación combinada (F4.14+F4.15+LRD):** 18 tests nuevos (4 en
+`game-factory.test.ts`, 10 en `infrastructure.test.ts`, 4 en
+`long-running-decisions.test.ts`; 819 tests totales, antes 801). `npx
+tsc`: 139 (mismo baseline). `npx eslint`: sin ninguna advertencia nueva.
+Ciclo completo verificado con script exploratorio vía `processTurn` real
+(preset `pobre_con_potencial`): bono inicial `-0.05` (capado, región rural
+con `infrastructureLevel=30`), LRD completado subió la infraestructura a
+`45` (+15 calibrado) y el bono mejoró a `-0.03` en consecuencia.
+`scripts/simulate.ts` re-corrido: 0 anomalías en los 3 presets.
+
+## ✅✅✅ Fase 4 — los 7 ministerios de Fase 3 tienen su primera ronda de
+## profundización (3 capas cada uno) — sept 2026 ✅✅✅
+
+Economía (F4.1-3+LRD), Seguridad (F4.4-5+LRD), Educación (F4.6-7+LRD),
+Defensa (F4.8-9+LRD), Desarrollo Social (F4.10-11+LRD), Justicia
+(F4.12-13+LRD), Agricultura (F4.14-15+LRD). 819 tests totales (577 cierre
+Fase 3 → 650 cierre Fase 5 → 723 primera ronda de 4 ministerios → 755
+Treaty → 769 LRD de esos 4 → 786 Desarrollo Social → 801 Justicia → 819
+Agricultura).
+
+**Patrón consolidado, con sus 3 excepciones documentadas:**
+- **Capa B (directores):** 3 `MINISTRY_DIRECTOR` calcados de las
+  categorías del catálogo de F3.x — excepto Agricultura, con 2 (su
+  catálogo tiene 2 categorías, no 3).
+- **Capa A (regional):** extiende la cadena de wrappers existente con un
+  factor multiplicativo basado en un campo genérico de `Region`
+  (`infrastructureLevel`/`accessModifier`) — excepto Defensa y Justicia
+  (sin "aggregate scalar" propio, usan un término **aditivo** sobre un
+  campo delta-acumulante de `regimeMetrics`/`coupRisk`) y Agricultura
+  (primera en filtrar por `type` de región en vez de promediar todas).
+- **LRD propia:** toca SIEMPRE un campo directamente mutable de `Region` o
+  `resourceStocks` — NUNCA un campo de catálogo con drift, lección
+  aplicada desde el diseño en los 7 casos (evitando repetir el bug de
+  F3.1/F3.2).
+
+**Pendiente sin fecha:** otros tipos de tratado (no agresión, comercial);
+vista `/relaciones-exteriores` dedicada; jugar una partida real (nunca se
+ha hecho en toda esta racha desde F3.1 — la simulación automática es solo
+un proxy de integración sin decisiones de jugador).
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

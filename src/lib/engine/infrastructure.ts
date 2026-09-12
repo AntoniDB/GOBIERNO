@@ -44,6 +44,7 @@ import type {
   EducationLevelState,
   DefenseBranchState,
   SocialProgramCoverageState,
+  AgricultureSectorState,
   EventState,
 } from "./types";
 import { BALANCE } from "../balance";
@@ -53,6 +54,7 @@ import { calculateAggregateCrimeRate } from "./security";
 import { calculateAggregateEducationLevel } from "./education";
 import { calculateLoyaltyCoupRiskModifier } from "./defense";
 import { calculatePovertyWithSocialPrograms } from "./social-development";
+import { calculateFoodSecurityWithEnvironment } from "./environment";
 import type { CrisisDetector } from "./health-crises";
 
 const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
@@ -467,6 +469,56 @@ export function calculatePovertyWithRegionalDispersion(
   // Capas A que envuelven un factor multiplicativo (PIB/crimen/educación).
   const penalty = calculateRegionalPovertyDispersionPenalty(state);
   return Math.max(0, Math.min(100, basePoverty + penalty));
+}
+
+// ─── Agricultura Capa A — regional (Fase 4, sept 2026) ──────────────────────
+// Mismo espíritu que las otras Capas A: entra a un indicador real
+// (state.foodSecurity), extendiendo la cadena existente
+// (calculateFoodSecurityWithTrade [Agricultura, F3.6] →
+// calculateFoodSecurityWithEnvironment [Ambiente, F5.3] →
+// calculateFoodSecurityWithRegions [aquí]).
+//
+// DIFERENCIA con las 6 Capas A anteriores: todas promedian TODAS las
+// regiones por igual. Esta es la PRIMERA que filtra por `type` de región
+// — solo las `RURAL` — porque la seguridad alimentaria depende
+// específicamente de la infraestructura de las zonas productoras, no del
+// promedio nacional (una capital con excelente infraestructura no
+// compensa que las zonas rurales estén aisladas).
+
+/**
+ * Bono/penalización a la seguridad alimentaria por infraestructura de las
+ * regiones RURAL promedio (ponderada por población, solo entre regiones
+ * `type === "RURAL"`): mejor infraestructura rural (caminos, electrificación)
+ * facilita sacar la cosecha a mercado; peor infraestructura la dificulta,
+ * más allá de lo que el catálogo de sectores por sí solo captura. Si no hay
+ * regiones rurales sembradas, no hay bono ni penalización. Acotado a
+ * `±REGIONAL_FOOD_SECURITY_INFRA_CAP`.
+ */
+export function calculateRegionalFoodSecurityBonus(state: GameState): number {
+  const ruralRegions = (state.regions ?? []).filter((r) => r.type === "RURAL");
+  if (ruralRegions.length === 0) return 0;
+  const totalRuralPop = ruralRegions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedInfra = ruralRegions.reduce(
+    (acc, r) => acc + r.infrastructureLevel * (r.populationPercent / totalRuralPop),
+    0
+  );
+  const raw = ((weightedInfra - 50) / 50) * BALANCE.REGIONAL_FOOD_SECURITY_INFRA_FACTOR;
+  return Math.max(-BALANCE.REGIONAL_FOOD_SECURITY_INFRA_CAP, Math.min(BALANCE.REGIONAL_FOOD_SECURITY_INFRA_CAP, raw));
+}
+
+/**
+ * Seguridad alimentaria con infraestructura rural regional: extiende
+ * `calculateFoodSecurityWithEnvironment` (environment.ts) — nuevo final de
+ * la cadena (`calculateFoodSecurityWithTrade → WithEnvironment →
+ * WithRegions`).
+ */
+export function calculateFoodSecurityWithRegions(
+  state: GameState,
+  sectors?: AgricultureSectorState[],
+): number {
+  const baseFoodSecurity = calculateFoodSecurityWithEnvironment(state, sectors);
+  const bonus = calculateRegionalFoodSecurityBonus(state);
+  return Math.max(0, Math.min(100, baseFoodSecurity * (1 + bonus)));
 }
 
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──

@@ -580,6 +580,34 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 25),
       reputation: 50 + Math.floor(Math.random() * 30),
     },
+    // F4.14 — Directores del Ministerio de Agricultura (Capa B). EXCEPCION
+    // deliberada al patron de 3 directores: solo 2, especialidades calcadas
+    // de las 2 categorias de AgricultureSectorState (F3.6, unico catalogo
+    // de Fase 3 con 2 sectores, no 3). Agregados AL FINAL (indices 42-43).
+    {
+      name: nombreAleatorio(88),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "agricultura_pequenoproductor",
+      ideology: { economic: -20, social: 10, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 15 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 70000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 50 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(89),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "agricultura_agroindustria",
+      ideology: { economic: 25, social: -10, authority: 5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 

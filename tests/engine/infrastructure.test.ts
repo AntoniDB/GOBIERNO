@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState, DefenseBranchState, SocialProgramCoverageState } from "@/lib/engine/types";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState, DefenseBranchState, SocialProgramCoverageState, AgricultureSectorState } from "@/lib/engine/types";
 import {
   calculateInfrastructureCoverage,
   calculateInfrastructureCondition,
@@ -20,6 +20,8 @@ import {
   calculateLoyaltyCoupRiskModifierWithRegions,
   calculateRegionalPovertyDispersionPenalty,
   calculatePovertyWithRegionalDispersion,
+  calculateRegionalFoodSecurityBonus,
+  calculateFoodSecurityWithRegions,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -734,6 +736,96 @@ describe("Desarrollo Social Capa A — dispersión regional de pobreza (Fase 4)"
     const state = crearEstadoBase({ povertyRate: 25, socialProgramCoverages: crearCoberturasSociales() });
     calculatePovertyWithRegionalDispersion(state);
     expect(state.povertyRate).toBe(25);
+  });
+});
+
+function crearSectoresAgricolas(): AgricultureSectorState[] {
+  return [
+    { id: "ag1", sector: "SMALLHOLDER", yield: 35, landShare: 50 },
+    { id: "ag2", sector: "AGROINDUSTRY", yield: 35, landShare: 50 },
+  ];
+}
+
+describe("Agricultura Capa A — infraestructura rural regional (Fase 4)", () => {
+  it("calculateRegionalFoodSecurityBonus: solo cuenta regiones type=RURAL", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", type: "URBAN", populationPercent: 50, infrastructureLevel: 100 }),
+        crearRegion({ id: "r2", type: "RURAL", populationPercent: 50, infrastructureLevel: 50 }),
+      ],
+    });
+    // Solo r2 (RURAL) cuenta, y su infra (50) es neutra → bono 0, sin importar
+    // que r1 (URBAN, ignorada) tenga infra 100.
+    expect(calculateRegionalFoodSecurityBonus(state)).toBeCloseTo(0, 5);
+  });
+
+  it("mejor infraestructura rural promedio (>50) bonifica (positivo)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 90 })],
+    });
+    expect(calculateRegionalFoodSecurityBonus(state)).toBeGreaterThan(0);
+  });
+
+  it("peor infraestructura rural promedio (<50) penaliza (negativo)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 10 })],
+    });
+    expect(calculateRegionalFoodSecurityBonus(state)).toBeLessThan(0);
+  });
+
+  it("sin regiones RURAL sembradas, no hay bono ni penalizacion", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", type: "URBAN", infrastructureLevel: 10 }), crearRegion({ id: "r2", type: "COASTAL", infrastructureLevel: 90 })],
+    });
+    expect(calculateRegionalFoodSecurityBonus(state)).toBe(0);
+  });
+
+  it("acotado a ±REGIONAL_FOOD_SECURITY_INFRA_CAP", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 100 })],
+    });
+    expect(calculateRegionalFoodSecurityBonus(state)).toBeLessThanOrEqual(BALANCE.REGIONAL_FOOD_SECURITY_INFRA_CAP);
+  });
+
+  it("calculateFoodSecurityWithRegions: mejor infraestructura rural sube la seguridad alimentaria", () => {
+    const sectors = crearSectoresAgricolas();
+    const stateBuena = crearEstadoBase({
+      agricultureSectors: sectors,
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 90 })],
+    });
+    const stateMala = crearEstadoBase({
+      agricultureSectors: sectors,
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 10 })],
+    });
+    expect(calculateFoodSecurityWithRegions(stateBuena)).toBeGreaterThan(calculateFoodSecurityWithRegions(stateMala));
+  });
+
+  it("sin regiones RURAL, se comporta igual que calculateFoodSecurityWithEnvironment (mismo resultado, bono 0)", () => {
+    const sectors = crearSectoresAgricolas();
+    const state = crearEstadoBase({ agricultureSectors: sectors, regions: [] });
+    expect(calculateRegionalFoodSecurityBonus(state)).toBe(0);
+    expect(calculateFoodSecurityWithRegions(state)).toBeGreaterThan(0);
+  });
+
+  it("acepta un array de sectores explicito (para snapshot.ts / uso puntual)", () => {
+    const state = crearEstadoBase({ agricultureSectors: [], regions: [] });
+    expect(calculateFoodSecurityWithRegions(state, crearSectoresAgricolas())).toBeGreaterThan(0);
+  });
+
+  it("nunca es negativo ni supera 100", () => {
+    const state = crearEstadoBase({
+      agricultureSectors: crearSectoresAgricolas(),
+      regions: [crearRegion({ id: "r1", type: "RURAL", populationPercent: 100, infrastructureLevel: 100 })],
+    });
+    const result = calculateFoodSecurityWithRegions(state);
+    expect(result).toBeGreaterThanOrEqual(0);
+    expect(result).toBeLessThanOrEqual(100);
+  });
+
+  it("no reemplaza el agregado nacional (state.foodSecurity no se modifica por estas funciones puras)", () => {
+    const state = crearEstadoBase({ foodSecurity: 60, agricultureSectors: crearSectoresAgricolas() });
+    calculateFoodSecurityWithRegions(state);
+    expect(state.foodSecurity).toBe(60);
   });
 });
 

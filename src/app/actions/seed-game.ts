@@ -120,9 +120,10 @@ export async function createInitialGame(
   // agrego 3 mas de Seguridad en officials[27..29], F4.6 agrego 3 mas de
   // Educacion en officials[30..32], F4.8 agrego 3 mas de Defensa en
   // officials[33..35], F4.10 agrego 3 mas de Desarrollo Social en
-  // officials[36..38], F4.12 agrego 3 mas de Justicia en officials[39..41]
-  // — ninguno afecta este mapeo (no agregan MINISTER nuevos), se vinculan
-  // aparte mas abajo, igual que los directores de Salud.
+  // officials[36..38], F4.12 agrego 3 mas de Justicia en officials[39..41],
+  // F4.14 agrego SOLO 2 mas de Agricultura en officials[42..43] — ninguno
+  // afecta este mapeo (no agregan MINISTER nuevos), se vinculan aparte mas
+  // abajo, igual que los directores de Salud.
   const ministerOfficialIndexFor = (ministryIndex: number): number =>
     ministryIndex < 8 ? ministryIndex : 18 + (ministryIndex - 8);
   for (let i = 0; i < ministryData.length; i++) {
@@ -244,6 +245,23 @@ export async function createInitialGame(
         await prismaClient.official.update({
           where: { id: officials[d].id },
           data: { ministryId: justiceMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Agricultura (F4.14,
+  // MINISTRY_DIRECTOR, indices 42-43 — SOLO 2, ver comentario en
+  // generateOfficials). Cierra los 7 ministerios de Fase 3 con directores.
+  const agricultureMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "AGRICULTURE" },
+  });
+  if (agricultureMinistry) {
+    for (let d = 42; d <= 43; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: agricultureMinistry.id },
         });
       }
     }
