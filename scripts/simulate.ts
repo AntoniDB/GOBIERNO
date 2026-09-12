@@ -225,6 +225,10 @@ export function buildInitialState(preset: PresetKey, difficulty: Difficulty, see
     })),
     countries: generateCountries().map((c, i) => ({ id: `country-${i}`, ...c })),
     populationSegments: generatePopulationSegments(cfg).map((p, i) => ({ id: `pop-${i}`, ...p })),
+    // Tratados: sin sembrado inicial (contenido nuevo, sept 2026) — una
+    // partida nueva siempre arranca sin alianzas, se proponen via
+    // TurnInput.proposeTreaties.
+    treaties: [],
   };
 
   return state;

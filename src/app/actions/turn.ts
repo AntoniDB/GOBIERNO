@@ -334,6 +334,13 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       birthRate: s.birthRate as number,
       deathRate: s.deathRate as number,
     })),
+    treaties: (game.treaties ?? []).map((t: Record<string, unknown>) => ({
+      id: t.id as string,
+      countryId: t.countryId as string,
+      type: t.type as string,
+      isActive: t.isActive as boolean,
+      signedAt: (t.signedAt as Date).toISOString(),
+    })),
   };
 }
 
@@ -372,6 +379,7 @@ async function fetchGameData(gameId: string) {
       infrastructures: true,
       countries: true,
       populationSegments: true,
+      treaties: true,
     },
   });
 }
@@ -1002,6 +1010,28 @@ export async function advanceMonth(
           deathRate: segment.deathRate,
         },
       });
+    }
+
+    // Tratados (contenido nuevo, sept 2026): los nuevos de este turno tienen
+    // id sintetico "treaty-..." (generateId en turn.ts) — se crean con id
+    // real de Prisma. Los ya existentes solo pueden cambiar isActive
+    // (auto-ruptura), countryId/type/signedAt son inmutables tras la firma.
+    for (const treaty of newState.treaties ?? []) {
+      if (treaty.id.startsWith("treaty-")) {
+        await tx.treaty.create({
+          data: {
+            gameId,
+            countryId: treaty.countryId,
+            type: treaty.type,
+            isActive: treaty.isActive,
+          },
+        });
+      } else {
+        await tx.treaty.update({
+          where: { id: treaty.id },
+          data: { isActive: treaty.isActive },
+        });
+      }
     }
 
     // h. JudicialCases — con verificacion anti-duplicados a nivel DB

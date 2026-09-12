@@ -1562,6 +1562,15 @@ export const BALANCE = {
   // termino base de lealtad.
   REGIONAL_DEFENSE_ACCESS_FACTOR: 10,
   REGIONAL_DEFENSE_ACCESS_CAP: 5,
+
+  // ─── Tratados — ALLIANCE (contenido nuevo, sept 2026) ──────────────────────
+  // calculateTreatyGDPBonus (geopolitics.ts) suma un bono al PIB por cada
+  // tratado ALLIANCE activo, proporcional al economicPower del país aliado
+  // (paises economicamente mas fuertes valen mas como aliados). Acotado
+  // (TREATY_ALLIANCE_GDP_BONUS_CAP) para que aliarse con todos los vecinos
+  // no infle el PIB sin limite.
+  TREATY_ALLIANCE_GDP_BONUS_PER_TREATY: 0.03,
+  TREATY_ALLIANCE_GDP_BONUS_CAP: 0.1,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

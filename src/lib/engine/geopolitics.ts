@@ -30,7 +30,7 @@
 //
 // Funciones puras. La orquestación por turno vive en turn.ts.
 
-import type { GameState, CountryState, EventState } from "./types";
+import type { GameState, CountryState, EventState, TreatyState } from "./types";
 import { BALANCE } from "../balance";
 import { createRNG } from "../rng";
 import { classifyRegime } from "./regime";
@@ -102,6 +102,117 @@ export function calculateGDPWithRegions(
   const baseGDP = calculateGDPWithGeopolitics(state, sectors, infrastructures, regimeType);
   const penalty = calculateRegionalDispersionPenalty(state);
   return Math.max(0, baseGDP * (1 + penalty));
+}
+
+// ─── Tratados — ALLIANCE (contenido nuevo, sept 2026) ───────────────────────
+// Resuelve el gap documentado desde F5.2: "Country/Treaty se modelan como
+// mecánica automática... sin panel de decisiones propio todavía. Treaty
+// sigue sin usar". Primer tipo implementado de un `type` genérico (mismo
+// patrón que ProgramType/TradeGoodCategory) — otros tipos (pacto de no
+// agresión, tratado comercial) quedan para una sesión futura.
+//
+// Reglas: solo se puede proponer ALLIANCE con un país en relationStatus
+// ALLY (no tiene sentido narrativo formalizar una alianza con un país
+// hostil o neutral). Una vez firmado, da un bono al PIB proporcional al
+// economicPower del país mientras el tratado siga activo. Se rompe SOLO
+// automáticamente si el país deja de estar en ALLY — no hay disolución
+// manual del jugador (mismo espíritu que otros mecanismos automáticos de
+// esta sesión, ej. calculateLoyaltyCoupRiskModifier).
+
+const ALLIANCE_TYPE = "ALLIANCE";
+
+/** Un país es elegible para una nueva ALIANZA si está en ALLY y no tiene ya una activa. */
+export function isEligibleForAlliance(
+  countryId: string,
+  countries: CountryState[],
+  treaties: TreatyState[],
+): boolean {
+  const country = countries.find((c) => c.id === countryId);
+  if (!country || country.relationStatus !== "ALLY") return false;
+  const yaAliado = treaties.some((t) => t.countryId === countryId && t.type === ALLIANCE_TYPE && t.isActive);
+  return !yaAliado;
+}
+
+/**
+ * Procesa las propuestas de tratado del jugador (PASO 1 de turn.ts, igual
+ * que budgetAdjustments/newOrganisms): crea un TreatyState ACTIVE por cada
+ * countryId elegible. Propuestas a países no elegibles se ignoran
+ * silenciosamente (mismo criterio que otras validaciones de input en
+ * turn.ts, ej. clamps de budgetPercent).
+ */
+export function processTreatyProposals(
+  state: GameState,
+  countryIds: string[],
+  generateId: (index: number) => string,
+): TreatyState[] {
+  const countries = state.countries ?? [];
+  const existing = state.treaties ?? [];
+  const newTreaties: TreatyState[] = [];
+  let index = 0;
+  for (const countryId of countryIds) {
+    if (!isEligibleForAlliance(countryId, countries, [...existing, ...newTreaties])) continue;
+    newTreaties.push({
+      id: generateId(index++),
+      countryId,
+      type: ALLIANCE_TYPE,
+      isActive: true,
+      // Mismo patron que ActiveLawState.activatedAt / MinistryProgramState.deactivatedAt
+      // (programs.ts) — timestamp real, no year/month del juego.
+      signedAt: new Date().toISOString(),
+    });
+  }
+  return newTreaties;
+}
+
+/**
+ * Rompe automáticamente los tratados ACTIVE cuyo país ya no está en ALLY —
+ * se llama DESPUÉS de `updateCountries` (mismo orden que
+ * `applyDrugPolicyRegimePressure`/`applyCulturalInvestmentRegimePressure`:
+ * el efecto lee el estado YA actualizado del turno, no el del turno
+ * anterior).
+ */
+export function updateTreaties(state: GameState, countries: CountryState[]): TreatyState[] {
+  return (state.treaties ?? []).map((treaty) => {
+    if (!treaty.isActive || treaty.type !== ALLIANCE_TYPE) return treaty;
+    const country = countries.find((c) => c.id === treaty.countryId);
+    if (!country || country.relationStatus !== "ALLY") return { ...treaty, isActive: false };
+    return treaty;
+  });
+}
+
+/**
+ * Bono al PIB por tratados ALLIANCE activos: suma
+ * `(economicPower/100) × TREATY_ALLIANCE_GDP_BONUS_PER_TREATY` por cada
+ * tratado, acotado a `TREATY_ALLIANCE_GDP_BONUS_CAP` para que aliarse con
+ * todos los vecinos no infle el PIB sin límite.
+ */
+export function calculateTreatyGDPBonus(state: GameState): number {
+  const countries = state.countries ?? [];
+  const treaties = state.treaties ?? [];
+  let raw = 0;
+  for (const treaty of treaties) {
+    if (!treaty.isActive || treaty.type !== ALLIANCE_TYPE) continue;
+    const country = countries.find((c) => c.id === treaty.countryId);
+    if (!country) continue;
+    raw += (country.economicPower / 100) * BALANCE.TREATY_ALLIANCE_GDP_BONUS_PER_TREATY;
+  }
+  return Math.min(BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP, raw);
+}
+
+/**
+ * PIB con bono de tratados: extiende `calculateGDPWithRegions` — nuevo
+ * final de la cadena de PIB (`calculateGDPWithSectors → WithInfrastructure
+ * → WithGeopolitics → WithRegions → WithTreaties`).
+ */
+export function calculateGDPWithTreaties(
+  state: GameState,
+  sectors?: EconomicSectorState[],
+  infrastructures?: InfrastructureState[],
+  regimeType?: string,
+): number {
+  const baseGDP = calculateGDPWithRegions(state, sectors, infrastructures, regimeType);
+  const bonus = calculateTreatyGDPBonus(state);
+  return Math.max(0, baseGDP * (1 + bonus));
 }
 
 const RELATION_ORDER: CountryState["relationStatus"][] = ["HOSTILE", "NEUTRAL", "ALLY"];

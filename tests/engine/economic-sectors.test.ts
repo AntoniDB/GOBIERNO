@@ -120,6 +120,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     infrastructures: [],
     countries: [],
     populationSegments: [],
+    treaties: [],
     ...overrides,
   };
 }

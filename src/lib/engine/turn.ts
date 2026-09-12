@@ -65,7 +65,7 @@ import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } fro
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions } from "./infrastructure";
-import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithRegions, updateCountries } from "./geopolitics";
+import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithTreaties, updateCountries, processTreatyProposals, updateTreaties } from "./geopolitics";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -551,6 +551,30 @@ export function processTurn(
   }
 
   // ═══════════════════════════════════════════════════════════════════════
+  // PASO 1i: Propuestas de tratado (contenido nuevo, sept 2026)
+  // Solo prosperan las propuestas a paises en relationStatus=ALLY sin
+  // tratado activo ya — ver geopolitics.ts:processTreatyProposals.
+  // ═══════════════════════════════════════════════════════════════════════
+  if (input.proposeTreaties && input.proposeTreaties.length > 0) {
+    const newTreaties = processTreatyProposals(
+      newState,
+      input.proposeTreaties,
+      (index) => generateId("treaty", newState.currentYear, newState.currentMonth, index)
+    );
+    if (newTreaties.length > 0) {
+      newState.treaties = [...(newState.treaties ?? []), ...newTreaties];
+      for (const treaty of newTreaties) {
+        const country = newState.countries.find((c) => c.id === treaty.countryId);
+        allNotifications.push({
+          type: "info",
+          title: "Alianza firmada",
+          description: `Se ha formalizado una alianza con ${country?.name ?? "un país aliado"}.`,
+        });
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
   // PASO 2: Calcular ingresos fiscales
   // ═══════════════════════════════════════════════════════════════════════
   const income = calculateIncome(newState);
@@ -752,15 +776,21 @@ export function processTurn(
   // (inversion extranjera), sanctionsMultiplier (comercio exterior,
   // trade.ts en PASO 5c) y la evolucion de relaciones con paises vecinos.
   const currentRegimeType = calculateRegimeType(newState);
-  // Fase 4 (Economía Capa A): penalización por dispersión regional de
-  // infraestructura, encima de la cadena PIB existente (ver geopolitics.ts).
-  newState.gdp = calculateGDPWithRegions(newState, undefined, undefined, currentRegimeType);
+  // Fase 4 (Economía Capa A) + tratados: penalización por dispersión
+  // regional de infraestructura y bono por alianzas activas, encima de la
+  // cadena PIB existente (ver geopolitics.ts).
+  newState.gdp = calculateGDPWithTreaties(newState, undefined, undefined, currentRegimeType);
   // sanctionsMultiplier queda listo para el PASO 5c (trade.ts) del PRÓXIMO
   // turno — este turno ya calculó su comercio exterior con el valor de
   // regimen del turno anterior. Deliberado, no un bug de orden: aplicar el
   // regimen de ESTE turno a un paso que ya corrió seria retroactivo.
   newState.sanctionsMultiplier = calculateSanctionsMultiplier(currentRegimeType);
   newState.countries = updateCountries(newState);
+  // Tratados: se rompen automaticamente los ALLIANCE cuyo pais ya no esta
+  // en ALLY — DESPUES de updateCountries, mismo orden que
+  // applyDrugPolicyRegimePressure/applyCulturalInvestmentRegimePressure
+  // (lee el regimen YA actualizado de este turno).
+  newState.treaties = updateTreaties(newState, newState.countries);
 
   // Demografía detallada (PHASE2.md §6): flujo de tramos etarios, no toca
   // state.population real (ver cabecera de demographics.ts).

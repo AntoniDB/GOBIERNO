@@ -6,25 +6,29 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
 
 ## Modulos con esquema, sin logica
 
-### 1. Geopolitica (`Country`, `Treaty`) — 🔄 EN CURSO (F5.2, sept 2026)
-- **Modelos**: `Country` (sembrado, 5 paises vecinos), `Treaty` (sigue sin usar).
+### 1. Geopolitica (`Country`, `Treaty`) — ✅ RESUELTO (F5.2 + contenido nuevo, sept 2026)
+- **Modelos**: `Country` (sembrado, 5 paises vecinos), `Treaty` (`isActive`
+  agregado en sesion de contenido nuevo).
 - **Estado**: `src/lib/engine/geopolitics.ts` conecta `regimeType` (SPEC §4.6)
   a `sanctionsMultiplier` (resuelve el TODO de `TRADE_SANCTIONS_MULTIPLIER`,
   ya aplicado en `trade.ts` desde antes de esta sesion) y a un bono/penalidad
   de inversion extranjera al PIB (`calculateGDPWithGeopolitics`). `Country.
   relationStatus` evoluciona automaticamente hacia ALLY/NEUTRAL/HOSTILE
   segun el regimen. Crisis `DIPLOMATIC_ISOLATION` si la mayoria de paises
-  quedan HOSTILE bajo un regimen autoritario. Ver `BALANCE.md` § "Geopolitica
-  (F5.2)" para el detalle completo y las decisiones de alcance.
-- **Pendiente** (documentado como fuera de alcance de F5.2 en BALANCE.md):
-  - `Treaty` (firma de alianzas/pactos por decision del jugador) — sin
-    ministerio `FOREIGN_AFFAIRS` no hay panel natural donde exponerlo
-  - Nueva vista `/relaciones-exteriores` en `src/app/(game)/`
-  - Relacion bidireccional completa (acciones especificas del jugador con
-    un pais, no solo el regimen agregado, moviendo su relationStatus)
+  quedan HOSTILE bajo un regimen autoritario. `Treaty` (tipo `ALLIANCE`):
+  el jugador propone via `TurnInput.proposeTreaties` con un pais en ALLY,
+  da un bono al PIB proporcional a `economicPower` mientras siga activo,
+  se rompe automaticamente si la relacion se degrada. Ver `BALANCE.md`
+  § "Geopolitica (F5.2)" y § "Tratados — ALLIANCE" para el detalle completo.
+- **Pendiente** (fuera de alcance, documentado en BALANCE.md):
+  - Otros tipos de tratado (pacto de no agresion, tratado comercial) — el
+    `type` es generico, agregar uno nuevo no requiere tocar `TreatyState`
+  - Nueva vista `/relaciones-exteriores` en `src/app/(game)/` (Treaty se
+    opera solo via TurnInput, sin UI dedicada, mismo criterio que otras
+    sub-decisiones de esta sesion)
   - Ingresos/egresos de comercio exterior en `economy.ts:calculateIncome`
-    (el efecto hoy es via `sanctionsMultiplier` en `trade.ts`, no un
-    ingreso/egreso directo)
+    (el efecto hoy es via `sanctionsMultiplier` en `trade.ts` + el bono de
+    tratados al PIB, no un ingreso/egreso directo de tesoro)
 
 ### 2. Enfermedades (`Disease`) — ✅ RESUELTO (Salud-3A/3B, 2025-2026)
 - **Estado**: Implementado por completo. `src/lib/engine/health-crises.ts` +

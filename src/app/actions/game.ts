@@ -69,6 +69,7 @@ async function fetchGameData(gameId: string) {
       infrastructures: true,
       countries: true,
       populationSegments: true,
+      treaties: true,
     },
   });
 }
@@ -389,6 +390,13 @@ function buildGameState(
       populationPercent: s.populationPercent as number,
       birthRate: s.birthRate as number,
       deathRate: s.deathRate as number,
+    })),
+    treaties: (game.treaties ?? []).map((t: Record<string, unknown>) => ({
+      id: t.id as string,
+      countryId: t.countryId as string,
+      type: t.type as string,
+      isActive: t.isActive as boolean,
+      signedAt: (t.signedAt as Date).toISOString(),
     })),
   };
 }

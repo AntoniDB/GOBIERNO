@@ -1500,6 +1500,71 @@ Con F4.8+F4.9, los 4 ministerios de Fase 4 (Economía, Seguridad,
 Educación, Defensa) tienen su primera ronda de profundización. Pendiente
 sin fecha en los 4: LRD propios.
 
+**Antonio pidió "contenido nuevo"** tras cerrar esa primera ronda en los 4
+ministerios — se eligió Treaty, el gap más repetidamente señalado desde
+F5.2 ("Country/Treaty se modelan como mecánica automática... sin panel de
+decisiones propio todavía. Treaty sigue sin usar").
+
+## Tratados — ALLIANCE (contenido nuevo, sept 2026)
+
+Primer tipo de tratado implementado, de un `type` genérico (mismo patrón
+que `ProgramType`/`TradeGoodCategory` — agregar un tipo nuevo no requiere
+tocar `TreatyState`). Otros tipos (pacto de no agresión, tratado
+comercial) quedan para una sesión futura.
+
+**Reglas:**
+1. Solo se puede proponer `ALLIANCE` con un país en `relationStatus=ALLY`
+   — no tiene sentido narrativo formalizar una alianza con un país hostil
+   o neutral. `isEligibleForAlliance` valida esto + que no haya ya un
+   tratado `ALLIANCE` activo con ese país.
+2. Se propone vía `TurnInput.proposeTreaties: string[]` (countryIds) — sin
+   UI dedicada, mismo criterio que otras sub-decisiones que operan solo
+   vía input (consistente con el resto de esta sesión, que no tocó UI).
+3. Mientras esté activo, da un bono al PIB proporcional al `economicPower`
+   del país (`calculateTreatyGDPBonus`) — países económicamente más
+   fuertes valen más como aliados. Acotado a
+   `TREATY_ALLIANCE_GDP_BONUS_CAP` (0.10) para que aliarse con todos los
+   vecinos no infle el PIB sin límite.
+4. **Se rompe SOLO automáticamente** si el país deja de estar en `ALLY` —
+   no hay disolución manual del jugador (`updateTreaties`, llamado
+   DESPUÉS de `updateCountries` en `turn.ts`, mismo orden que
+   `applyDrugPolicyRegimePressure`/`applyCulturalInvestmentRegimePressure`:
+   lee el régimen YA actualizado de este turno). Un tratado roto nunca se
+   reactiva solo, aunque la relación mejore de nuevo — habría que proponer
+   uno nuevo.
+
+**Cadena de PIB extendida un eslabón más:**
+`calculateGDPWithSectors → WithInfrastructure → WithGeopolitics →
+WithRegions → WithTreaties` (nuevo final, geopolitics.ts). Los 2 call
+sites (`turn.ts`, `snapshot.ts`) migrados.
+
+**Persistencia:** `Treaty.isActive` nuevo (migración
+`ALTER TABLE... ADD COLUMN`). Tratados nuevos (`id` sintético
+`treaty-...` de `generateId` en `turn.ts`) se crean con id real de Prisma;
+los existentes solo pueden cambiar `isActive` (`countryId`/`type`/
+`signedAt` son inmutables tras la firma). `signedAt` usa
+`new Date().toISOString()` — mismo patrón que
+`ActiveLawState.activatedAt`/`MinistryProgramState.deactivatedAt`
+(`programs.ts`), no year/month del juego (el motor no es 100% puro en
+este único campo cosmético, precedente ya existente antes de esta sesión).
+
+**Verificación:** 20 tests nuevos en `geopolitics.test.ts` (755 tests
+totales, antes 735). `npx tsc`: 139 (mismo baseline — el requerir
+`treaties` en `GameState` reabrió el mismo mecanismo de F5.2/Demografía:
+14 fixtures de test que tenían `populationSegments: []` necesitaron
+`treaties: []` también, agregado con el mismo criterio; 8 fixtures YA
+rotas por deuda preexistente no cambiaron de conteo, solo de redacción del
+mensaje de error). `npx eslint`: `geopolitics.ts` sin ninguna advertencia.
+Ciclo completo verificado con un script exploratorio fuera de
+`scripts/simulate.ts`: proponer → activar → notificación → persistir
+entre turnos → auto-romper al degradar `relationStatus` — los 5 pasos se
+comportan como se diseñaron.
+
+🐛 Corregido antes de comitear: usé `type: "success"` en la notificación
+de alianza firmada, pero `TurnNotification.type` no incluye ese valor
+(`"event" | "warning" | "info" | "law" | "case" | "crisis"`) — cambiado a
+`"info"`.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

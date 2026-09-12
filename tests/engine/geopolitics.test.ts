@@ -1,14 +1,19 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState, MinistryState, RegionState } from "@/lib/engine/types";
+import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState, MinistryState, RegionState, TreatyState } from "@/lib/engine/types";
 import {
   calculateRegimeType,
   calculateSanctionsMultiplier,
   calculateForeignInvestmentFactor,
   calculateGDPWithGeopolitics,
   calculateGDPWithRegions,
+  calculateGDPWithTreaties,
   updateCountries,
   calculateHostileShare,
   detectDiplomaticIsolation,
+  isEligibleForAlliance,
+  processTreatyProposals,
+  updateTreaties,
+  calculateTreatyGDPBonus,
 } from "@/lib/engine/geopolitics";
 import { createRNG } from "@/lib/rng";
 
@@ -108,6 +113,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     infrastructures: [],
     countries: crearPaises(),
     populationSegments: [],
+    treaties: [],
     ...overrides,
   };
 }
@@ -339,5 +345,155 @@ describe("detectDiplomaticIsolation", () => {
       }
     }
     expect(ev).not.toBeNull();
+  });
+});
+
+function crearTratado(overrides?: Partial<TreatyState>): TreatyState {
+  return {
+    id: "treaty-1",
+    countryId: "c1",
+    type: "ALLIANCE",
+    isActive: true,
+    signedAt: "2024-01-01T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+describe("Tratados — ALLIANCE (contenido nuevo)", () => {
+  describe("isEligibleForAlliance", () => {
+    it("elegible si el pais esta en ALLY y sin tratado activo", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      expect(isEligibleForAlliance("c1", countries, [])).toBe(true);
+    });
+
+    it("no elegible si el pais no esta en ALLY", () => {
+      const countries = crearPaises([{ relationStatus: "NEUTRAL" }]);
+      expect(isEligibleForAlliance("c1", countries, [])).toBe(false);
+    });
+
+    it("no elegible si ya hay un tratado ALLIANCE activo con ese pais", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      const treaties = [crearTratado({ countryId: "c1" })];
+      expect(isEligibleForAlliance("c1", countries, treaties)).toBe(false);
+    });
+
+    it("elegible de nuevo si el tratado previo esta inactivo", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      const treaties = [crearTratado({ countryId: "c1", isActive: false })];
+      expect(isEligibleForAlliance("c1", countries, treaties)).toBe(true);
+    });
+
+    it("no elegible si el pais no existe", () => {
+      const countries = crearPaises();
+      expect(isEligibleForAlliance("no-existe", countries, [])).toBe(false);
+    });
+  });
+
+  describe("processTreatyProposals", () => {
+    it("crea un tratado por cada pais elegible", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }, { relationStatus: "ALLY" }]), treaties: [] });
+      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(2);
+      expect(result[0].type).toBe("ALLIANCE");
+      expect(result[0].isActive).toBe(true);
+    });
+
+    it("ignora silenciosamente propuestas a paises no elegibles", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }, { relationStatus: "HOSTILE" }]), treaties: [] });
+      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(1);
+      expect(result[0].countryId).toBe("c1");
+    });
+
+    it("no duplica un tratado con el mismo pais propuesto dos veces en la misma lista", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }]), treaties: [] });
+      const result = processTreatyProposals(state, ["c1", "c1"], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(1);
+    });
+
+    it("no crea nada si no hay propuestas elegibles", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "NEUTRAL" }, { relationStatus: "HOSTILE" }]), treaties: [] });
+      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(0);
+    });
+  });
+
+  describe("updateTreaties", () => {
+    it("mantiene activo un tratado si el pais sigue en ALLY", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1" })] });
+      const result = updateTreaties(state, countries);
+      expect(result[0].isActive).toBe(true);
+    });
+
+    it("rompe automaticamente un tratado si el pais deja de estar en ALLY", () => {
+      const countries = crearPaises([{ relationStatus: "NEUTRAL" }]);
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1" })] });
+      const result = updateTreaties(state, countries);
+      expect(result[0].isActive).toBe(false);
+    });
+
+    it("no reactiva un tratado ya roto aunque el pais vuelva a ALLY", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1", isActive: false })] });
+      const result = updateTreaties(state, countries);
+      expect(result[0].isActive).toBe(false);
+    });
+
+    it("ignora tratados de otros tipos (no ALLIANCE)", () => {
+      const countries = crearPaises([{ relationStatus: "HOSTILE" }]);
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1", type: "TRADE_AGREEMENT" })] });
+      const result = updateTreaties(state, countries);
+      expect(result[0].isActive).toBe(true);
+    });
+  });
+
+  describe("calculateTreatyGDPBonus", () => {
+    it("sin tratados activos, el bono es 0", () => {
+      const state = crearEstadoBase({ countries: crearPaises(), treaties: [] });
+      expect(calculateTreatyGDPBonus(state)).toBe(0);
+    });
+
+    it("con un tratado activo, el bono es proporcional al economicPower del pais", () => {
+      const countries = crearPaises([{ economicPower: 80 }]);
+      const stateBajo = crearEstadoBase({ countries: crearPaises([{ economicPower: 20 }]), treaties: [crearTratado({ countryId: "c1" })] });
+      const stateAlto = crearEstadoBase({ countries, treaties: [crearTratado({ countryId: "c1" })] });
+      expect(calculateTreatyGDPBonus(stateAlto)).toBeGreaterThan(calculateTreatyGDPBonus(stateBajo));
+    });
+
+    it("un tratado inactivo no aporta bono", () => {
+      const state = crearEstadoBase({ countries: crearPaises(), treaties: [crearTratado({ countryId: "c1", isActive: false })] });
+      expect(calculateTreatyGDPBonus(state)).toBe(0);
+    });
+
+    it("acotado a TREATY_ALLIANCE_GDP_BONUS_CAP con muchos tratados", async () => {
+      const { BALANCE } = await import("@/lib/balance");
+      const countries = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, name: `Pais${i}`, relationStatus: "ALLY" as const, militaryPower: 50, economicPower: 90, isNeighbor: true }));
+      const treaties = countries.map((c, i) => crearTratado({ id: `t${i}`, countryId: c.id }));
+      const state = crearEstadoBase({ countries, treaties });
+      expect(calculateTreatyGDPBonus(state)).toBe(BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP);
+    });
+  });
+
+  describe("calculateGDPWithTreaties", () => {
+    it("extiende calculateGDPWithRegions — sin tratados, resultado igual", () => {
+      const state = crearEstadoBase({ countries: crearPaises(), treaties: [] });
+      const base = calculateGDPWithRegions(state, undefined, undefined, "Democracia plena");
+      const conTratados = calculateGDPWithTreaties(state, undefined, undefined, "Democracia plena");
+      expect(conTratados).toBe(base);
+    });
+
+    it("con una alianza activa, el PIB sube respecto al agregado sin tratados", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY", economicPower: 80 }]);
+      const state = crearEstadoBase({ countries, treaties: [crearTratado({ countryId: "c1" })] });
+      const base = calculateGDPWithRegions(state, undefined, undefined, "Democracia plena");
+      const conTratados = calculateGDPWithTreaties(state, undefined, undefined, "Democracia plena");
+      expect(conTratados).toBeGreaterThan(base);
+    });
+
+    it("nunca es negativo", () => {
+      const state = crearEstadoBase({ economicSectors: [], countries: crearPaises(), treaties: [] });
+      expect(calculateGDPWithTreaties(state, undefined, undefined, "Estado fallido")).toBeGreaterThanOrEqual(0);
+    });
   });
 });

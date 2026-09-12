@@ -854,6 +854,9 @@ model Treaty {
   gameId    String
   countryId String
   type      String
+  /// Se pone en false cuando el país deja de estar en relationStatus=ALLY —
+  /// no hay disolución manual del jugador (contenido nuevo, sept 2026).
+  isActive  Boolean  @default(true)
   signedAt  DateTime @default(now())
 
   game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)

@@ -72,6 +72,7 @@ export interface GameState {
   infrastructures: InfrastructureState[];
   countries: CountryState[];
   populationSegments: PopulationSegmentState[];
+  treaties: TreatyState[];
 }
 
 /**
@@ -152,6 +153,22 @@ export interface CountryState {
   militaryPower: number;
   economicPower: number;
   isNeighbor: boolean;
+}
+
+/**
+ * Tratado con un país (contenido nuevo, sept 2026 — resuelve el gap
+ * documentado en F5.2: "Country/Treaty sin ministerio dueño... Treaty sigue
+ * sin usar"). `type` genérico en el motor (string, no union) — mismo patrón
+ * que `ProgramType`/`TradeGoodCategory`: agregar un tipo nuevo no requiere
+ * tocar este archivo. Único tipo implementado por ahora: "ALLIANCE" (ver
+ * geopolitics.ts).
+ */
+export interface TreatyState {
+  id: string;
+  countryId: string;
+  type: string;
+  isActive: boolean;
+  signedAt: string;
 }
 
 export interface PopulationSegmentState {
@@ -504,6 +521,13 @@ export interface TurnInput {
   cancelProgramIds?: string[];
   /** Decisiones de comercio exterior: tradeFlowId → targetVolume */
   tradeFlowDecisions?: Record<string, { targetVolume: number }>;
+  /**
+   * Propuestas de tratado (contenido nuevo, sept 2026): countryId de países
+   * con los que el jugador quiere proponer una ALIANZA este turno. Solo
+   * prospera si el país está en relationStatus=ALLY y no hay ya un tratado
+   * ACTIVE del mismo tipo con ese país (ver geopolitics.ts:processTreatyProposals).
+   */
+  proposeTreaties?: string[];
 }
 
 export interface TurnOutput {
