@@ -11,6 +11,7 @@ import {
   buildCommunityCenterInput,
   buildCourthouseInput,
   buildIrrigationSystemInput,
+  buildJudicialReformInput,
 } from "@/lib/engine/long-running-decisions";
 import { BALANCE } from "@/lib/balance";
 
@@ -428,6 +429,40 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
       expect(input.type).toBe("AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION");
       expect(input.totalMonths).toBe(BALANCE.AGRICULTURE_IRRIGATION_DURATION);
       expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  describe("JUSTICE_JUDICIAL_REFORM (2da LRD de Justicia, nacional)", () => {
+    it("suma el bono a regimeMetrics.judicialIndependence", () => {
+      const state = crearEstadoBase();
+      const completed = [crearLrd({ type: "JUSTICE_JUDICIAL_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regimeMetrics.judicialIndependence).toBe(80 + BALANCE.JUSTICE_JUDICIAL_REFORM_INDEPENDENCE_BOOST);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({
+        regimeMetrics: {
+          powerConcentration: 30, pressFreedom: 80, judicialIndependence: 95,
+          politicalPluralism: 80, civilLiberties: 80, transparency: 75, militarySubordination: 85,
+        },
+      });
+      const completed = [crearLrd({ type: "JUSTICE_JUDICIAL_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regimeMetrics.judicialIndependence).toBeLessThanOrEqual(100);
+    });
+
+    it("es nacional — sin regionId, no lanza error aunque no haya regiones", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "JUSTICE_JUDICIAL_REFORM", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildJudicialReformInput arma el payload correcto", () => {
+      const input = buildJudicialReformInput(50_000_000);
+      expect(input.type).toBe("JUSTICE_JUDICIAL_REFORM");
+      expect(input.totalMonths).toBe(BALANCE.JUSTICE_JUDICIAL_REFORM_DURATION);
+      expect(input.parameters).toEqual({});
     });
   });
 

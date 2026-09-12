@@ -242,6 +242,18 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     // Capa A), que solo lee regiones type=RURAL.
     region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.AGRICULTURE_IRRIGATION_INFRA_BOOST);
   },
+
+  // ─── Justicia — 2da LRD, nacional (2da ronda de profundización, sept 2026) ──
+  JUSTICE_JUDICIAL_REFORM: (_lrd, state) => {
+    // Sin regionId (LRD nacional, mismo espiritu que ECONOMY_INDUSTRIAL_PARK_
+    // CONSTRUCTION/MEDICAL_RESEARCH). Bono unico permanente — seguro de mutar
+    // directo porque calculateRegimeMetrics acumula deltas sobre el valor
+    // existente (regime.ts), no lo recalcula de cero.
+    state.regimeMetrics.judicialIndependence = Math.min(
+      100,
+      state.regimeMetrics.judicialIndependence + BALANCE.JUSTICE_JUDICIAL_REFORM_INDEPENDENCE_BOOST,
+    );
+  },
 };
 
 /**
@@ -447,5 +459,26 @@ export function buildIrrigationSystemInput(
     totalMonths: BALANCE.AGRICULTURE_IRRIGATION_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.AGRICULTURE_IRRIGATION_COST, population),
     parameters: { regionId },
+  };
+}
+
+/**
+ * Construye la configuracion de LRD de reforma judicial integral (Justicia,
+ * 2da ronda). Nacional — sin regionId, mismo patron que
+ * buildIndustrialParkInput (Economía).
+ */
+export function buildJudicialReformInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "JUSTICE_JUDICIAL_REFORM",
+    name: "Reforma judicial integral",
+    totalMonths: BALANCE.JUSTICE_JUDICIAL_REFORM_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.JUSTICE_JUDICIAL_REFORM_COST, population),
+    parameters: {},
   };
 }

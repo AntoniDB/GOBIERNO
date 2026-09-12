@@ -2141,3 +2141,41 @@ añade lógica pura, solo consume funciones ya testeadas), `tsc --noEmit`
 (139, sin cambio de baseline), `eslint` limpio en los 3 archivos tocados,
 `npm run build` compila y se detiene en el mismo error preexistente de
 `fin/page.tsx:120` (`KNOWN_ISSUES.md` #5, no relacionado).
+
+---
+
+## Contenido nuevo — Justicia, 2da LRD nacional (sept 2026)
+
+Primera "2da ronda" de profundización sobre uno de los 7 ministerios de
+Fase 4 (elegida por Antonio entre 4 opciones: jugar una partida real,
+`/infraestructura`, otros tipos de tratado, o profundizar un ministerio).
+
+Se eligió Justicia porque, de los 7, era el único **sin una LRD nacional**
+— Economía ya tenía `ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION` (F4.3) y Salud
+`MEDICAL_RESEARCH`; los otros 5 solo tienen LRD regionales (toman
+`regionId`). Nueva LRD `JUSTICE_JUDICIAL_REFORM`:
+
+- Sin `regionId` (nacional, mismo patrón que
+  `ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION`/`MEDICAL_RESEARCH`).
+- Al completarse (`JUSTICE_JUDICIAL_REFORM_DURATION`=20 meses, costo
+  `JUSTICE_JUDICIAL_REFORM_COST`=6M escalado por población), suma un bono
+  ÚNICO y permanente de `JUSTICE_JUDICIAL_REFORM_INDEPENDENCE_BOOST`=8
+  puntos a `regimeMetrics.judicialIndependence`.
+- **Por qué es seguro mutar `judicialIndependence` directo:**
+  `calculateRegimeMetrics` (`regime.ts`) parte de `{...metrics}` (el valor
+  YA existente) y le suma deltas — no lo recalcula desde cero como sí hace
+  con los catálogos de drift (`backlogRate`/`convictionRate` de
+  `JusticeCaseloadState`). Mismo argumento que ya justificaba
+  `applyRegionalJusticeAccessPressure` (F4.13).
+- `buildJudicialReformInput(population?)` — helper sin parámetros de
+  región, análogo a `buildIndustrialParkInput`.
+- **Sin UI propia:** ninguna de las 7 LRD de Fase 4 tiene panel dedicado
+  todavía (son engine-only) — consistente con el resto de esta sesión, que
+  solo agregó UI para `/relaciones-exteriores`.
+
+Verificación: `npx vitest run` (819→823, 4 tests nuevos, todos verdes),
+`tsc --noEmit` (139, sin cambio), `eslint` limpio, `npm run build` se
+detiene en el mismo error preexistente de siempre. Script exploratorio vía
+`processTurn` real confirmó el flujo completo: `judicialIndependence` pasó
+de 45 a 62.5 tras los 20 meses (incluye el bono +8 más drift ambiental
+normal del resto del período, sin ser sobrescrito).

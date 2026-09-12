@@ -1631,6 +1631,19 @@ export const BALANCE = {
   JUSTICE_COURTHOUSE_DURATION: 15,
   JUSTICE_COURTHOUSE_ACCESS_REDUCTION: 0.15,
 
+  // ─── Justicia — 2da LRD, nacional (2da ronda de profundización, sept 2026) ─
+  // Reforma judicial integral: a diferencia de COURTHOUSE_CONSTRUCTION
+  // (regional), esta LRD no toma parametros de región — mismo espíritu que
+  // ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION (Economía, F4.3) y MEDICAL_RESEARCH
+  // (Salud), las otras 2 LRD nacionales del juego. Suma un bono ÚNICO y
+  // permanente a regimeMetrics.judicialIndependence al completarse — seguro
+  // de mutar directamente porque calculateRegimeMetrics (regime.ts) ACUMULA
+  // deltas sobre el valor existente en vez de recalcularlo desde cero (no es
+  // un campo de catálogo con drift como backlogRate/convictionRate).
+  JUSTICE_JUDICIAL_REFORM_COST: 6_000_000,
+  JUSTICE_JUDICIAL_REFORM_DURATION: 20,
+  JUSTICE_JUDICIAL_REFORM_INDEPENDENCE_BOOST: 8,
+
   // ─── Agricultura Capa A — regional (F4.15, Fase 4, sept 2026) ──────────────
   // calculateRegionalFoodSecurityBonus (infrastructure.ts) bonifica/penaliza
   // la seguridad alimentaria segun la infraestructura promedio de las
