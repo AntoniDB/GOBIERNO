@@ -26,6 +26,7 @@ import { calculatePrisonCapacityProduction } from "./security";
 import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastructureCapacityProduction } from "./defense";
 import { calculatePrisonCapacityDemand } from "./justice-caseload";
 import { calculateIndustrialOutputDemand } from "./agriculture";
+import { calculateEngineersDemand } from "./social-development";
 
 export interface ResourceType {
   key: string;
@@ -132,6 +133,18 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       productionMode: "fixed",
       consumptionMode: "computed",
       computeConsumption: (_min, state) => calculateIndustrialOutputDemand(state),
+    },
+  ],
+  SOCIAL_DEVELOPMENT: [
+    {
+      // F3.7: consume engineers (producido por Educacion desde F3.1, sin
+      // consumidor hasta ahora) — infraestructura social (centros
+      // comunitarios, guarderias, centros de dia), proporcional a la
+      // cobertura total. Desarrollo Social no produce recursos nuevos.
+      key: "engineers",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateEngineersDemand(state),
     },
   ],
   EDUCATION: [

@@ -131,6 +131,8 @@ enum EventType {
   IMPUNITY_SCANDAL
   DROUGHT
   CROP_BLIGHT
+  WELFARE_FRAUD_SCANDAL
+  MARGINALIZED_GROUP_PROTEST
 }
 
 enum TradeGoodCategory {
@@ -193,6 +195,9 @@ enum ProgramType {
   SMALLHOLDER_SUPPORT_PROGRAM
   AGRIBUSINESS_MODERNIZATION
   RURAL_INFRASTRUCTURE_PROGRAM
+  CHILD_WELFARE_PROGRAM
+  ELDERLY_PENSION_PROGRAM
+  WOMEN_EMPOWERMENT_PROGRAM
 }
 
 enum ProgramStatus {
@@ -262,6 +267,7 @@ model Game {
   defenseBranches  DefenseBranch[]
   justiceCaseloads JusticeCaseload[]
   agricultureSectors AgricultureSector[]
+  socialProgramCoverages SocialProgramCoverage[]
 
   @@index([userId])
   @@index([status])
@@ -761,6 +767,26 @@ model AgricultureSector {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, sector])
+  @@index([gameId])
+}
+
+// ─── Catálogo de cobertura de programas sociales (F3.7) ──────────────────────
+// Reemplaza el uso inerte de focalizacion/prioridadNinos/prioridadAdultosMayores/
+// prioridadMujeres por un catalogo de 3 grupos demograficos (1:1 con las 3
+// sub-decisiones de prioridad).
+model SocialProgramCoverage {
+  id                String @id @default(uuid())
+  gameId            String
+  /// "CHILDREN" | "ELDERLY" | "WOMEN"
+  group             String
+  /// % del grupo alcanzado por programas sociales 0-100
+  coverageRate      Float  @default(30)
+  /// Efectividad del programa por persona alcanzada 0-100 (focalizacion sube esto, universalidad lo diluye)
+  effectivenessRate Float  @default(35)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, group])
   @@index([gameId])
 }
 

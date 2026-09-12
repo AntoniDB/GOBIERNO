@@ -53,6 +53,11 @@ import {
   applyAgribusinessModernizationProgram,
   applyRuralInfrastructureProgram,
 } from "./agriculture";
+import {
+  applyChildWelfareProgram,
+  applyElderlyPensionProgram,
+  applyWomenEmpowermentProgram,
+} from "./social-development";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -225,6 +230,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Infraestructura rural acelerada",
     baseCost: BALANCE.PROGRAM_RURAL_INFRASTRUCTURE_PROGRAM_COST,
     applyEffect: (state) => applyRuralInfrastructureProgram(state),
+  },
+  // F3.7 — Ministerio de Desarrollo Social
+  CHILD_WELFARE_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de bienestar infantil",
+    baseCost: BALANCE.PROGRAM_CHILD_WELFARE_PROGRAM_COST,
+    applyEffect: (state) => applyChildWelfareProgram(state),
+  },
+  ELDERLY_PENSION_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de pensiones para adultos mayores",
+    baseCost: BALANCE.PROGRAM_ELDERLY_PENSION_PROGRAM_COST,
+    applyEffect: (state) => applyElderlyPensionProgram(state),
+  },
+  WOMEN_EMPOWERMENT_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de empoderamiento de mujeres",
+    baseCost: BALANCE.PROGRAM_WOMEN_EMPOWERMENT_PROGRAM_COST,
+    applyEffect: (state) => applyWomenEmpowermentProgram(state),
   },
 };
 

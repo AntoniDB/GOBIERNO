@@ -130,6 +130,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     defenseBranches: [],
     justiceCaseloads: [],
     agricultureSectors: crearSectores(),
+    socialProgramCoverages: [],
     ...overrides,
   };
 }

@@ -1171,6 +1171,85 @@ export const BALANCE = {
   CROP_BLIGHT_BASE_PROB: 0.05,
   CROP_BLIGHT_YIELD_PENALTY: 15,
   CROP_BLIGHT_DURATION_MONTHS: 3,
+
+  // ─── Ministerio de Desarrollo Social — catalogo de cobertura (F3.7) ───────
+  // Septimo y ultimo ministerio de la Fase 3. Reemplaza el uso inerte de
+  // focalizacion/prioridadNinos/prioridadAdultosMayores/prioridadMujeres por
+  // un catalogo de 3 grupos demograficos (CHILDREN/ELDERLY/WOMEN, 1:1 con
+  // las 3 sub-decisiones de prioridad). focalizacion: 0=focalizado (leftLabel
+  // en la UI), 100=universal (rightLabel) — universal AMPLIA cobertura pero
+  // DILUYE efectividad por persona; focalizado hace lo opuesto (tension
+  // clasica de politica social real).
+  SOCIAL_COVERAGE_BASE: 30,
+  SOCIAL_COVERAGE_EFFICIENCY_FACTOR: 0.4,
+  /** Cuanto sube coverageRate por cada punto de universalidad (focalizacion alta) */
+  SOCIAL_COVERAGE_UNIVERSAL_BONUS: 0.25,
+
+  SOCIAL_EFFECTIVENESS_BASE: 35,
+  SOCIAL_EFFECTIVENESS_EFFICIENCY_FACTOR: 0.35,
+  /** Cuanto sube effectivenessRate por cada punto de focalizacion (universalidad baja) */
+  SOCIAL_EFFECTIVENESS_TARGETING_BONUS: 0.25,
+
+  // BUGFIX aplicado desde el dia 1 (ver EDUCATION_CATALOG_DRIFT_RATE):
+  // coverageRate/effectivenessRate CONVERGEN hacia el objetivo de formula en
+  // vez de saltar de golpe, para que el bono de CHILD_WELFARE_PROGRAM/
+  // ELDERLY_PENSION_PROGRAM/WOMEN_EMPOWERMENT_PROGRAM (PASO 4c) no se borre
+  // en el mismo turno cuando PASO 8 recalcula el catalogo.
+  SOCIAL_CATALOG_DRIFT_RATE: 0.35,
+
+  // ─── Reduccion de pobreza por programas sociales (F3.7) ───────────────────
+  // povertyRate_final = calculatePoverty(state) − POVERTY_REDUCTION_FACTOR ×
+  //   promedio(coverageRate × effectivenessRate / 100) de los 3 grupos.
+  // calculatePoverty (legacy) ya lee la eficiencia del ministerio via
+  // getMinistryImpact("desarrollo_social") — este catalogo aporta un
+  // segundo termino que hace reales las sub-decisiones de focalizacion/
+  // prioridad, antes completamente inertes.
+  SOCIAL_POVERTY_REDUCTION_FACTOR: 0.12,
+
+  // ─── Programas operativos de Desarrollo Social (F3.7) ─────────────────────
+  PROGRAM_CHILD_WELFARE_PROGRAM_COST: 4_500_000,
+  PROGRAM_ELDERLY_PENSION_PROGRAM_COST: 5_000_000,
+  PROGRAM_WOMEN_EMPOWERMENT_PROGRAM_COST: 4_000_000,
+
+  CHILD_WELFARE_COVERAGE_INCREASE: 0.8,
+  CHILD_WELFARE_COVERAGE_MAX: 90,
+  ELDERLY_PENSION_COVERAGE_INCREASE: 0.8,
+  ELDERLY_PENSION_COVERAGE_MAX: 90,
+  WOMEN_EMPOWERMENT_COVERAGE_INCREASE: 0.8,
+  WOMEN_EMPOWERMENT_COVERAGE_MAX: 90,
+
+  // ─── Recurso cross-ministry: consumo de ingenieros (F3.7) ─────────────────
+  // Desarrollo Social CONSUME engineers (producido por Educacion desde F3.1,
+  // sin consumidor hasta ahora): construccion/mantenimiento de infraestructura
+  // social (centros comunitarios, guarderias, centros de dia), proporcional
+  // a la cobertura total de los 3 grupos.
+  SOCIAL_ENGINEERS_DEMAND_FACTOR: 0.05,
+
+  // ─── Crisis de Desarrollo Social (F3.7) ────────────────────────────────────
+
+  // Crisis 1: Escandalo de fraude en programas sociales (WELFARE_FRAUD_SCANDAL)
+  // — corrupcion interna alta + efectividad promedio baja (fondos que no
+  // llegan). Penaliza coverageRate de los 3 grupos temporalmente (el
+  // escandalo paraliza la operacion mientras se investiga) Y presiona
+  // transparencia de inmediato (regimeMetrics, campo acumulativo — mismo
+  // patron que IMPUNITY_SCANDAL con judicialIndependence).
+  WELFARE_FRAUD_CORRUPTION_THRESHOLD: 50,
+  WELFARE_FRAUD_EFFECTIVENESS_THRESHOLD: 30,
+  WELFARE_FRAUD_BASE_PROB: 0.05,
+  WELFARE_FRAUD_COVERAGE_PENALTY: 12,
+  WELFARE_FRAUD_DURATION_MONTHS: 3,
+  WELFARE_FRAUD_TRANSPARENCY_PENALTY: -4,
+
+  // Crisis 2: Protesta de grupo marginado (MARGINALIZED_GROUP_PROTEST) — el
+  // grupo con peor cobertura sostenida + pobreza nacional alta. Mismo patron
+  // que TEACHER_STRIKE (afecta al peor, no un umbral fijo compartido):
+  // penaliza effectivenessRate de ese grupo temporalmente (el aparato estatal
+  // desvia recursos a contener la protesta en vez de ejecutar el programa).
+  MARGINALIZED_GROUP_PROTEST_COVERAGE_THRESHOLD: 25,
+  MARGINALIZED_GROUP_PROTEST_POVERTY_THRESHOLD: 45,
+  MARGINALIZED_GROUP_PROTEST_BASE_PROB: 0.05,
+  MARGINALIZED_GROUP_PROTEST_EFFECTIVENESS_PENALTY: 12,
+  MARGINALIZED_GROUP_PROTEST_DURATION_MONTHS: 3,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

@@ -68,6 +68,7 @@ export interface GameState {
   defenseBranches: DefenseBranchState[];
   justiceCaseloads: JusticeCaseloadState[];
   agricultureSectors: AgricultureSectorState[];
+  socialProgramCoverages: SocialProgramCoverageState[];
 }
 
 /**
@@ -123,6 +124,13 @@ export interface AgricultureSectorState {
   sector: "SMALLHOLDER" | "AGROINDUSTRY";
   yield: number;
   landShare: number;
+}
+
+export interface SocialProgramCoverageState {
+  id: string;
+  group: "CHILDREN" | "ELDERLY" | "WOMEN";
+  coverageRate: number;
+  effectivenessRate: number;
 }
 
 /**

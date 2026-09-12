@@ -732,6 +732,29 @@ export function generateAgricultureSectors(cfg: PresetConfig): AgricultureSector
   ];
 }
 
+// ─── Catálogo de cobertura de programas sociales (F3.7) ─────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateSocialProgramCoverages (social-development.ts) segun focalizacion/
+// prioridad demografica y la eficiencia real del ministerio.
+
+export interface SocialProgramCoverageSeed {
+  group: "CHILDREN" | "ELDERLY" | "WOMEN";
+  coverageRate: number;
+  effectivenessRate: number;
+}
+
+export function generateSocialProgramCoverages(cfg: PresetConfig): SocialProgramCoverageSeed[] {
+  // Paises con mas pobreza arrancan con menor cobertura en los 3 grupos —
+  // el estado tiene menos capacidad de llegar a quienes mas lo necesitan.
+  const povertyPenalty = cfg.povertyRate * 0.25;
+
+  return [
+    { group: "CHILDREN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+    { group: "ELDERLY", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+    { group: "WOMEN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;

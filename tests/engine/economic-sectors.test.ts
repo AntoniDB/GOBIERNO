@@ -115,6 +115,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     defenseBranches: [],
     justiceCaseloads: [],
     agricultureSectors: [],
+    socialProgramCoverages: [],
     ...overrides,
   };
 }

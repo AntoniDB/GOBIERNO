@@ -215,6 +215,21 @@ const AGRICULTURE_PROGRAM_TYPES = [
   { type: "RURAL_INFRASTRUCTURE_PROGRAM", label: "Infraestructura rural acelerada" },
 ] as const;
 
+const SOCIAL_GROUP_LABEL: Record<string, string> = {
+  CHILDREN: "Niñez",
+  ELDERLY: "Adultos mayores",
+  WOMEN: "Mujeres",
+};
+
+/** F3.7: programas reales de Desarrollo Social, mismo patrón de Educación/
+ *  Economía/Seguridad/Defensa/Justicia/Agricultura — tocan el catálogo
+ *  persistente `socialProgramCoverages`. */
+const SOCIAL_PROGRAM_TYPES = [
+  { type: "CHILD_WELFARE_PROGRAM", label: "Programa de bienestar infantil" },
+  { type: "ELDERLY_PENSION_PROGRAM", label: "Programa de pensiones para adultos mayores" },
+  { type: "WOMEN_EMPOWERMENT_PROGRAM", label: "Programa de empoderamiento de mujeres" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -725,6 +740,15 @@ function SocialDevelopmentDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const socialProgramCoverages = gameState?.socialProgramCoverages ?? [];
+  const socialPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "SOCIAL_DEVELOPMENT",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -760,6 +784,38 @@ function SocialDevelopmentDecisions({
         unit="%"
         onChange={(v) => onChange("prioridadMujeres", v)}
       />
+
+      {socialProgramCoverages.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por grupo</Label>
+          {socialProgramCoverages.map((c) => (
+            <div key={c.group} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{SOCIAL_GROUP_LABEL[c.group] ?? c.group}</span>
+              <span className="tabular-nums">
+                Cobertura {c.coverageRate.toFixed(0)}% · Efectividad {c.effectivenessRate.toFixed(0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {SOCIAL_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = socialPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

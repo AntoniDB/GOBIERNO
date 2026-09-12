@@ -615,6 +615,96 @@ anteriores.
 
 ---
 
+## Ministerio de Desarrollo Social — núcleo común (F3.7, sept 2026) — cierra la Fase 3
+
+Séptimo y último ministerio de la Fase 3 — con esto los 7 ministerios
+(`HEALTH, EDUCATION, ECONOMY, DEFENSE, SECURITY, JUSTICE, AGRICULTURE,
+SOCIAL_DEVELOPMENT`) tienen núcleo común. Antes de F3.7,
+`focalizacion`/`prioridadNinos`/`prioridadAdultosMayores`/`prioridadMujeres`
+eran inertes — `calculatePoverty` (indicators.ts) ya leía la eficiencia del
+ministerio (`getMinistryImpact("desarrollo_social")`), pero nunca las
+sub-decisiones en sí.
+
+**Las 4 piezas** (`src/lib/engine/social-development.ts`):
+
+1. **Catálogo — `SocialProgramCoverage`** (CHILDREN/ELDERLY/WOMEN, 1:1 con
+   las 3 sub-decisiones de prioridad demográfica):
+   ```
+   coverageRate_grupo      = BASE + EFICIENCIA_FACTOR × ministryImpact × (prioridad_grupo/100)
+                                  + UNIVERSAL_BONUS × focalizacion
+   effectivenessRate_grupo = BASE + EFICIENCIA_FACTOR × ministryImpact
+                                  + TARGETING_BONUS × (100 − focalizacion)
+   ```
+   **Tensión focalización vs universalidad real** (SPEC §4.1): en la UI,
+   `focalizacion` va de 0=Focalizado (leftLabel) a 100=Universal
+   (rightLabel) — universal amplía `coverageRate` pero diluye
+   `effectivenessRate` por persona alcanzada; focalizado hace lo opuesto.
+   Clásico trade-off de política social real, ahora mecánicamente vivo.
+   `coverageRate`/`effectivenessRate` usan DRIFT desde el día 1
+   (`SOCIAL_CATALOG_DRIFT_RATE`).
+
+2. **Pobreza con impacto real de programas sociales** —
+   `calculatePovertyWithSocialPrograms` extiende `calculatePoverty` (legacy)
+   con un segundo término: `− SOCIAL_POVERTY_REDUCTION_FACTOR ×
+   promedio(coverageRate × effectivenessRate)` de los 3 grupos. Mismo
+   patrón que `calculateFoodSecurityWithTrade` en Agricultura — el legacy
+   sigue calculando la base, el catálogo aporta el término que antes
+   faltaba.
+
+3. **Programas** — `CHILD_WELFARE_PROGRAM`, `ELDERLY_PENSION_PROGRAM`,
+   `WOMEN_EMPOWERMENT_PROGRAM` — cada uno sube `coverageRate` de su grupo.
+
+4. **Recursos** — Desarrollo Social **consume** `engineers` (producido por
+   Educación desde F3.1, sin consumidor hasta ahora): construcción y
+   mantenimiento de infraestructura social (centros comunitarios,
+   guarderías, centros de día), proporcional a la cobertura total.
+
+5. **Crisis** — `WELFARE_FRAUD_SCANDAL` (corrupción interna alta +
+   efectividad promedio baja → penaliza coverageRate de los 3 grupos
+   temporalmente y presiona `regimeMetrics.transparency` de inmediato,
+   mismo patrón que `IMPUNITY_SCANDAL`) y `MARGINALIZED_GROUP_PROTEST` (el
+   grupo con peor cobertura + pobreza nacional alta → protesta, penaliza
+   `effectivenessRate` de ese grupo, mismo patrón que `TEACHER_STRIKE`).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Desarrollo Social — catálogo de cobertura" de `balance.ts`.
+
+**Nota de diseño, no específica de esta sesión:** `calculateSocialMobility`
+(indicators.ts, mueve población entre las 4 clases sociales) sigue usando
+`calculateEducation`/`calculateGDP` **legacy** internamente, no los
+agregados de catálogo de F3.1/F3.2 — inconsistencia preexistente detectada
+pero **no corregida aquí**, por ser tangencial a Desarrollo Social y
+arriesgar cambiar el comportamiento de un sistema ya funcionando fuera del
+alcance de esta sesión. Candidato de limpieza en Fase 4.
+
+**Fuera de alcance de F3.7** (documentado, no implementado): LRD propios y
+desglose regional del catálogo, mismo criterio que los 6 ministerios
+anteriores.
+
+---
+
+## ✅ Fase 3 completa (sept 2026): los 7 ministerios tienen núcleo común
+
+F3.1 Educación → F3.2 Economía → F3.3 Seguridad → F3.4 Defensa → F3.5
+Justicia → F3.6 Agricultura → F3.7 Desarrollo Social. Cada uno con
+catálogo propio (reemplazando un indicador agregado inerte o llenando un
+gap de SPEC), 2-3 programas persistentes, una entrada de recurso
+cross-ministry (mayoría resolviendo un TODO dejado por una sesión
+anterior) y 2 crisis propias — siguiendo al pie de la letra el contrato de
+"Cómo profundizar un ministerio" documentado abajo, sentado en Fase 1.
+
+Un bug real de alcance transversal (programas persistentes borrados por
+PASO 8, ver el bugfix documentado más arriba) se encontró y corrigió a
+mitad de la fase, y la regla que dejó ("todo catálogo nuevo usa drift
+desde el día 1, todo programa tiene un test que simula PASO 4c → PASO
+8/9") se aplicó sin excepciones en F3.3-F3.7.
+
+**Siguiente paso del plan:** Fase 4 (elegir 2-3 ministerios para
+profundizar al nivel de Salud, decisión pendiente de playtesting) o Fase 5
+(`PHASE2.md` — geopolítica, infraestructura+regiones, resto).
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

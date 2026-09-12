@@ -24,7 +24,6 @@ import { calculateTreasury } from "./economy";
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
 import { updateOfficialCorruption } from "./corruption";
 import {
-  calculatePoverty,
   calculateUnemployment,
   calculateHealth,
   calculateHealthRegional,
@@ -62,6 +61,7 @@ import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyR
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
+import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -703,7 +703,12 @@ export function processTurn(
   // en el paso 5. Se persisten en GameState para que los pasos siguientes
   // (eventos, aprobación, snapshot) usen valores frescos.
   // ═══════════════════════════════════════════════════════════════════════
-  newState.povertyRate = calculatePoverty(newState);
+  // F3.7: catálogo de cobertura social añade un segundo término real a la
+  // pobreza legacy (que ya leía eficiencia ministerial, pero ignoraba
+  // focalización/prioridad demográfica). Se actualiza antes para que
+  // calculatePovertyWithSocialPrograms lea el catálogo fresco.
+  newState.socialProgramCoverages = updateSocialProgramCoverages(newState);
+  newState.povertyRate = calculatePovertyWithSocialPrograms(newState);
   newState.unemploymentRate = calculateUnemployment(newState);
   newState.sickRate = calculateHealthRegional(newState);
   // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo

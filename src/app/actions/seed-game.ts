@@ -23,6 +23,7 @@ import {
   generateDefenseBranches,
   generateJusticeCaseloads,
   generateAgricultureSectors,
+  generateSocialProgramCoverages,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -282,6 +283,12 @@ export async function createInitialGame(
   const agricultureSectorData = generateAgricultureSectors(cfg);
   for (const sector of agricultureSectorData) {
     await prismaClient.agricultureSector.create({ data: { gameId, ...sector } });
+  }
+
+  // ── Cobertura de programas sociales (F3.7) ────────────────────────────
+  const socialProgramCoverageData = generateSocialProgramCoverages(cfg);
+  for (const coverage of socialProgramCoverageData) {
+    await prismaClient.socialProgramCoverage.create({ data: { gameId, ...coverage } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

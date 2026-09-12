@@ -7,7 +7,6 @@ import { calculateApprovalByClass, calculateGeneralApproval } from "./approval";
 import { calculateGlobalCorruption } from "./corruption";
 import { classifyRegime } from "./regime";
 import {
-  calculatePoverty,
   calculateUnemployment,
   calculateHealthRegional,
   calculateGini,
@@ -16,6 +15,7 @@ import { updateEducationLevels, calculateAggregateEducationLevel } from "./educa
 import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate } from "./security";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
+import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -39,7 +39,9 @@ export function createMonthSnapshot(
   );
 
   // ── Indicadores sociales (desde indicators.ts) ─────────────────────────
-  const povertyRate = calculatePoverty(state);
+  // F3.7: catálogo de cobertura social, no el legacy `calculatePoverty` simple.
+  const freshSocialCoverages = updateSocialProgramCoverages(state);
+  const povertyRate = calculatePovertyWithSocialPrograms(state, freshSocialCoverages);
   const unemploymentRate = calculateUnemployment(state);
   const sickRate = calculateHealthRegional(state);
   // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.

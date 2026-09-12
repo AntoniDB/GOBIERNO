@@ -65,6 +65,7 @@ async function fetchGameData(gameId: string) {
       defenseBranches: true,
       justiceCaseloads: true,
       agricultureSectors: true,
+      socialProgramCoverages: true,
     },
   });
 }
@@ -358,6 +359,12 @@ function buildGameState(
       sector: s.sector as "SMALLHOLDER" | "AGROINDUSTRY",
       yield: s.yield as number,
       landShare: s.landShare as number,
+    })),
+    socialProgramCoverages: (game.socialProgramCoverages ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      group: c.group as "CHILDREN" | "ELDERLY" | "WOMEN",
+      coverageRate: c.coverageRate as number,
+      effectivenessRate: c.effectivenessRate as number,
     })),
   };
 }

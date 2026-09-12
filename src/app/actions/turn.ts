@@ -307,6 +307,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       yield: s.yield as number,
       landShare: s.landShare as number,
     })),
+    socialProgramCoverages: (game.socialProgramCoverages ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      group: c.group as "CHILDREN" | "ELDERLY" | "WOMEN",
+      coverageRate: c.coverageRate as number,
+      effectivenessRate: c.effectivenessRate as number,
+    })),
   };
 }
 
@@ -341,6 +347,7 @@ async function fetchGameData(gameId: string) {
       defenseBranches: true,
       justiceCaseloads: true,
       agricultureSectors: true,
+      socialProgramCoverages: true,
     },
   });
 }
@@ -906,6 +913,23 @@ export async function advanceMonth(
         update: {
           yield: sector.yield,
           landShare: sector.landShare,
+        },
+      });
+    }
+
+    for (const coverage of newState.socialProgramCoverages ?? []) {
+      await tx.socialProgramCoverage.upsert({
+        where: { gameId_group: { gameId, group: coverage.group } },
+        create: {
+          id: coverage.id.startsWith("social-coverage-") ? undefined : coverage.id,
+          gameId,
+          group: coverage.group,
+          coverageRate: coverage.coverageRate,
+          effectivenessRate: coverage.effectivenessRate,
+        },
+        update: {
+          coverageRate: coverage.coverageRate,
+          effectivenessRate: coverage.effectivenessRate,
         },
       });
     }
