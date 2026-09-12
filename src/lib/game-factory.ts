@@ -381,6 +381,46 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 60 + Math.floor(Math.random() * 25),
       reputation: 45 + Math.floor(Math.random() * 30),
     },
+    // F4.4 — Directores del Ministerio de Seguridad (Capa B, mismo patron
+    // que Economia en F4.2). Especialidades calcadas de las 3 categorias de
+    // SecurityCategoryState (F3.3) para coherencia tematica. Agregados AL
+    // FINAL (indices 27-29) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(73),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_violencia",
+      ideology: { economic: 20, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(74),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_patrimonial",
+      ideology: { economic: 30, social: -10, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(75),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_narcotrafico",
+      ideology: { economic: 10, social: -20, authority: 50 },
+      loyalty: 45 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(6 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 40 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 

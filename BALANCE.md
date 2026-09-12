@@ -1329,6 +1329,26 @@ PIB, F4.2 directores nominales, F4.3 comercio exterior) — quedan LRD
 propios como único ítem no abordado, sin fecha. Candidatos siguientes por
 impacto sistémico: Seguridad, Educación.
 
+**Antonio eligió Seguridad** como siguiente ministerio de Fase 4.
+
+### F4.4 — Seguridad Capa B: directores nominales
+
+Mismo patrón mecánico que F4.2 (Economía) — puro sembrado, sin tocar el
+motor, porque `calculateMinistryEfficiency` ya es genérico. 3
+`MINISTRY_DIRECTOR` para `SECURITY`, con especialidades calcadas de las 3
+categorías de `SecurityCategoryState` (F3.3) para coherencia temática:
+`seguridad_violencia`, `seguridad_patrimonial`, `seguridad_narcotrafico`
+(este último con `corruption` base ligeramente más alta que los otros dos
+— 6× en vez de 5× el multiplicador, reflejando el riesgo de captura por
+narcotráfico documentado en la literatura comparada, mismo espíritu que
+`DefenseBranchSeed.ARMY` teniendo menor lealtad base que NAVY/AIR_FORCE en
+F3.4). Agregados en `officials[27..29]`, al final del array por el mismo
+motivo de siempre.
+
+**Verificación:** 3 tests nuevos en `tests/lib/game-factory.test.ts` (700
+tests totales, antes 697). `npx tsc`: 139 (mismo baseline). `npx eslint`
+sin advertencias nuevas.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

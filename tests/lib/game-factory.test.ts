@@ -2,16 +2,16 @@ import { describe, it, expect } from "vitest";
 import { generateOfficials } from "@/lib/game-factory";
 
 // Nota de alcance: game-factory.ts no tenia suite de tests antes de esta
-// sesion (F4.1) — no se agrega retroactivamente una cobertura completa del
+// sesion (F4.2) — no se agrega retroactivamente una cobertura completa del
 // archivo aqui, seria un scope-creep no pedido. Este archivo cubre
-// puntualmente lo que F4.1 agrego (los 3 MINISTRY_DIRECTOR de Economia en
-// indices 24-26), porque un error de indice ahi rompe silenciosamente el
-// vinculo ministryId que hace seed-game.ts (ese archivo es `@ts-nocheck` y
-// llama a Prisma, no es testeable directo sin DB).
-describe("generateOfficials — directores del Ministerio de Economía (F4.1)", () => {
-  it("agrega exactamente 27 officials en total (24 previos + 3 directores nuevos)", () => {
+// puntualmente lo que F4.2/F4.4 agregaron (los MINISTRY_DIRECTOR de
+// Economia y Seguridad), porque un error de indice ahi rompe silenciosamente
+// el vinculo ministryId que hace seed-game.ts (ese archivo es `@ts-nocheck`
+// y llama a Prisma, no es testeable directo sin DB).
+describe("generateOfficials — directores del Ministerio de Economía (F4.2)", () => {
+  it("agrega exactamente 30 officials en total (27 previos + 3 directores nuevos)", () => {
     const officials = generateOfficials(10);
-    expect(officials).toHaveLength(27);
+    expect(officials).toHaveLength(30);
   });
 
   it("indices 24-26 son MINISTRY_DIRECTOR con especialidad de economía", () => {
@@ -46,5 +46,29 @@ describe("generateOfficials — directores del Ministerio de Economía (F4.1)", 
     const bajo = generateOfficials(1);
     const alto = generateOfficials(90);
     expect(alto[24].corruption).toBeGreaterThan(bajo[24].corruption);
+  });
+});
+
+describe("generateOfficials — directores del Ministerio de Seguridad (F4.4)", () => {
+  it("indices 27-29 son MINISTRY_DIRECTOR con especialidad de seguridad", () => {
+    const officials = generateOfficials(10);
+    const especialidadesEsperadas = ["seguridad_violencia", "seguridad_patrimonial", "seguridad_narcotrafico"];
+    for (let i = 0; i < 3; i++) {
+      const director = officials[27 + i];
+      expect(director.role).toBe("MINISTRY_DIRECTOR");
+      expect(director.specialty).toBe(especialidadesEsperadas[i]);
+    }
+  });
+
+  it("no altera los indices de Economia (24-26) ni los previos", () => {
+    const officials = generateOfficials(10);
+    expect(officials[24].specialty).toBe("economia_fiscal");
+    expect(officials[26].specialty).toBe("economia_monetaria");
+  });
+
+  it("corrupcion de los directores de Seguridad escala con baseCorruption", () => {
+    const bajo = generateOfficials(1);
+    const alto = generateOfficials(90);
+    expect(alto[27].corruption).toBeGreaterThan(bajo[27].corruption);
   });
 });
