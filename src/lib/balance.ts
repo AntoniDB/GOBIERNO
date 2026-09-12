@@ -1030,6 +1030,73 @@ export const BALANCE = {
   EQUIPMENT_CRISIS_BASE_PROB: 0.05,
   EQUIPMENT_CRISIS_TREASURY_COST: 8_000_000,
   EQUIPMENT_CRISIS_READINESS_PENALTY: 12,
+
+  // ─── Ministerio de Justicia — catalogo de tipos de caso (F3.5) ────────────
+  // Reemplaza el uso inerte de juecesContratados/prioridadCorrupcion/
+  // durezaPenal (declaradas desde la seed, leidas por ningun calculo) por un
+  // catalogo de 3 tipos de caso (CORRUPTION/CRIMINAL/CIVIL, mismos valores
+  // que el enum CaseType ya existente) con backlog y tasa de condena
+  // propias. No reescribe generateVerdict/getPhaseThreshold (el sistema de
+  // simulacion de casos caso-por-caso, con tests extensos ya calibrados) —
+  // el catalogo es una capa nueva encima, que ademas LEE datos reales de
+  // `state.judicialCases` (activeCaseCount), no solo formulas ministeriales.
+  JUSTICE_BACKLOG_BASE: 40,
+  JUSTICE_BACKLOG_EFFICIENCY_FACTOR: 0.4,
+  /** Peso de casos activos de ese tipo sobre el backlog (mas casos reales pendientes = mas backlog). */
+  JUSTICE_BACKLOG_CASELOAD_FACTOR: 2,
+
+  JUSTICE_CONVICTION_BASE: 35,
+  JUSTICE_CONVICTION_EFFICIENCY_FACTOR: 0.35,
+  /** dureza penal sube tendencia a condena en CORRUPTION/CRIMINAL; CIVIL no es penal, no la lee. */
+  JUSTICE_CONVICTION_DUREZA_FACTOR: 0.2,
+
+  // BUGFIX aplicado desde el dia 1 (ver EDUCATION_CATALOG_DRIFT_RATE):
+  // backlogRate/convictionRate CONVERGEN hacia el objetivo de formula en vez
+  // de saltar de golpe, para que el bono de ANTI_CORRUPTION_TASKFORCE/
+  // FAST_TRACK_COURTS/JUDICIAL_TRAINING_PROGRAM (PASO 4c) no se borre en el
+  // mismo turno cuando PASO 8 recalcula el catalogo.
+  JUSTICE_CATALOG_DRIFT_RATE: 0.35,
+
+  // ─── Programas operativos de Justicia (F3.5) ──────────────────────────────
+  PROGRAM_ANTI_CORRUPTION_TASKFORCE_COST: 6_000_000,
+  PROGRAM_FAST_TRACK_COURTS_COST: 5_000_000,
+  PROGRAM_JUDICIAL_TRAINING_PROGRAM_COST: 4_500_000,
+
+  ANTI_CORRUPTION_TASKFORCE_BACKLOG_DECREASE: 1,
+  ANTI_CORRUPTION_TASKFORCE_BACKLOG_MIN: 10,
+  FAST_TRACK_COURTS_BACKLOG_DECREASE: 1,
+  FAST_TRACK_COURTS_BACKLOG_MIN: 10,
+  JUDICIAL_TRAINING_CONVICTION_INCREASE: 0.8,
+  JUDICIAL_TRAINING_CONVICTION_MAX: 90,
+
+  // ─── Recurso cross-ministry: consumo de capacidad carcelaria (F3.5) ───────
+  // Justicia CONSUME prison_capacity (producido por Seguridad desde F3.3,
+  // sin consumidor hasta ahora — resuelve el TODO explicito dejado en esa
+  // sesion): las condenas de CORRUPTION/CRIMINAL necesitan cupo carcelario
+  // proporcional a su backlog y tasa de condena.
+  JUSTICE_PRISON_CAPACITY_DEMAND_FACTOR: 0.3,
+
+  // ─── Crisis de Justicia (F3.5) ─────────────────────────────────────────────
+
+  // Crisis 1: Colapso de mora judicial (JUDICIAL_BACKLOG_CRISIS) — backlog
+  // critico en algun tipo de caso + baja eficiencia ministerial. Penaliza
+  // convictionRate de ese tipo temporalmente (casos caen por prescripcion),
+  // mismo patron remainingMonths que TEACHER_STRIKE/CAPITAL_FLIGHT.
+  JUDICIAL_BACKLOG_CRISIS_THRESHOLD: 70,
+  JUDICIAL_BACKLOG_CRISIS_EFFICIENCY_THRESHOLD: 35,
+  JUDICIAL_BACKLOG_CRISIS_BASE_PROB: 0.06,
+  JUDICIAL_BACKLOG_CRISIS_CONVICTION_PENALTY: 15,
+  JUDICIAL_BACKLOG_CRISIS_DURATION_MONTHS: 3,
+
+  // Crisis 2: Escandalo de impunidad (IMPUNITY_SCANDAL) — tasa de condena
+  // de CORRUPTION muy baja + independencia judicial ya debil. Efecto
+  // inmediato (sin duracion, como BANK_RUN/EQUIPMENT_CRISIS): golpe puntual
+  // a independencia judicial (regimeMetrics, campo acumulativo — seguro
+  // tocarlo directo, ver applyDrugPolicyRegimePressure en security.ts).
+  IMPUNITY_SCANDAL_CONVICTION_THRESHOLD: 25,
+  IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_THRESHOLD: 40,
+  IMPUNITY_SCANDAL_BASE_PROB: 0.05,
+  IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_PENALTY: -4,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

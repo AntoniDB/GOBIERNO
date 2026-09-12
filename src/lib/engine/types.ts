@@ -66,6 +66,7 @@ export interface GameState {
   economicSectors: EconomicSectorState[];
   securityCategories: SecurityCategoryState[];
   defenseBranches: DefenseBranchState[];
+  justiceCaseloads: JusticeCaseloadState[];
 }
 
 /**
@@ -107,6 +108,13 @@ export interface DefenseBranchState {
   branch: "ARMY" | "NAVY" | "AIR_FORCE";
   readiness: number;
   loyalty: number;
+}
+
+export interface JusticeCaseloadState {
+  id: string;
+  caseType: "CORRUPTION" | "CRIMINAL" | "CIVIL";
+  backlogRate: number;
+  convictionRate: number;
 }
 
 /**

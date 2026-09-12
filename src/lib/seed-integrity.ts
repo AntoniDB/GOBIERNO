@@ -19,6 +19,7 @@ import {
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
+  generateJusticeCaseloads,
   getPresetConfig,
 } from "@/lib/game-factory";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
@@ -30,13 +31,14 @@ import type { PresetKey, Difficulty } from "@/lib/game-factory";
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
     prisma.economicSector.count({ where: { gameId } }),
     prisma.securityCategory.count({ where: { gameId } }),
     prisma.defenseBranch.count({ where: { gameId } }),
+    prisma.justiceCaseload.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -49,7 +51,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     });
     await seedTradeGoods(gameId, game?.population ?? 10_000_000);
   }
-  if (educationLevelCount === 0 || economicSectorCount === 0 || securityCategoryCount === 0 || defenseBranchCount === 0) {
+  if (educationLevelCount === 0 || economicSectorCount === 0 || securityCategoryCount === 0 || defenseBranchCount === 0 || justiceCaseloadCount === 0) {
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       select: { preset: true, difficulty: true },
@@ -60,6 +62,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     if (economicSectorCount === 0) await seedEconomicSectors(gameId, preset, difficulty);
     if (securityCategoryCount === 0) await seedSecurityCategories(gameId, preset, difficulty);
     if (defenseBranchCount === 0) await seedDefenseBranches(gameId, preset, difficulty);
+    if (justiceCaseloadCount === 0) await seedJusticeCaseloads(gameId, preset, difficulty);
   }
 }
 
@@ -131,6 +134,18 @@ async function seedDefenseBranches(
   const branches = generateDefenseBranches(cfg);
   for (const branch of branches) {
     await prisma.defenseBranch.create({ data: { gameId, ...branch } });
+  }
+}
+
+async function seedJusticeCaseloads(
+  gameId: string,
+  preset: PresetKey,
+  difficulty: Difficulty,
+): Promise<void> {
+  const cfg = getPresetConfig(preset, difficulty);
+  const caseloads = generateJusticeCaseloads(cfg);
+  for (const caseload of caseloads) {
+    await prisma.justiceCaseload.create({ data: { gameId, ...caseload } });
   }
 }
 

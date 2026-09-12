@@ -43,6 +43,11 @@ import {
   applyOfficerLoyaltyProgram,
   applyCivicActionProgram,
 } from "./defense";
+import {
+  applyAntiCorruptionTaskforceProgram,
+  applyFastTrackCourtsProgram,
+  applyJudicialTrainingProgram,
+} from "./justice-caseload";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -177,6 +182,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Acción cívica militar",
     baseCost: BALANCE.PROGRAM_CIVIC_ACTION_PROGRAM_COST,
     applyEffect: (state) => applyCivicActionProgram(state),
+  },
+  // F3.5 — Ministerio de Justicia
+  ANTI_CORRUPTION_TASKFORCE: {
+    ministryKey: "JUSTICE",
+    label: () => "Fuerza de tarea anticorrupción",
+    baseCost: BALANCE.PROGRAM_ANTI_CORRUPTION_TASKFORCE_COST,
+    applyEffect: (state) => applyAntiCorruptionTaskforceProgram(state),
+  },
+  FAST_TRACK_COURTS: {
+    ministryKey: "JUSTICE",
+    label: () => "Tribunales de vía rápida",
+    baseCost: BALANCE.PROGRAM_FAST_TRACK_COURTS_COST,
+    applyEffect: (state) => applyFastTrackCourtsProgram(state),
+  },
+  JUDICIAL_TRAINING_PROGRAM: {
+    ministryKey: "JUSTICE",
+    label: () => "Programa de formación judicial",
+    baseCost: BALANCE.PROGRAM_JUDICIAL_TRAINING_PROGRAM_COST,
+    applyEffect: (state) => applyJudicialTrainingProgram(state),
   },
 };
 

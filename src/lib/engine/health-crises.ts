@@ -14,6 +14,7 @@ import { EDUCATION_CRISIS_DETECTORS } from "./education";
 import { ECONOMY_CRISIS_DETECTORS } from "./economic-sectors";
 import { SECURITY_CRISIS_DETECTORS } from "./security";
 import { DEFENSE_CRISIS_DETECTORS } from "./defense";
+import { JUSTICE_CRISIS_DETECTORS } from "./justice-caseload";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -542,4 +543,5 @@ export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   ECONOMY: ECONOMY_CRISIS_DETECTORS,
   SECURITY: SECURITY_CRISIS_DETECTORS,
   DEFENSE: DEFENSE_CRISIS_DETECTORS,
+  JUSTICE: JUSTICE_CRISIS_DETECTORS,
 };

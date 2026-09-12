@@ -188,6 +188,20 @@ const DEFENSE_PROGRAM_TYPES = [
   { type: "CIVIC_ACTION_PROGRAM", label: "Acción cívica militar" },
 ] as const;
 
+const JUSTICE_CASE_TYPE_LABEL: Record<string, string> = {
+  CORRUPTION: "Corrupción",
+  CRIMINAL: "Crimen común",
+  CIVIL: "Civil",
+};
+
+/** F3.5: programas reales de Justicia, mismo patrón de Educación/Economía/
+ *  Seguridad/Defensa — tocan el catálogo persistente `justiceCaseloads`. */
+const JUSTICE_PROGRAM_TYPES = [
+  { type: "ANTI_CORRUPTION_TASKFORCE", label: "Fuerza de tarea anticorrupción" },
+  { type: "FAST_TRACK_COURTS", label: "Tribunales de vía rápida" },
+  { type: "JUDICIAL_TRAINING_PROGRAM", label: "Programa de formación judicial" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -548,6 +562,15 @@ function JusticeDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const justiceCaseloads = gameState?.justiceCaseloads ?? [];
+  const justicePrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "JUSTICE",
+  );
+
   return (
     <div className="space-y-5">
       <NumberInputControl
@@ -575,6 +598,38 @@ function JusticeDecisions({
         leftLabel="Garantista"
         rightLabel="Punitiva máxima"
       />
+
+      {justiceCaseloads.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por tipo de caso</Label>
+          {justiceCaseloads.map((c) => (
+            <div key={c.caseType} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{JUSTICE_CASE_TYPE_LABEL[c.caseType] ?? c.caseType}</span>
+              <span className="tabular-nums">
+                Mora {c.backlogRate.toFixed(0)} · Condena {c.convictionRate.toFixed(0)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {JUSTICE_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = justicePrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

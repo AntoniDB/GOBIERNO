@@ -23,7 +23,6 @@ import { calculateExpenses } from "./economy";
 import { calculateTreasury } from "./economy";
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
 import { updateOfficialCorruption } from "./corruption";
-import { calculateGlobalCorruption } from "./corruption";
 import {
   calculatePoverty,
   calculateUnemployment,
@@ -40,7 +39,6 @@ import { advanceJudicialCases, openAutoCases } from "./justice";
 import { evaluateMotions } from "./congress";
 import {
   calculateRegimeMetrics,
-  classifyRegime,
   regenerateRegimeMetrics,
 } from "./regime";
 import { triggerRandomEvents, applyEventEffects } from "./events";
@@ -63,6 +61,7 @@ import { updateEducationLevels, calculateAggregateEducationLevel } from "./educa
 import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
+import { updateJusticeCaseloads } from "./justice-caseload";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -690,10 +689,13 @@ export function processTurn(
     );
   }
 
-  // ═══════════════════════════════════════════════════════════════════════
-  // PASO 7: Calcular corrupción global
-  // ═══════════════════════════════════════════════════════════════════════
-  const globalCorruption = calculateGlobalCorruption(newState.officials);
+  // PASO 7 (corrupcion global pre-judicial) se elimino en F3.5: quedo sin
+  // uso tras un refactor previo — la clasificacion de regimen ya no ocurre
+  // aqui, sino en snapshot.ts PASO 14 y game-over.ts PASO 15, ambos DESPUES
+  // de PASO 9 (advanceJudicialCases), asi que ambos ya usan corrupcion
+  // post-judicial de forma consistente. KNOWN_ISSUES.md #1 documentaba
+  // exactamente esta divergencia contra el `globalCorruption` de aqui, que
+  // ya no existe — resuelto, ver KNOWN_ISSUES.md.
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 8: Recalcular indicadores sociales explícitamente
@@ -750,6 +752,13 @@ export function processTurn(
   );
   newState.judicialCases.push(...newCases);
   allNotifications.push(...autoCaseNotifications);
+
+  // F3.5: catálogo por tipo de caso — se actualiza AQUÍ (no en PASO 8) a
+  // propósito: lee `state.judicialCases` para su backlog real, y debe
+  // reflejar los casos YA avanzados/abiertos/cerrados este mes, no el
+  // estado de casos de antes de PASO 9. Mismo criterio de frescura que
+  // llevó a resolver KNOWN_ISSUES.md #1 (usar datos post-judicial).
+  newState.justiceCaseloads = updateJusticeCaseloads(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 9.5: Evaluar mociones del congreso (censura, juicio político)

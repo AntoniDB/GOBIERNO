@@ -21,6 +21,7 @@ import {
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
+  generateJusticeCaseloads,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -268,6 +269,12 @@ export async function createInitialGame(
   const defenseBranchData = generateDefenseBranches(cfg);
   for (const branch of defenseBranchData) {
     await prismaClient.defenseBranch.create({ data: { gameId, ...branch } });
+  }
+
+  // ── Tipos de caso judicial (F3.5) ─────────────────────────────────────
+  const justiceCaseloadData = generateJusticeCaseloads(cfg);
+  for (const caseload of justiceCaseloadData) {
+    await prismaClient.justiceCaseload.create({ data: { gameId, ...caseload } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

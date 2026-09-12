@@ -686,6 +686,29 @@ export function generateDefenseBranches(cfg: PresetConfig): DefenseBranchSeed[] 
   ];
 }
 
+// ─── Catálogo de tipos de caso judicial (F3.5) ──────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateJusticeCaseloads (justice-caseload.ts), que ademas lee el caseload
+// real de state.judicialCases (0 al arrancar la partida).
+
+export interface JusticeCaseloadSeed {
+  caseType: "CORRUPTION" | "CRIMINAL" | "CIVIL";
+  backlogRate: number;
+  convictionRate: number;
+}
+
+export function generateJusticeCaseloads(cfg: PresetConfig): JusticeCaseloadSeed[] {
+  // Regimenes con corrupcion inicial alta arrancan con mas mora y menos
+  // condenas en CORRUPTION especificamente (captura judicial incipiente).
+  const corruptionPenalty = cfg.initialCorruption * 0.3;
+
+  return [
+    { caseType: "CORRUPTION", backlogRate: Math.min(80, Math.round(35 + corruptionPenalty * 0.5)), convictionRate: Math.max(15, Math.round(40 - corruptionPenalty * 0.4)) },
+    { caseType: "CRIMINAL", backlogRate: 40, convictionRate: 40 },
+    { caseType: "CIVIL", backlogRate: 35, convictionRate: 45 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;

@@ -464,6 +464,87 @@ programas de misiles) y desglose regional del catálogo.
 
 ---
 
+## Ministerio de Justicia — núcleo común (F3.5, sept 2026)
+
+Quinto ministerio profundizado. Antes de F3.5, `juecesContratados`/
+`prioridadCorrupcion`/`durezaPenal` existían en la UI pero **ningún cálculo
+del motor las leía**. Al empezar la sesión se investigó primero
+`KNOWN_ISSUES.md` #1 (corrupción pre/post-judicial), que el plan asignaba
+explícitamente a esta sesión — **resultó ya resuelto por un refactor
+anterior no documentado**: `turn.ts` tenía un `globalCorruption`/
+`classifyRegime` completamente muertos (confirmado por ESLint), y la
+clasificación de régimen real vive hace tiempo solo en `snapshot.ts`
+PASO 14 y `game-over.ts` PASO 15, ambos después de `advanceJudicialCases`
+(PASO 9) — ya usaban corrupción post-judicial de forma consistente. Se
+eliminó el código muerto y se marcó el issue resuelto, sin tocar lógica.
+
+**Las 4 piezas** (`src/lib/engine/justice-caseload.ts`):
+
+1. **Catálogo — `JusticeCaseload`** (CORRUPTION/CRIMINAL/CIVIL, mismos
+   valores que el enum `CaseType` ya existente):
+   ```
+   backlogRate_tipo = BASE − EFICIENCIA_FACTOR × ministryImpact × allocation(tipo)
+                          + CASELOAD_FACTOR × casosActivosReales(tipo)
+   convictionRate_tipo = BASE + EFICIENCIA_FACTOR × ministryImpact × allocation(tipo)
+                              + DUREZA_FACTOR × durezaPenal   (solo CORRUPTION/CRIMINAL, no CIVIL)
+   ```
+   `allocation(tipo)`: CORRUPTION y CRIMINAL **compiten** por la misma
+   dotación judicial vía `prioridadCorrupcion` (SPEC §4.1); CIVIL recibe
+   asignación fija, ajena al slider. A diferencia de los catálogos
+   anteriores, `backlogRate` **lee datos reales** de
+   `state.judicialCases` (conteo de casos no cerrados de ese tipo), no
+   solo fórmulas ministeriales — por eso se actualiza en PASO 9 (justo
+   después de `advanceJudicialCases`/`openAutoCases`), no en PASO 8 como
+   los demás catálogos: debe reflejar los casos ya avanzados/cerrados/
+   abiertos ese mismo mes, mismo criterio de frescura que llevó a
+   resolver `KNOWN_ISSUES.md` #1. `backlogRate`/`convictionRate` usan
+   DRIFT desde el día 1 (`JUSTICE_CATALOG_DRIFT_RATE`).
+
+   **Decisión de diseño deliberada:** el catálogo NO reescribe
+   `generateVerdict`/`getPhaseThreshold` (`justice.ts`, el sistema de
+   simulación caso-por-caso con tests extensos ya calibrados) — es una
+   capa nueva encima, más barata y sin riesgo de romper esa simulación.
+
+2. **Programas** — `ANTI_CORRUPTION_TASKFORCE` (baja backlog de
+   CORRUPTION), `FAST_TRACK_COURTS` (baja backlog de CRIMINAL),
+   `JUDICIAL_TRAINING_PROGRAM` (sube convictionRate en los 3 tipos).
+
+3. **Recursos** — Justicia **consume** `prison_capacity` (producido por
+   Seguridad desde F3.3, sin consumidor hasta ahora — resuelve el TODO
+   explícito dejado en esa sesión). Demanda proporcional a
+   backlog×condena en los tipos penales (CORRUPTION+CRIMINAL). Justicia
+   no produce ningún recurso nuevo todavía.
+
+4. **Crisis** — `JUDICIAL_BACKLOG_CRISIS` (backlog crítico en algún tipo +
+   baja eficiencia → penaliza convictionRate de ese tipo temporalmente,
+   casos caen por prescripción) e `IMPUNITY_SCANDAL` (convictionRate de
+   CORRUPTION muy baja + independencia judicial ya débil → golpe puntual
+   a `regimeMetrics.judicialIndependence`, mismo patrón que
+   `applyDrugPolicyRegimePressure`/`PRISON_RIOT` en Seguridad).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Justicia — catálogo de tipos de caso" de `balance.ts`.
+
+**Test adicional de esta sesión (no específico de Justicia):** se
+encontraron 5 tests en `resource-balance.test.ts` que usaban una clave de
+ministerio REAL (`AGRICULTURE`, `ECONOMY`, luego `JUSTICE`) como placeholder
+para probar el fallback "ministerio sin perfil registrado" — cada
+profundización de esa clave real (F3.2, F3.4, F3.5) rompía el test. Se
+reemplazaron TODOS por una clave sintética `TEST_UNPROFILED_MINISTRY*`
+fuera del roster de 8 ministerios, que ningún `MINISTRY_RESOURCE_PROFILES`
+podrá reclamar nunca — deja esos tests a prueba de F3.6/F3.7 también.
+
+**Fuera de alcance de F3.5** (documentado, no implementado): conectar
+`convictionRate`/`backlogRate` con la deterrencia de
+`SecurityCategory.clearanceRate` (Seguridad, F3.3) de forma bidireccional
+— se evaluó pero se descartó por el riesgo/costo de tocar fórmulas y tests
+ya calibrados de otro ministerio fuera del alcance mínimo de "núcleo
+común"; candidato de Fase 4 si Justicia o Seguridad resultan elegidas. LRD
+propios y desglose regional del catálogo, mismo criterio que los
+ministerios anteriores.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

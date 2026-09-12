@@ -63,6 +63,7 @@ async function fetchGameData(gameId: string) {
       economicSectors: true,
       securityCategories: true,
       defenseBranches: true,
+      justiceCaseloads: true,
     },
   });
 }
@@ -344,6 +345,12 @@ function buildGameState(
       branch: b.branch as "ARMY" | "NAVY" | "AIR_FORCE",
       readiness: b.readiness as number,
       loyalty: b.loyalty as number,
+    })),
+    justiceCaseloads: (game.justiceCaseloads ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      caseType: c.caseType as "CORRUPTION" | "CRIMINAL" | "CIVIL",
+      backlogRate: c.backlogRate as number,
+      convictionRate: c.convictionRate as number,
     })),
   };
 }

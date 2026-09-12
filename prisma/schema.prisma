@@ -127,6 +127,8 @@ enum EventType {
   PRISON_RIOT
   GENERAL_DEFECTION
   EQUIPMENT_CRISIS
+  JUDICIAL_BACKLOG_CRISIS
+  IMPUNITY_SCANDAL
 }
 
 enum TradeGoodCategory {
@@ -182,6 +184,9 @@ enum ProgramType {
   MILITARY_MODERNIZATION
   OFFICER_LOYALTY_PROGRAM
   CIVIC_ACTION_PROGRAM
+  ANTI_CORRUPTION_TASKFORCE
+  FAST_TRACK_COURTS
+  JUDICIAL_TRAINING_PROGRAM
 }
 
 enum ProgramStatus {
@@ -249,6 +254,7 @@ model Game {
   economicSectors  EconomicSector[]
   securityCategories SecurityCategory[]
   defenseBranches  DefenseBranch[]
+  justiceCaseloads JusticeCaseload[]
 
   @@index([userId])
   @@index([status])
@@ -709,6 +715,26 @@ model DefenseBranch {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, branch])
+  @@index([gameId])
+}
+
+// ─── Catálogo de tipos de caso judicial (F3.5) ───────────────────────────────
+// Reemplaza el uso inerte de juecesContratados/prioridadCorrupcion/durezaPenal
+// por un catalogo de 3 tipos de caso (mismos valores que el enum CaseType) con
+// backlog y tasa de condena propias, calculadas a partir de JudicialCase real.
+model JusticeCaseload {
+  id            String @id @default(uuid())
+  gameId        String
+  /// "CORRUPTION" | "CRIMINAL" | "CIVIL"
+  caseType      String
+  /// Mora 0-100: f(dotacion judicial efectiva, casos activos reales de este tipo)
+  backlogRate   Float  @default(40)
+  /// Tasa de condena 0-100: f(dotacion judicial efectiva, durezaPenal en tipos penales)
+  convictionRate Float @default(35)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, caseType])
   @@index([gameId])
 }
 

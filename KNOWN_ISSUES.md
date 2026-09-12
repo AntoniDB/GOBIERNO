@@ -2,27 +2,15 @@
 
 ---
 
-## 1. Corrupción en snapshot (post-judicial) vs regimeType (pre-judicial)
+## 1. Corrupción en snapshot (post-judicial) vs regimeType (pre-judicial) — ✅ RESUELTO (F3.5, sept 2026)
 
-**Descripción:** Hay una divergencia entre el valor de corrupción que se usa para clasificar el tipo de régimen y el que se persiste en el snapshot histórico.
+**Descripción original:** Había una divergencia entre el valor de corrupción que se usa para clasificar el tipo de régimen y el que se persiste en el snapshot histórico — `turn.ts` clasificaba régimen con corrupción **pre-judicial** (PASO 7, antes de `advanceJudicialCases`) mientras el snapshot usaba corrupción **post-judicial** (PASO 14, después).
 
-- **`snapshot.ts:57`**: `calculateGlobalCorruption(state.officials)` — se ejecuta en el PASO 14, *después* de que los casos judiciales (PASO 9: `advanceJudicialCases`) modifican la corrupción de officials condenados. El snapshot guarda la corrupción **post-judicial**.
-- **`regime.ts:60-65`**: `classifyRegime` recibe `corruption` desde `turn.ts:710` donde se calculó en el PASO 7, *antes* de que los casos judiciales modifiquen officials. La clasificación de régimen usa corrupción **pre-judicial**.
+**Qué se encontró al investigar (antes de tocar nada):** un refactor de una sesión anterior (no documentado en su momento) ya había movido TODA la clasificación de régimen fuera de `turn.ts` — hoy `classifyRegime` solo se llama desde `snapshot.ts:65` (PASO 14) y `classifyFromMetrics` desde `game-over.ts` (PASO 15), **ambos después** de PASO 9 (`advanceJudicialCases`), y ambos recalculan `calculateGlobalCorruption(state.officials)` de forma fresca en ese punto. El `globalCorruption`/`classifyRegime` que este issue describía en `turn.ts` habían quedado **completamente muertos** (confirmado por ESLint: `no-unused-vars` en ambos) — la divergencia que este issue documentaba ya no existía en el código, solo en la documentación.
 
-**Impacto:** En la práctica es mínimo porque los casos judiciales rara vez modifican la corrupción de suficientes officials como para cambiar la clasificación de régimen en un solo turno. El delta típico es <1 punto de corrupción global. Además, al turno siguiente la corrupción post-judicial ya está sincronizada vía `updateOfficialCorruption` (PASO 6) y todo converge.
+**Qué se hizo:** eliminado el import de `classifyRegime` y la variable `globalCorruption` muertos en `turn.ts` (PASO 7 completo), con un comentario explicando por qué — el flujo real (snapshot + game-over, ambos post-judicial) ya era coherente y no necesitó ningún cambio de lógica. Verificado: 489/489 tests siguen en verde (ningún test dependía de la variable muerta).
 
-**No es urgente porque:**
-- Lleva sin causar problemas visibles desde la Sesión 4 (marzo 2025)
-- El impacto numérico es marginal (<1% de corrupción global)
-- La clasificación de régimen usa thresholds amplios (20, 35, 55, 70) que amortiguan pequeñas variaciones
-
-**Sesión futura para resolverlo:** cuando se profundice el Ministerio de Justicia (Sesión Justicia-2 o similar), donde los casos judiciales van a tener más impacto sistémico. En ese momento, el orden de los pasos del motor debería reorganizarse para que la corrupción usada en `classifyRegime` sea coherente con la del snapshot.
-
-**Archivos y líneas:**
-- `src/lib/engine/turn.ts:624` — PASO 7: `calculateGlobalCorruption`
-- `src/lib/engine/turn.ts:710` — PASO 10: `classifyRegime` usa variable local del PASO 7
-- `src/lib/engine/turn.ts:654` — PASO 9: `advanceJudicialCases` modifica officials después del PASO 7
-- `src/lib/engine/snapshot.ts:57` — PASO 14: recalcula corrupción con officials ya modificados
+**Archivos:** `src/lib/engine/turn.ts` (PASO 7 eliminado), `src/lib/engine/snapshot.ts:65`, `src/lib/engine/game-over.ts` (sin cambios, ya correctos).
 
 ---
 

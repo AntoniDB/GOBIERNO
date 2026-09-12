@@ -295,6 +295,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       readiness: b.readiness as number,
       loyalty: b.loyalty as number,
     })),
+    justiceCaseloads: (game.justiceCaseloads ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      caseType: c.caseType as "CORRUPTION" | "CRIMINAL" | "CIVIL",
+      backlogRate: c.backlogRate as number,
+      convictionRate: c.convictionRate as number,
+    })),
   };
 }
 
@@ -327,6 +333,7 @@ async function fetchGameData(gameId: string) {
       economicSectors: true,
       securityCategories: true,
       defenseBranches: true,
+      justiceCaseloads: true,
     },
   });
 }
@@ -858,6 +865,23 @@ export async function advanceMonth(
         update: {
           readiness: branch.readiness,
           loyalty: branch.loyalty,
+        },
+      });
+    }
+
+    for (const caseload of newState.justiceCaseloads ?? []) {
+      await tx.justiceCaseload.upsert({
+        where: { gameId_caseType: { gameId, caseType: caseload.caseType } },
+        create: {
+          id: caseload.id.startsWith("justice-caseload-") ? undefined : caseload.id,
+          gameId,
+          caseType: caseload.caseType,
+          backlogRate: caseload.backlogRate,
+          convictionRate: caseload.convictionRate,
+        },
+        update: {
+          backlogRate: caseload.backlogRate,
+          convictionRate: caseload.convictionRate,
         },
       });
     }

@@ -77,7 +77,7 @@ describe("calculateResourceFlows", () => {
   it("calcula produccion desde los ministerios con eficiencia (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        key: "AGRICULTURE",
+        key: "TEST_UNPROFILED_MINISTRY",
         efficiency: 80,
         producedResources: { industrial_output: 10 },
       }),
@@ -90,7 +90,7 @@ describe("calculateResourceFlows", () => {
   it("calcula consumo desde los ministerios (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        key: "AGRICULTURE",
+        key: "TEST_UNPROFILED_MINISTRY",
         consumedResources: { industrial_output: 15, infrastructure_capacity: 5 },
       }),
     ];
@@ -102,14 +102,14 @@ describe("calculateResourceFlows", () => {
   it("suma produccion de multiples ministerios (fallback sin perfil)", () => {
     const ministries: MinistryState[] = [
       crearMinisterio({
-        id: "min-agro1",
-        key: "AGRICULTURE",
+        id: "min-unprofiled1",
+        key: "TEST_UNPROFILED_MINISTRY",
         efficiency: 100,
         producedResources: { teachers: 20 },
       }),
       crearMinisterio({
-        id: "min-agro2",
-        key: "AGRICULTURE",
+        id: "min-unprofiled2",
+        key: "TEST_UNPROFILED_MINISTRY",
         efficiency: 50,
         producedResources: { medical_professionals: 10 },
       }),
@@ -276,14 +276,24 @@ describe("processResourceBalance", () => {
     const state = crearEstadoBase({
       ministries: [
         crearMinisterio({
-          id: "min-agro-prod",
-          key: "AGRICULTURE",
+          id: "min-unprofiled-prod",
+          // Claves sinteticas, deliberadamente fuera del roster de 8
+          // ministerios reales: este test verifica el fallback "ministerio
+          // SIN perfil registrado" y una clave real (AGRICULTURE, JUSTICE,
+          // ECONOMY...) ya colisiono 3 veces al ir ganando perfil propio en
+          // F3.2/F3.4/F3.5 — con claves que ningun MINISTRY_RESOURCE_
+          // PROFILES pueda reclamar nunca, el test queda a prueba de las
+          // sesiones F3.6/F3.7 que aun faltan (Agricultura, Desarrollo Social).
+          // Dos claves DISTINTAS (no solo dos ids) porque el assert de abajo
+          // busca la consumidora por `key` — con la misma clave encontraria
+          // la primera coincidencia (la productora) en vez de la consumidora.
+          key: "TEST_UNPROFILED_MINISTRY_PRODUCER",
           efficiency: 100,
           producedResources: { teachers: 50 },
         }),
         crearMinisterio({
-          id: "min-just-cons",
-          key: "JUSTICE",
+          id: "min-unprofiled-cons",
+          key: "TEST_UNPROFILED_MINISTRY_CONSUMER",
           efficiency: 50,
           consumedResources: { teachers: 30 },
         }),
@@ -297,9 +307,9 @@ describe("processResourceBalance", () => {
     const teacherStock = state.resourceStocks.find((s) => s.resourceType === "teachers");
     expect(teacherStock?.quantity).toBeGreaterThanOrEqual(19); // con decaimiento
 
-    // Eficiencia de JUSTICE (sin perfil propio) ajustada: consume 30 teachers, stock 20 → deficit 0.667
+    // Eficiencia del ministerio sin perfil propio ajustada: consume 30 teachers, stock 20 → deficit 0.667
     // eff = 50 * 0.667 = 33.3
-    const consMin = state.ministries.find((m) => m.key === "JUSTICE");
+    const consMin = state.ministries.find((m) => m.key === "TEST_UNPROFILED_MINISTRY_CONSUMER");
     expect(consMin?.efficiency).toBeCloseTo(33.3, 0);
   });
 
@@ -307,8 +317,8 @@ describe("processResourceBalance", () => {
     const state = crearEstadoBase({
       ministries: [
         crearMinisterio({
-          id: "min-econ",
-          key: "ECONOMY",
+          id: "min-unprofiled-none",
+          key: "TEST_UNPROFILED_MINISTRY",
           efficiency: 60,
           producedResources: {},
           consumedResources: {},

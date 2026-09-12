@@ -24,6 +24,7 @@ import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerPr
 import { calculateIndustrialOutputProduction } from "./economic-sectors";
 import { calculatePrisonCapacityProduction } from "./security";
 import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastructureCapacityProduction } from "./defense";
+import { calculatePrisonCapacityDemand } from "./justice-caseload";
 
 export interface ResourceType {
   key: string;
@@ -108,6 +109,17 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       productionMode: "computed",
       computeProduction: (_min, state) => calculateInfrastructureCapacityProduction(state),
       consumptionMode: "fixed",
+    },
+  ],
+  JUSTICE: [
+    {
+      // F3.5: consume prison_capacity (producido por Seguridad desde F3.3,
+      // sin consumidor hasta ahora) — resuelve el TODO explicito dejado en
+      // esa sesion. Justicia no produce ningun recurso nuevo todavia.
+      key: "prison_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculatePrisonCapacityDemand(state),
     },
   ],
   EDUCATION: [
