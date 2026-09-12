@@ -501,6 +501,46 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 25),
       reputation: 45 + Math.floor(Math.random() * 30),
     },
+    // F4.10 — Directores del Ministerio de Desarrollo Social (Capa B, mismo
+    // patron que Economia F4.2/Seguridad F4.4/Educacion F4.6/Defensa F4.8).
+    // Especialidades calcadas de las 3 categorias de SocialProgramCoverageState
+    // (F3.7). Agregados AL FINAL (indices 36-38) por el motivo de siempre.
+    {
+      name: nombreAleatorio(82),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_ninez",
+      ideology: { economic: -30, social: 40, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(83),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_adultosmayores",
+      ideology: { economic: -25, social: 35, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 15 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(84),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_mujeres",
+      ideology: { economic: -35, social: 45, authority: -15 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 
