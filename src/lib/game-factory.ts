@@ -218,6 +218,8 @@ export interface OfficialData {
   skill: number;
   reputation: number;
   partyId?: number;
+  /** Solo para role="MINISTRY_DIRECTOR" (Salud, Economía F4.1). */
+  specialty?: string;
 }
 
 export function generateOfficials(baseCorruption: number): OfficialData[] {
@@ -337,6 +339,48 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 30),
       reputation: 40 + Math.floor(Math.random() * 35),
     })),
+    // F4.1 — Directores del Ministerio de Economía (Capa B, "directores
+    // nominales", mismo patron que los 3 MINISTRY_DIRECTOR de Salud arriba).
+    // Agregados AL FINAL (indices 24-26) por el mismo motivo de siempre: no
+    // correr ningun indice hardcodeado de seed-game.ts. calculateMinistryEfficiency
+    // (ministries.ts) ya es generico — filtra por role+ministryId, no por
+    // ministerio especifico — asi que esto es SOLO sembrado, sin tocar el motor.
+    {
+      name: nombreAleatorio(70),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_fiscal",
+      ideology: { economic: 30, social: -10, authority: 10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(71),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_comercio",
+      ideology: { economic: 40, social: 0, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 65000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(72),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_monetaria",
+      ideology: { economic: 10, social: -5, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 60 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 

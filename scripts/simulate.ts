@@ -60,7 +60,7 @@ export function buildInitialState(preset: PresetKey, difficulty: Difficulty, see
     id: `official-${i}`,
     name: o.name,
     role: o.role,
-    specialty: (o as unknown as Record<string, unknown>).specialty as string ?? null,
+    specialty: o.specialty ?? null,
     ministryId: null,
     partyId: null,
     loyalty: o.loyalty,

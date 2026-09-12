@@ -1198,10 +1198,54 @@ todo el país.
 en 140 errores (mismo baseline). `npx eslint` sin advertencias nuevas.
 `scripts/simulate.ts` re-corrido tras el cambio: sigue en 0 anomalías.
 
-**Pendiente de Fase 4 (Economía):** Capa B (directores nominales, como los
-3 de Salud), LRD propios, comercio exterior — quedan para el siguiente
-incremento. Tras Economía, candidatos naturales por impacto sistémico:
-Seguridad, Educación (según el propio plan original).
+**Pendiente de Fase 4 (Economía):** LRD propios, comercio exterior — quedan
+para el siguiente incremento. Tras Economía, candidatos naturales por
+impacto sistémico: Seguridad, Educación (según el propio plan original).
+
+### F4.2 — Economía Capa B: directores nominales
+
+Mismo patrón que los 3 `MINISTRY_DIRECTOR` de Salud (`health_hospitals`/
+`health_public`/`health_epidemiology`): `calculateMinistryEfficiency`
+(`ministries.ts`) **ya era genérico** desde antes de esta sesión — filtra
+por `role === "MINISTRY_DIRECTOR" && ministryId === ministry.id`, no por
+ministerio específico (confirmado por `tests/engine/ministry-directors.test.ts`,
+que ya probaba `getMinistryDirectors` con una especialidad hipotética de
+Educación). Por eso esta capa es **solo sembrado** — no se tocó el motor:
+
+- `game-factory.ts:generateOfficials` — 3 `MINISTRY_DIRECTOR` nuevos
+  (`economia_fiscal`/`economia_comercio`/`economia_monetaria`), agregados
+  AL FINAL del array (índices 24-26) por el mismo motivo de siempre: no
+  correr los índices hardcodeados de `seed-game.ts` (mismo patrón que
+  INFRASTRUCTURE en F5.1 y los 5 ministerios de F5.3).
+- `seed-game.ts` — bloque de vinculación `ministryId` para los 3 directores
+  a `ECONOMY`, calcado del bloque ya existente para los directores de Salud.
+- `seed-integrity.ts` — **no** se backfillean para partidas existentes,
+  documentado con el mismo criterio ya usado para el `Ministry` row de
+  INFRASTRUCTURE en F5.1 (crear `Official` nuevos excede el alcance de un
+  backfill). Sin directores, `calculateMinistryEfficiency` sigue funcionando
+  con su fallback normal (solo el ministro).
+- 🐛 De paso, encontrado y arreglado un gap de tipos pre-existente: la
+  interfaz `OfficialData` no declaraba el campo `specialty` (usado desde
+  que existen los directores de Salud), lo que hacía que el `tsc` del
+  archivo ya viniera con errores de tipo silenciados por una reformulación
+  accidental del array (`Array.from` combinaba 3 errores en 1). Al agregar
+  3 literales más con `specialty`, TypeScript los volvió a separar,
+  subiendo el conteo de 140 a 150 — investigado, y en vez de ocultar el
+  síntoma se corrigió la causa: `specialty?: string` agregado a
+  `OfficialData`. Resultado neto: **139 errores** (mejora real de 1 sobre
+  el baseline de 140, no una regresión).
+
+**Verificación:** 4 tests nuevos en `tests/lib/game-factory.test.ts`
+(primer archivo de tests para `game-factory.ts` — con alcance deliberadamente
+acotado a lo que esta tarea agregó, no una cobertura retroactiva completa
+del archivo). 686 tests totales (antes 682). `npx tsc`: 139 errores (mejora
+sobre el baseline). `npx eslint` sin advertencias nuevas. `scripts/simulate.ts`
+re-corrido: sigue en 0 anomalías (ese script no pasa por `seed-game.ts`, así
+que no ejercita los directores nuevos — no se le agregó soporte, no forma
+parte del alcance de esta tarea).
+
+**Pendiente de Fase 4 (Economía) tras F4.1+F4.2:** LRD propios, comercio
+exterior.
 
 ---
 
