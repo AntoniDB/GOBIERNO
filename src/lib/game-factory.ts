@@ -709,6 +709,29 @@ export function generateJusticeCaseloads(cfg: PresetConfig): JusticeCaseloadSeed
   ];
 }
 
+// ─── Catálogo de sectores agrícolas (F3.6) ──────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateAgricultureSectors (agriculture.ts) segun subsidioPequenoProductor/
+// infraestructuraRural y la eficiencia real del ministerio.
+
+export interface AgricultureSectorSeed {
+  sector: "SMALLHOLDER" | "AGROINDUSTRY";
+  yield: number;
+  landShare: number;
+}
+
+export function generateAgricultureSectors(cfg: PresetConfig): AgricultureSectorSeed[] {
+  // Paises con mas pobreza rural (proxy: povertyRate general) arrancan con
+  // menor rendimiento en ambos sectores, algo mas marcado en AGROINDUSTRY
+  // (mas sensible a la falta de credito/insumos industriales).
+  const developmentPenalty = cfg.povertyRate * 0.25;
+
+  return [
+    { sector: "SMALLHOLDER", yield: Math.max(15, Math.round(40 - developmentPenalty * 0.4)), landShare: 50 },
+    { sector: "AGROINDUSTRY", yield: Math.max(15, Math.round(40 - developmentPenalty * 0.6)), landShare: 50 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;
@@ -819,6 +842,9 @@ export const TRADE_DEMAND_PER_CAPITA = 0.00001;
  * Función pura — usada tanto por seed-game.ts (partida nueva) como por
  * lib/seed-integrity.ts (backfill de partidas existentes).
  */
+/** Demanda per capita de granos basicos: 1 unidad = racion mensual para 500 personas (F3.6). */
+export const FOOD_STAPLE_DEMAND_PER_CAPITA = 0.002;
+
 export function generateTradeGoodsAndFlows(population: number): {
   goods: TradeGoodSeed[];
   flows: TradeFlowSeed[];
@@ -826,6 +852,10 @@ export function generateTradeGoodsAndFlows(population: number): {
   const demandBase = Math.ceil(population * TRADE_DEMAND_PER_CAPITA);
   const genericVolume = Math.ceil(demandBase * 0.7);
   const brandVolume = Math.ceil(demandBase * 0.3);
+  // F3.6: cobertura inicial 60% via importacion — el resto lo cubre la
+  // produccion domestica de AgricultureSector (ver calculateFoodImportCoverage).
+  const foodStapleDemand = Math.ceil(population * FOOD_STAPLE_DEMAND_PER_CAPITA);
+  const foodStapleVolume = Math.ceil(foodStapleDemand * 0.6);
 
   const goods: TradeGoodSeed[] = [
     {
@@ -846,6 +876,15 @@ export function generateTradeGoodsAndFlows(population: number): {
       unitDescription: "Tratamiento mensual para 100 personas",
       demandPerCapita: TRADE_DEMAND_PER_CAPITA,
     },
+    {
+      key: "granos_basicos",
+      category: "AGRICULTURAL_STAPLE",
+      name: "Granos básicos",
+      description: "Cereales y granos esenciales para complementar la producción agrícola nacional",
+      baseCostPerUnit: 30,
+      unitDescription: "Ración mensual para 500 personas",
+      demandPerCapita: FOOD_STAPLE_DEMAND_PER_CAPITA,
+    },
   ];
 
   const flows: TradeFlowSeed[] = [
@@ -864,6 +903,14 @@ export function generateTradeGoodsAndFlows(population: number): {
       targetVolume: brandVolume,
       unitCost: 200,
       monthlyCost: brandVolume * 200,
+    },
+    {
+      goodKey: "granos_basicos",
+      direction: "IMPORT",
+      monthlyVolume: foodStapleVolume,
+      targetVolume: foodStapleVolume,
+      unitCost: 30,
+      monthlyCost: foodStapleVolume * 30,
     },
   ];
 

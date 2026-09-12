@@ -28,7 +28,6 @@ import {
   calculateUnemployment,
   calculateHealth,
   calculateHealthRegional,
-  calculateFoodSecurity,
   calculateGini,
   calculateSocialMobility,
   calculateLifeExpectancy,
@@ -62,6 +61,7 @@ import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithM
 import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
+import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -706,7 +706,10 @@ export function processTurn(
   newState.povertyRate = calculatePoverty(newState);
   newState.unemploymentRate = calculateUnemployment(newState);
   newState.sickRate = calculateHealthRegional(newState);
-  newState.foodSecurity = calculateFoodSecurity(newState);
+  // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
+  // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).
+  newState.agricultureSectors = updateAgricultureSectors(newState);
+  newState.foodSecurity = calculateFoodSecurityWithTrade(newState);
   // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
   newState.securityCategories = updateSecurityCategories(newState);
   newState.crimeRate = calculateAggregateCrimeRate(newState.securityCategories);

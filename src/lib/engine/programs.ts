@@ -48,6 +48,11 @@ import {
   applyFastTrackCourtsProgram,
   applyJudicialTrainingProgram,
 } from "./justice-caseload";
+import {
+  applySmallholderSupportProgram,
+  applyAgribusinessModernizationProgram,
+  applyRuralInfrastructureProgram,
+} from "./agriculture";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -201,6 +206,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Programa de formación judicial",
     baseCost: BALANCE.PROGRAM_JUDICIAL_TRAINING_PROGRAM_COST,
     applyEffect: (state) => applyJudicialTrainingProgram(state),
+  },
+  // F3.6 — Ministerio de Agricultura
+  SMALLHOLDER_SUPPORT_PROGRAM: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Apoyo al pequeño productor",
+    baseCost: BALANCE.PROGRAM_SMALLHOLDER_SUPPORT_PROGRAM_COST,
+    applyEffect: (state) => applySmallholderSupportProgram(state),
+  },
+  AGRIBUSINESS_MODERNIZATION: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Modernización del agronegocio",
+    baseCost: BALANCE.PROGRAM_AGRIBUSINESS_MODERNIZATION_COST,
+    applyEffect: (state) => applyAgribusinessModernizationProgram(state),
+  },
+  RURAL_INFRASTRUCTURE_PROGRAM: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Infraestructura rural acelerada",
+    baseCost: BALANCE.PROGRAM_RURAL_INFRASTRUCTURE_PROGRAM_COST,
+    applyEffect: (state) => applyRuralInfrastructureProgram(state),
   },
 };
 

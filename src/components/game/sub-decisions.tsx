@@ -202,6 +202,19 @@ const JUSTICE_PROGRAM_TYPES = [
   { type: "JUDICIAL_TRAINING_PROGRAM", label: "Programa de formación judicial" },
 ] as const;
 
+const AGRICULTURE_SECTOR_LABEL: Record<string, string> = {
+  SMALLHOLDER: "Pequeño productor",
+  AGROINDUSTRY: "Agronegocio",
+};
+
+/** F3.6: programas reales de Agricultura, mismo patrón de Educación/Economía/
+ *  Seguridad/Defensa/Justicia — tocan el catálogo persistente `agricultureSectors`. */
+const AGRICULTURE_PROGRAM_TYPES = [
+  { type: "SMALLHOLDER_SUPPORT_PROGRAM", label: "Apoyo al pequeño productor" },
+  { type: "AGRIBUSINESS_MODERNIZATION", label: "Modernización del agronegocio" },
+  { type: "RURAL_INFRASTRUCTURE_PROGRAM", label: "Infraestructura rural acelerada" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -641,6 +654,15 @@ function AgricultureDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const agricultureSectors = gameState?.agricultureSectors ?? [];
+  const agriculturePrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "AGRICULTURE",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -660,6 +682,38 @@ function AgricultureDecisions({
         unit="%"
         onChange={(v) => onChange("infraestructuraRural", v)}
       />
+
+      {agricultureSectors.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por sector</Label>
+          {agricultureSectors.map((s) => (
+            <div key={s.sector} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{AGRICULTURE_SECTOR_LABEL[s.sector] ?? s.sector}</span>
+              <span className="tabular-nums">
+                Rendimiento {s.yield.toFixed(0)} · Participación {s.landShare.toFixed(1)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {AGRICULTURE_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = agriculturePrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

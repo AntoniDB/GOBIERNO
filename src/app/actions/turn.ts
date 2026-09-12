@@ -301,6 +301,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       backlogRate: c.backlogRate as number,
       convictionRate: c.convictionRate as number,
     })),
+    agricultureSectors: (game.agricultureSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "SMALLHOLDER" | "AGROINDUSTRY",
+      yield: s.yield as number,
+      landShare: s.landShare as number,
+    })),
   };
 }
 
@@ -334,6 +340,7 @@ async function fetchGameData(gameId: string) {
       securityCategories: true,
       defenseBranches: true,
       justiceCaseloads: true,
+      agricultureSectors: true,
     },
   });
 }
@@ -882,6 +889,23 @@ export async function advanceMonth(
         update: {
           backlogRate: caseload.backlogRate,
           convictionRate: caseload.convictionRate,
+        },
+      });
+    }
+
+    for (const sector of newState.agricultureSectors ?? []) {
+      await tx.agricultureSector.upsert({
+        where: { gameId_sector: { gameId, sector: sector.sector } },
+        create: {
+          id: sector.id.startsWith("agriculture-sector-") ? undefined : sector.id,
+          gameId,
+          sector: sector.sector,
+          yield: sector.yield,
+          landShare: sector.landShare,
+        },
+        update: {
+          yield: sector.yield,
+          landShare: sector.landShare,
         },
       });
     }

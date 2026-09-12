@@ -10,12 +10,12 @@ import {
   calculatePoverty,
   calculateUnemployment,
   calculateHealthRegional,
-  calculateFoodSecurity,
   calculateGini,
 } from "./indicators";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate } from "./security";
+import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -42,7 +42,9 @@ export function createMonthSnapshot(
   const povertyRate = calculatePoverty(state);
   const unemploymentRate = calculateUnemployment(state);
   const sickRate = calculateHealthRegional(state);
-  const foodSecurity = calculateFoodSecurity(state);
+  // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.
+  const freshAgricultureSectors = updateAgricultureSectors(state);
+  const foodSecurity = calculateFoodSecurityWithTrade(state, freshAgricultureSectors);
   // F3.3: agregado del catálogo por categoría, no el legacy `crimeRate` simple.
   const crimeRate = calculateAggregateCrimeRate(updateSecurityCategories(state));
   // F3.1: agregado del catálogo por nivel, no el legacy eficiencia×presupuesto.

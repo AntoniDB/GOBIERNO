@@ -67,6 +67,7 @@ export interface GameState {
   securityCategories: SecurityCategoryState[];
   defenseBranches: DefenseBranchState[];
   justiceCaseloads: JusticeCaseloadState[];
+  agricultureSectors: AgricultureSectorState[];
 }
 
 /**
@@ -115,6 +116,13 @@ export interface JusticeCaseloadState {
   caseType: "CORRUPTION" | "CRIMINAL" | "CIVIL";
   backlogRate: number;
   convictionRate: number;
+}
+
+export interface AgricultureSectorState {
+  id: string;
+  sector: "SMALLHOLDER" | "AGROINDUSTRY";
+  yield: number;
+  landShare: number;
 }
 
 /**
@@ -343,7 +351,8 @@ export interface MinistryProgramState {
 
 export type TradeGoodCategory =
   | "MEDICAMENTS_GENERIC"
-  | "MEDICAMENTS_BRAND";
+  | "MEDICAMENTS_BRAND"
+  | "AGRICULTURAL_STAPLE";
 
 export type TradeFlowDirection = "IMPORT" | "EXPORT";
 

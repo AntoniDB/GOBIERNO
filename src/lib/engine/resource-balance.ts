@@ -25,6 +25,7 @@ import { calculateIndustrialOutputProduction } from "./economic-sectors";
 import { calculatePrisonCapacityProduction } from "./security";
 import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastructureCapacityProduction } from "./defense";
 import { calculatePrisonCapacityDemand } from "./justice-caseload";
+import { calculateIndustrialOutputDemand } from "./agriculture";
 
 export interface ResourceType {
   key: string;
@@ -120,6 +121,17 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       productionMode: "fixed",
       consumptionMode: "computed",
       computeConsumption: (_min, state) => calculatePrisonCapacityDemand(state),
+    },
+  ],
+  AGRICULTURE: [
+    {
+      // F3.6: consume industrial_output (producido por Economia desde F3.2,
+      // sin consumidor hasta ahora) — mecanizacion, proporcional al peso de
+      // AGROINDUSTRY. Agricultura no produce ningun recurso nuevo todavia.
+      key: "industrial_output",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateIndustrialOutputDemand(state),
     },
   ],
   EDUCATION: [

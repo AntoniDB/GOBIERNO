@@ -64,6 +64,7 @@ async function fetchGameData(gameId: string) {
       securityCategories: true,
       defenseBranches: true,
       justiceCaseloads: true,
+      agricultureSectors: true,
     },
   });
 }
@@ -351,6 +352,12 @@ function buildGameState(
       caseType: c.caseType as "CORRUPTION" | "CRIMINAL" | "CIVIL",
       backlogRate: c.backlogRate as number,
       convictionRate: c.convictionRate as number,
+    })),
+    agricultureSectors: (game.agricultureSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "SMALLHOLDER" | "AGROINDUSTRY",
+      yield: s.yield as number,
+      landShare: s.landShare as number,
     })),
   };
 }

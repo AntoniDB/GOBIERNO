@@ -1097,6 +1097,80 @@ export const BALANCE = {
   IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_THRESHOLD: 40,
   IMPUNITY_SCANDAL_BASE_PROB: 0.05,
   IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_PENALTY: -4,
+
+  // ─── Ministerio de Agricultura — catalogo de sectores (F3.6) ──────────────
+  // Reemplaza el uso inerte de subsidioPequenoProductor/infraestructuraRural
+  // (declaradas desde la seed, leidas por ningun calculo) por un catalogo de
+  // 2 sectores (SMALLHOLDER/AGROINDUSTRY, unico ministerio con solo 2
+  // sub-decisiones en el SPEC, de ahi 2 sectores en vez de 3). Tambien
+  // resuelve el gap de SPEC §5 ("seguridad alimentaria: funcion de
+  // Agricultura.eficiencia, IMPORTACIONES" — antes calculateFoodSecurity
+  // solo leia eficiencia, nunca importaciones) via trade.ts, ya generico
+  // (solo necesito una categoria nueva de TradeGoodCategory).
+  AGRICULTURE_YIELD_BASE: 30,
+  AGRICULTURE_YIELD_EFFICIENCY_FACTOR: 0.4,
+  /** SMALLHOLDER se beneficia mas de infraestructuraRural (caminos para llegar al mercado) que AGROINDUSTRY (logistica propia). */
+  AGRICULTURE_RURAL_INFRA_FACTOR_SMALLHOLDER: 0.25,
+  AGRICULTURE_RURAL_INFRA_FACTOR_AGROINDUSTRY: 0.1,
+
+  /** Velocidad mensual de migracion de landShare hacia el reparto por yield — mismo patron que ECONOMY_SHARE_DRIFT_RATE. */
+  AGRICULTURE_LAND_SHARE_DRIFT_RATE: 0.05,
+  AGRICULTURE_SECTOR_SHARE_BASELINE: 50,
+
+  // BUGFIX aplicado desde el dia 1 (ver EDUCATION_CATALOG_DRIFT_RATE): yield
+  // CONVERGE hacia el objetivo de formula en vez de saltar de golpe, para
+  // que el bono de SMALLHOLDER_SUPPORT_PROGRAM/AGRIBUSINESS_MODERNIZATION/
+  // RURAL_INFRASTRUCTURE_PROGRAM (PASO 4c) no se borre en PASO 8.
+  AGRICULTURE_CATALOG_DRIFT_RATE: 0.35,
+
+  // ─── Seguridad alimentaria con importaciones (F3.6) ───────────────────────
+  // foodSecurity = FOOD_BASE + FOOD_YIELD_FACTOR × yieldPonderado
+  //                          + FOOD_IMPORT_FACTOR × coberturaImportacion
+  // Mismo orden de magnitud que el legacy FOOD_BASE/FOOD_AGRICULTURE_FACTOR
+  // (indicators.ts) para que converja con reparto neutral y sin comercio.
+  FOOD_SECURITY_BASE: 40,
+  FOOD_SECURITY_YIELD_FACTOR: 0.35,
+  /** coberturaImportacion = min(1.5, volumenImportado / demandaPoblacion) — tope para que el bono no sea ilimitado. */
+  FOOD_SECURITY_IMPORT_FACTOR: 12,
+  FOOD_SECURITY_IMPORT_COVERAGE_CAP: 1.5,
+
+  // ─── Programas operativos de Agricultura (F3.6) ───────────────────────────
+  PROGRAM_SMALLHOLDER_SUPPORT_PROGRAM_COST: 4_000_000,
+  PROGRAM_AGRIBUSINESS_MODERNIZATION_COST: 5_500_000,
+  PROGRAM_RURAL_INFRASTRUCTURE_PROGRAM_COST: 5_000_000,
+
+  SMALLHOLDER_SUPPORT_YIELD_INCREASE: 0.8,
+  SMALLHOLDER_SUPPORT_YIELD_MAX: 90,
+  AGRIBUSINESS_MODERNIZATION_YIELD_INCREASE: 0.8,
+  AGRIBUSINESS_MODERNIZATION_YIELD_MAX: 90,
+  /** RURAL_INFRASTRUCTURE_PROGRAM sube yield en los 2 sectores, en menor medida que los programas dirigidos. */
+  RURAL_INFRASTRUCTURE_YIELD_INCREASE: 0.5,
+  RURAL_INFRASTRUCTURE_YIELD_MAX: 90,
+
+  // ─── Recurso cross-ministry: consumo de produccion industrial (F3.6) ──────
+  // Agricultura CONSUME industrial_output (producido por Economia desde
+  // F3.2, sin consumidor hasta ahora): mecanizacion — tractores, fertilizantes
+  // industriales — escala con el peso de AGROINDUSTRY (SMALLHOLDER depende
+  // mucho menos de insumos industriales).
+  AGRICULTURE_INDUSTRIAL_OUTPUT_DEMAND_FACTOR: 0.4,
+
+  // ─── Crisis de Agricultura (F3.6) ──────────────────────────────────────────
+
+  // Crisis 1: Sequia (DROUGHT) — infraestructuraRural (riego) baja. Penaliza
+  // yield de los 2 sectores temporalmente, mismo patron remainingMonths que
+  // TEACHER_STRIKE/CAPITAL_FLIGHT.
+  DROUGHT_RURAL_INFRA_THRESHOLD: 30,
+  DROUGHT_BASE_PROB: 0.06,
+  DROUGHT_YIELD_PENALTY: 12,
+  DROUGHT_DURATION_MONTHS: 3,
+
+  // Crisis 2: Plaga/plaga agricola (CROP_BLIGHT) — el sector con peor yield
+  // sostenido (subinversion cronica) sufre una plaga. Mismo patron que
+  // TEACHER_STRIKE (afecta al peor, no a un umbral fijo).
+  CROP_BLIGHT_YIELD_THRESHOLD: 25,
+  CROP_BLIGHT_BASE_PROB: 0.05,
+  CROP_BLIGHT_YIELD_PENALTY: 15,
+  CROP_BLIGHT_DURATION_MONTHS: 3,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

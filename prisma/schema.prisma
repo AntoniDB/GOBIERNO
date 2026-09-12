@@ -129,11 +129,14 @@ enum EventType {
   EQUIPMENT_CRISIS
   JUDICIAL_BACKLOG_CRISIS
   IMPUNITY_SCANDAL
+  DROUGHT
+  CROP_BLIGHT
 }
 
 enum TradeGoodCategory {
   MEDICAMENTS_GENERIC
   MEDICAMENTS_BRAND
+  AGRICULTURAL_STAPLE
 }
 
 enum TradeFlowDirection {
@@ -187,6 +190,9 @@ enum ProgramType {
   ANTI_CORRUPTION_TASKFORCE
   FAST_TRACK_COURTS
   JUDICIAL_TRAINING_PROGRAM
+  SMALLHOLDER_SUPPORT_PROGRAM
+  AGRIBUSINESS_MODERNIZATION
+  RURAL_INFRASTRUCTURE_PROGRAM
 }
 
 enum ProgramStatus {
@@ -255,6 +261,7 @@ model Game {
   securityCategories SecurityCategory[]
   defenseBranches  DefenseBranch[]
   justiceCaseloads JusticeCaseload[]
+  agricultureSectors AgricultureSector[]
 
   @@index([userId])
   @@index([status])
@@ -735,6 +742,25 @@ model JusticeCaseload {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, caseType])
+  @@index([gameId])
+}
+
+// ─── Catálogo de sectores agrícolas (F3.6) ───────────────────────────────────
+// Único ministerio con solo 2 sub-decisiones en el SPEC (subsidioPequenoProductor,
+// infraestructuraRural) — de ahí 2 sectores en vez de 3 como los anteriores.
+model AgricultureSector {
+  id         String @id @default(uuid())
+  gameId     String
+  /// "SMALLHOLDER" | "AGROINDUSTRY"
+  sector     String
+  /// Rendimiento 0-100: f(eficiencia del ministerio, subsidioPequenoProductor, infraestructuraRural)
+  yield      Float  @default(30)
+  /// % de la producción agrícola nacional que aporta este sector (suma 100, migra hacia el reparto por yield)
+  landShare  Float  @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, sector])
   @@index([gameId])
 }
 

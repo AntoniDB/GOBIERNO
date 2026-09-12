@@ -22,6 +22,7 @@ import {
   generateSecurityCategories,
   generateDefenseBranches,
   generateJusticeCaseloads,
+  generateAgricultureSectors,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -275,6 +276,12 @@ export async function createInitialGame(
   const justiceCaseloadData = generateJusticeCaseloads(cfg);
   for (const caseload of justiceCaseloadData) {
     await prismaClient.justiceCaseload.create({ data: { gameId, ...caseload } });
+  }
+
+  // ── Sectores agrícolas (F3.6) ─────────────────────────────────────────
+  const agricultureSectorData = generateAgricultureSectors(cfg);
+  for (const sector of agricultureSectorData) {
+    await prismaClient.agricultureSector.create({ data: { gameId, ...sector } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

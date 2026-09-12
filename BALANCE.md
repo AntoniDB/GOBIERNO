@@ -545,6 +545,76 @@ ministerios anteriores.
 
 ---
 
+## Ministerio de Agricultura — núcleo común (F3.6, sept 2026)
+
+Sexto ministerio profundizado — único con solo 2 sub-decisiones en el SPEC
+(`subsidioPequenoProductor`, `infraestructuraRural`), de ahí un catálogo de
+2 sectores en vez de 3. Antes de F3.6 esas sub-decisiones eran inertes, y
+`calculateFoodSecurity` (indicators.ts) tenía un gap documentado en SPEC
+§5: *"función de Agricultura.eficiencia, **importaciones**"* — nunca leía
+importaciones, pese a que `trade.ts` (sistema genérico desde Salud-3B-i) lo
+hubiera permitido sin cambios.
+
+**Las 4 piezas** (`src/lib/engine/agriculture.ts`):
+
+1. **Catálogo — `AgricultureSector`** (SMALLHOLDER/AGROINDUSTRY):
+   ```
+   yield_SMALLHOLDER  = BASE + EFICIENCIA_FACTOR × ministryImpact × (subsidioPequenoProductor/100)
+                             + INFRA_FACTOR_SMALLHOLDER × infraestructuraRural   (factor mayor)
+   yield_AGROINDUSTRY = BASE + EFICIENCIA_FACTOR × ministryImpact × ((100-subsidioPequenoProductor)/100)
+                             + INFRA_FACTOR_AGROINDUSTRY × infraestructuraRural  (factor menor)
+   ```
+   SMALLHOLDER y AGROINDUSTRY **compiten** por `subsidioPequenoProductor`
+   (SPEC §4.1: "subsidios al pequeño productor vs grandes empresas");
+   SMALLHOLDER se beneficia más de `infraestructuraRural` (caminos para
+   llegar al mercado) que AGROINDUSTRY (logística propia — su
+   modernización real llega vía el consumo de `industrial_output`, pieza 3
+   abajo). `yield`/`landShare` usan DRIFT desde el día 1
+   (`AGRICULTURE_CATALOG_DRIFT_RATE`, `AGRICULTURE_LAND_SHARE_DRIFT_RATE`
+   — mismo patrón que `productivity`/`outputShare` en Economía).
+
+2. **Seguridad alimentaria con importaciones** — resuelve el gap de SPEC
+   §5: `calculateFoodSecurityWithTrade` reemplaza el `calculateFoodSecurity`
+   legacy, combinando el rendimiento ponderado del catálogo con
+   `calculateFoodImportCoverage` (volumen importado del nuevo bien
+   `granos_basicos`, categoría `AGRICULTURAL_STAPLE`, entre demanda
+   poblacional — con tope, `FOOD_SECURITY_IMPORT_COVERAGE_CAP`). Solo hizo
+   falta una categoría nueva de `TradeGoodCategory` — `trade.ts` en sí no
+   se tocó, confirmando que ya era genérico como decía el plan.
+   ⚠️ **Limitación conocida:** `ensureSeedIntegrity` siembra bienes
+   comerciables solo si el conteo total es 0 — partidas ya existentes con
+   los 2 bienes de Salud (`medicamentos_*`) no recibirán `granos_basicos`
+   retroactivamente. Fuera de alcance de esta sesión arreglar la
+   granularidad de ese backfill; documentado para cuando se necesite.
+
+3. **Programas** — `SMALLHOLDER_SUPPORT_PROGRAM` (sube yield de
+   SMALLHOLDER), `AGRIBUSINESS_MODERNIZATION` (sube yield de AGROINDUSTRY),
+   `RURAL_INFRASTRUCTURE_PROGRAM` (sube yield en ambos, en menor medida).
+
+4. **Recursos** — Agricultura **consume** `industrial_output` (producido
+   por Economía desde F3.2, sin consumidor hasta ahora — resuelve otro
+   TODO dangling): mecanización, proporcional al peso de AGROINDUSTRY
+   (SMALLHOLDER depende mucho menos). Agricultura no produce ningún
+   recurso nuevo todavía.
+
+5. **Crisis** — `DROUGHT` (riego débil → penaliza yield en ambos sectores
+   temporalmente) y `CROP_BLIGHT` (el sector con peor yield sostenido
+   sufre una plaga, mismo patrón que `TEACHER_STRIKE`).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Agricultura — catálogo de sectores" de `balance.ts`.
+
+**Fuera de alcance de F3.6** (documentado, no implementado): implementar
+el lado EXPORT de `trade.ts` (`processTradeFlows` hoy solo procesa
+`IMPORT`, `direction !== "IMPORT"` se salta explícitamente) — hubiera sido
+necesario para que Agricultura *exporte* excedente agrícola, pero es una
+función nueva sustancial en un archivo compartido con Salud, fuera del
+alcance mínimo de "núcleo común"; candidato de Fase 4/5. LRD propios y
+desglose regional del catálogo, mismo criterio que los ministerios
+anteriores.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban
