@@ -25,6 +25,7 @@ import {
   generateAgricultureSectors,
   generateSocialProgramCoverages,
   generateInfrastructures,
+  generateCountries,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -304,6 +305,12 @@ export async function createInitialGame(
   const infrastructureData = generateInfrastructures(cfg);
   for (const infra of infrastructureData) {
     await prismaClient.infrastructure.create({ data: { gameId, ...infra } });
+  }
+
+  // ── Países vecinos (F5.2) ──────────────────────────────────────────────
+  const countryData = generateCountries();
+  for (const country of countryData) {
+    await prismaClient.country.create({ data: { gameId, ...country } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

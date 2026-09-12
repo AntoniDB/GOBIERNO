@@ -1,0 +1,248 @@
+import { describe, it, expect } from "vitest";
+import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState } from "@/lib/engine/types";
+import {
+  calculateRegimeType,
+  calculateSanctionsMultiplier,
+  calculateForeignInvestmentFactor,
+  calculateGDPWithGeopolitics,
+  updateCountries,
+  calculateHostileShare,
+  detectDiplomaticIsolation,
+} from "@/lib/engine/geopolitics";
+import { createRNG } from "@/lib/rng";
+
+function crearMetricasRegimen(overrides?: Partial<RegimeMetricsState>): RegimeMetricsState {
+  return {
+    powerConcentration: 30, pressFreedom: 70, judicialIndependence: 60,
+    politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60,
+    ...overrides,
+  };
+}
+
+function crearPaises(overrides?: Partial<CountryState>[]): CountryState[] {
+  const base: CountryState[] = [
+    { id: "c1", name: "Valdoria", relationStatus: "NEUTRAL", militaryPower: 40, economicPower: 45, isNeighbor: true },
+    { id: "c2", name: "Nortelia", relationStatus: "NEUTRAL", militaryPower: 48, economicPower: 52, isNeighbor: true },
+  ];
+  if (!overrides) return base;
+  return base.map((c, i) => ({ ...c, ...(overrides[i] ?? {}) }));
+}
+
+function crearSectoresEconomicos(): EconomicSectorState[] {
+  return [
+    { id: "s1", sector: "PRIMARY", productivity: 50, outputShare: 33.33 },
+    { id: "s2", sector: "INDUSTRIAL", productivity: 50, outputShare: 33.33 },
+    { id: "s3", sector: "SERVICES", productivity: 50, outputShare: 33.34 },
+  ];
+}
+
+function crearEstadoBase(overrides?: Partial<GameState>): GameState {
+  return {
+    countryName: "Test",
+    currentYear: 2024,
+    currentMonth: 1,
+    treasury: 1_000_000_000,
+    population: 10_000_000,
+    seed: "test",
+    gdp: 30_000_000_000,
+    povertyRate: 25,
+    unemploymentRate: 8,
+    sickRate: 5,
+    crimeRate: 30,
+    foodSecurity: 60,
+    educationLevel: 50,
+    inflation: 5,
+    lifeExpectancy: 68,
+    ministries: [],
+    officials: [],
+    parties: [],
+    senators: [],
+    activeLaws: [],
+    judicialCases: [],
+    organisms: [],
+    socialClasses: [],
+    regimeMetrics: crearMetricasRegimen(),
+    media: [],
+    events: [],
+    longRunningDecisions: [],
+    programs: [],
+    resourceStocks: [],
+    regions: [],
+    diseases: [],
+    diseasePrevalences: [],
+    diseaseMortality: 0,
+    consecutiveLowApprovalMonths: 0,
+    healthEfficiencyStreak: 0,
+    consecutiveSaturationMonths: {},
+    sanctionsMultiplier: 1,
+    tradeGoods: [],
+    tradeFlows: [],
+    tradeBalance: 0,
+    totalImports: 0,
+    totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: crearSectoresEconomicos(),
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: crearPaises(),
+    ...overrides,
+  };
+}
+
+describe("calculateRegimeType", () => {
+  it("metricas altas en todos los ejes clasifica Democracia plena", () => {
+    const state = crearEstadoBase({
+      regimeMetrics: crearMetricasRegimen({ powerConcentration: 10, pressFreedom: 90, judicialIndependence: 90, politicalPluralism: 90, civilLiberties: 90, transparency: 90, militarySubordination: 90 }),
+    });
+    expect(calculateRegimeType(state)).toBe("Democracia plena");
+  });
+
+  it("concentracion de poder alta y promedio bajo clasifica Dictadura", () => {
+    const state = crearEstadoBase({
+      regimeMetrics: crearMetricasRegimen({ powerConcentration: 95, pressFreedom: 5, judicialIndependence: 5, politicalPluralism: 5, civilLiberties: 5, transparency: 5, militarySubordination: 5 }),
+    });
+    expect(calculateRegimeType(state)).toBe("Dictadura");
+  });
+});
+
+describe("calculateSanctionsMultiplier", () => {
+  it("Democracia plena tiene multiplicador favorable (< 1)", () => {
+    expect(calculateSanctionsMultiplier("Democracia plena")).toBeLessThan(1);
+  });
+
+  it("Dictadura tiene multiplicador desfavorable (> 1)", () => {
+    expect(calculateSanctionsMultiplier("Dictadura")).toBeGreaterThan(1);
+  });
+
+  it("Regimen hibrido es neutral (1.0)", () => {
+    expect(calculateSanctionsMultiplier("Régimen híbrido")).toBe(1.0);
+  });
+
+  it("un regimen desconocido cae al neutral por defecto", () => {
+    expect(calculateSanctionsMultiplier("Tipo Inexistente")).toBe(1.0);
+  });
+});
+
+describe("calculateForeignInvestmentFactor", () => {
+  it("Democracia plena es positivo, Dictadura es negativo", () => {
+    expect(calculateForeignInvestmentFactor("Democracia plena")).toBeGreaterThan(0);
+    expect(calculateForeignInvestmentFactor("Dictadura")).toBeLessThan(0);
+  });
+});
+
+describe("calculateGDPWithInfrastructure / calculateGDPWithGeopolitics", () => {
+  it("Democracia plena produce mayor PIB que Dictadura, con el mismo catalogo economico", () => {
+    const gdpDemocracia = calculateGDPWithGeopolitics(crearEstadoBase(), undefined, undefined, "Democracia plena");
+    const gdpDictadura = calculateGDPWithGeopolitics(crearEstadoBase(), undefined, undefined, "Dictadura");
+    expect(gdpDemocracia).toBeGreaterThan(gdpDictadura);
+  });
+
+  it("sin regimeType explicito, lo calcula internamente a partir del estado", () => {
+    const state = crearEstadoBase();
+    expect(calculateGDPWithGeopolitics(state)).toBeGreaterThan(0);
+  });
+
+  it("nunca es negativo", () => {
+    const state = crearEstadoBase({ economicSectors: [] });
+    expect(calculateGDPWithGeopolitics(state, undefined, undefined, "Estado fallido")).toBeGreaterThanOrEqual(0);
+  });
+});
+
+describe("updateCountries", () => {
+  it("no cambia relationStatus si ya coincide con el objetivo del regimen", () => {
+    // Regimen hibrido (metricas medias) → objetivo NEUTRAL, ya esta en NEUTRAL
+    const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "NEUTRAL" }, { relationStatus: "NEUTRAL" }]) });
+    const result = updateCountries(state);
+    expect(result.every((c) => c.relationStatus === "NEUTRAL")).toBe(true);
+  });
+
+  it("con regimen democratico, puede avanzar de NEUTRAL hacia ALLY (prob favorable, no siempre el mismo mes)", () => {
+    const stateBase = crearEstadoBase({
+      regimeMetrics: crearMetricasRegimen({ powerConcentration: 10, pressFreedom: 90, judicialIndependence: 90, politicalPluralism: 90, civilLiberties: 90, transparency: 90, militarySubordination: 90 }),
+    });
+    let avanzo = false;
+    for (let m = 1; m <= 60; m++) {
+      const state = { ...stateBase, currentMonth: m, countries: crearPaises([{ relationStatus: "NEUTRAL" }]).slice(0, 1) };
+      const result = updateCountries(state);
+      if (result[0].relationStatus === "ALLY") { avanzo = true; break; }
+    }
+    expect(avanzo).toBe(true);
+  });
+
+  it("preserva el id y el resto de campos de cada pais", () => {
+    const state = crearEstadoBase();
+    const result = updateCountries(state);
+    expect(result.map((c) => c.id).sort()).toEqual(["c1", "c2"]);
+    expect(result[0].militaryPower).toBe(state.countries[0].militaryPower);
+  });
+
+  it("no muta el array de entrada", () => {
+    const state = crearEstadoBase();
+    const originalStatus = state.countries[0].relationStatus;
+    updateCountries(state);
+    expect(state.countries[0].relationStatus).toBe(originalStatus);
+  });
+});
+
+describe("calculateHostileShare", () => {
+  it("calcula la fraccion de paises en relacion HOSTILE", () => {
+    const countries = crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "NEUTRAL" }]);
+    expect(calculateHostileShare(countries)).toBeCloseTo(0.5, 2);
+  });
+
+  it("sin paises devuelve 0", () => {
+    expect(calculateHostileShare([])).toBe(0);
+  });
+});
+
+describe("detectDiplomaticIsolation", () => {
+  it("no dispara con regimen democratico, aunque haya paises hostiles", () => {
+    const state = crearEstadoBase({
+      regimeMetrics: crearMetricasRegimen({ powerConcentration: 10, pressFreedom: 90, judicialIndependence: 90, politicalPluralism: 90, civilLiberties: 90, transparency: 90, militarySubordination: 90 }),
+      countries: crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "HOSTILE" }]),
+    });
+    expect(detectDiplomaticIsolation(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("no dispara con regimen autoritario pero relaciones mayormente aliadas", () => {
+    const state = crearEstadoBase({
+      regimeMetrics: crearMetricasRegimen({ powerConcentration: 95, pressFreedom: 10, judicialIndependence: 10, politicalPluralism: 10, civilLiberties: 10, transparency: 10, militarySubordination: 10 }),
+      countries: crearPaises([{ relationStatus: "ALLY" }, { relationStatus: "ALLY" }]),
+    });
+    expect(detectDiplomaticIsolation(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("puede disparar con regimen autoritario y mayoria de paises hostiles (prob favorable)", () => {
+    let disparo = false;
+    for (let i = 0; i < 50; i++) {
+      const state = crearEstadoBase({
+        regimeMetrics: crearMetricasRegimen({ powerConcentration: 95, pressFreedom: 10, judicialIndependence: 10, politicalPluralism: 10, civilLiberties: 10, transparency: 10, militarySubordination: 10 }),
+        countries: crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "HOSTILE" }]),
+      });
+      if (detectDiplomaticIsolation(state, createRNG(`isolation-${i}`)).length > 0) { disparo = true; break; }
+    }
+    expect(disparo).toBe(true);
+  });
+
+  it("al disparar, penaliza productivity de SERVICES de inmediato", () => {
+    let ev = null;
+    for (let i = 0; i < 50 && !ev; i++) {
+      const state = crearEstadoBase({
+        regimeMetrics: crearMetricasRegimen({ powerConcentration: 95, pressFreedom: 10, judicialIndependence: 10, politicalPluralism: 10, civilLiberties: 10, transparency: 10, militarySubordination: 10 }),
+        countries: crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "HOSTILE" }]),
+      });
+      const before = state.economicSectors.find((s) => s.sector === "SERVICES")!.productivity;
+      const result = detectDiplomaticIsolation(state, createRNG(`isolation2-${i}`));
+      if (result.length > 0) {
+        expect(state.economicSectors.find((s) => s.sector === "SERVICES")!.productivity).toBeLessThan(before);
+        ev = result[0];
+      }
+    }
+    expect(ev).not.toBeNull();
+  });
+});

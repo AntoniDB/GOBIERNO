@@ -1345,6 +1345,64 @@ export const BALANCE = {
   BLACKOUT_CRISIS_COVERAGE_THRESHOLD: 30,
   BLACKOUT_CRISIS_BASE_PROB: 0.04,
   BLACKOUT_CRISIS_PRODUCTIVITY_PENALTY: 8,
+
+  // ─── Geopolítica (F5.2, Fase 5, PHASE2.md §1) ──────────────────────────────
+  // Segunda sesion de Fase 5, "mayor impacto de fase 2" segun PHASE2.md.
+  // Cierra el bucle que SPEC §4.6 define pero el motor nunca implemento:
+  // la deriva autoritaria no tenia NINGUN costo externo. Resuelve el TODO
+  // explicito en TRADE_SANCTIONS_MULTIPLIER (arriba): sanctionsMultiplier
+  // pasa de ser un valor fijo (1.0) a derivarse de calculateRegimeType
+  // (misma clasificacion que usa snapshot.ts, recalculada aqui porque
+  // regimeType no se persiste en GameState). No se creo el ministerio
+  // FOREIGN_AFFAIRS en esta sesion (PHASE2.md ordena Geopolitica ANTES de
+  // "ministerios nuevos") — Country/Treaty se modelan como mecanica
+  // automatica derivada de politica domestica, sin panel de decisiones
+  // propio todavia.
+  //
+  // Multiplicador de sanciones por regimen (SPEC §4.6 "consecuencias del
+  // regimen"): plena/defectuosa = comercio favorable, hibrido = neutral,
+  // autoritario = "sanciones suaves", dictadura/fallido = "sanciones duras".
+  GEOPOLITICS_SANCTIONS_BY_REGIME: {
+    "Democracia plena": 0.85,
+    "Democracia defectuosa": 0.95,
+    "Régimen híbrido": 1.0,
+    "Autoritarismo electoral": 1.2,
+    "Dictadura": 1.5,
+    "Estado fallido": 1.7,
+  },
+
+  // Bono/penalidad de inversion extranjera al PIB por regimen (SPEC §4.6:
+  // "Democracia plena: inversion extranjera +20%"). Encadena sobre
+  // calculateGDPWithInfrastructure (F5.1), mismo patron de extension que
+  // el resto de la Fase 3/5 (el legacy sigue calculando la base).
+  GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME: {
+    "Democracia plena": 0.2,
+    "Democracia defectuosa": 0.08,
+    "Régimen híbrido": 0,
+    "Autoritarismo electoral": -0.1,
+    "Dictadura": -0.25,
+    "Estado fallido": -0.4,
+  },
+
+  // ─── Catalogo de paises vecinos (F5.2) ─────────────────────────────────────
+  // relationStatus es un enum discreto (ALLY/NEUTRAL/HOSTILE), no un numero
+  // — no puede usar drift continuo (EDUCATION_CATALOG_DRIFT_RATE) como los
+  // catalogos de la Fase 3. En su lugar, cada mes hay una probabilidad de
+  // avanzar UN escalon (no saltar directo) hacia el estado objetivo que
+  // implica el regimen actual — mismo espiritu de "no saltar de golpe",
+  // adaptado a un campo categorico.
+  GEOPOLITICS_RELATION_SHIFT_PROB: 0.15,
+  GEOPOLITICS_NEIGHBOR_COUNT: 5,
+
+  // ─── Crisis de Geopolitica (F5.2) ───────────────────────────────────────────
+  // Aislamiento diplomatico (DIPLOMATIC_ISOLATION) — mayoria de paises en
+  // relacion HOSTILE + regimen autoritario/dictatorial. Efecto inmediato
+  // (sin duracion, como BANK_RUN): golpe puntual al PIB (via penalizar
+  // productivity de SERVICES, el sector mas expuesto al comercio exterior),
+  // mismo criterio que BLACKOUT_CRISIS cruzando a economicSectors.
+  DIPLOMATIC_ISOLATION_HOSTILE_SHARE_THRESHOLD: 0.6,
+  DIPLOMATIC_ISOLATION_BASE_PROB: 0.05,
+  DIPLOMATIC_ISOLATION_SERVICES_PRODUCTIVITY_PENALTY: 10,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

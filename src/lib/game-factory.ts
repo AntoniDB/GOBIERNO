@@ -804,6 +804,30 @@ export function generateInfrastructures(cfg: PresetConfig): InfrastructureSeed[]
   ];
 }
 
+// ─── Catálogo de países vecinos (F5.2) ──────────────────────────────────────
+// Semilla inicial simple: el motor recalcula relationStatus desde el primer
+// turno via updateCountries (geopolitics.ts) según el régimen político.
+
+export interface CountrySeed {
+  name: string;
+  relationStatus: "ALLY" | "NEUTRAL" | "HOSTILE";
+  militaryPower: number;
+  economicPower: number;
+  isNeighbor: boolean;
+}
+
+const NEIGHBOR_COUNTRY_NAMES = ["Valdoria", "Nortelia", "Kastran", "Aurelia del Sur", "Federación de Bresk"];
+
+export function generateCountries(): CountrySeed[] {
+  return NEIGHBOR_COUNTRY_NAMES.map((name, i) => ({
+    name,
+    relationStatus: "NEUTRAL",
+    militaryPower: 40 + i * 8,
+    economicPower: 45 + i * 7,
+    isNeighbor: true,
+  }));
+}
+
 export interface MediaData {
   name: string;
   type: string;

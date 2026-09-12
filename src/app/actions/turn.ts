@@ -319,6 +319,14 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       coveragePercent: i.coveragePercent as number,
       condition: i.condition as number,
     })),
+    countries: (game.countries ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      name: c.name as string,
+      relationStatus: c.relationStatus as "ALLY" | "NEUTRAL" | "HOSTILE",
+      militaryPower: c.militaryPower as number,
+      economicPower: c.economicPower as number,
+      isNeighbor: c.isNeighbor as boolean,
+    })),
   };
 }
 
@@ -355,6 +363,7 @@ async function fetchGameData(gameId: string) {
       agricultureSectors: true,
       socialProgramCoverages: true,
       infrastructures: true,
+      countries: true,
     },
   });
 }
@@ -955,6 +964,16 @@ export async function advanceMonth(
           coveragePercent: infra.coveragePercent,
           condition: infra.condition,
         },
+      });
+    }
+
+    // Country no es un catalogo de enum fijo (como Infrastructure/
+    // EconomicSector) sino entidades dinamicas ya existentes desde el seed
+    // — se actualiza por id directo, no por upsert de clave compuesta.
+    for (const country of newState.countries ?? []) {
+      await tx.country.update({
+        where: { id: country.id },
+        data: { relationStatus: country.relationStatus },
       });
     }
 

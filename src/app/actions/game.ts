@@ -67,6 +67,7 @@ async function fetchGameData(gameId: string) {
       agricultureSectors: true,
       socialProgramCoverages: true,
       infrastructures: true,
+      countries: true,
     },
   });
 }
@@ -372,6 +373,14 @@ function buildGameState(
       type: i.type as "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING",
       coveragePercent: i.coveragePercent as number,
       condition: i.condition as number,
+    })),
+    countries: (game.countries ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      name: c.name as string,
+      relationStatus: c.relationStatus as "ALLY" | "NEUTRAL" | "HOSTILE",
+      militaryPower: c.militaryPower as number,
+      economicPower: c.economicPower as number,
+      isNeighbor: c.isNeighbor as boolean,
     })),
   };
 }

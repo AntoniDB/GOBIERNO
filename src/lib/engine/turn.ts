@@ -62,7 +62,8 @@ import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateGDPWithInfrastructure } from "./infrastructure";
+import { updateInfrastructures } from "./infrastructure";
+import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithGeopolitics, updateCountries } from "./geopolitics";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -734,9 +735,20 @@ export function processTurn(
   newState.inflation = calculateInflationWithMonetaryModel(newState);
   // F5.1: catálogo de infraestructura aporta un bono multiplicativo al PIB
   // (calidad de energía/agua/caminos/etc.) — se actualiza antes para que
-  // calculateGDPWithInfrastructure lea el catálogo fresco.
+  // calculateGDPWithGeopolitics (que encadena calculateGDPWithInfrastructure)
+  // lea el catálogo fresco.
   newState.infrastructures = updateInfrastructures(newState);
-  newState.gdp = calculateGDPWithInfrastructure(newState);
+  // F5.2: régimen politico calculado una vez y reutilizado para el PIB
+  // (inversion extranjera), sanctionsMultiplier (comercio exterior,
+  // trade.ts en PASO 5c) y la evolucion de relaciones con paises vecinos.
+  const currentRegimeType = calculateRegimeType(newState);
+  newState.gdp = calculateGDPWithGeopolitics(newState, undefined, undefined, currentRegimeType);
+  // sanctionsMultiplier queda listo para el PASO 5c (trade.ts) del PRÓXIMO
+  // turno — este turno ya calculó su comercio exterior con el valor de
+  // regimen del turno anterior. Deliberado, no un bug de orden: aplicar el
+  // regimen de ESTE turno a un paso que ya corrió seria retroactivo.
+  newState.sanctionsMultiplier = calculateSanctionsMultiplier(currentRegimeType);
+  newState.countries = updateCountries(newState);
 
   // Esperanza de vida: se calcula a partir de los indicadores ya frescos
   newState.lifeExpectancy = calculateLifeExpectancy(newState);

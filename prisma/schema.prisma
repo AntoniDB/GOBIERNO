@@ -135,6 +135,7 @@ enum EventType {
   MARGINALIZED_GROUP_PROTEST
   INFRASTRUCTURE_COLLAPSE
   BLACKOUT_CRISIS
+  DIPLOMATIC_ISOLATION
 }
 
 enum TradeGoodCategory {
@@ -814,7 +815,7 @@ model Country {
   id             String @id @default(uuid())
   gameId         String
   name           String
-  relationStatus String @default("neutral")
+  relationStatus String @default("NEUTRAL")
   militaryPower  Float  @default(50)
   economicPower  Float  @default(50)
   isNeighbor     Boolean @default(false)

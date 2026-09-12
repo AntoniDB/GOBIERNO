@@ -18,6 +18,7 @@ import { JUSTICE_CRISIS_DETECTORS } from "./justice-caseload";
 import { AGRICULTURE_CRISIS_DETECTORS } from "./agriculture";
 import { SOCIAL_DEVELOPMENT_CRISIS_DETECTORS } from "./social-development";
 import { INFRASTRUCTURE_CRISIS_DETECTORS } from "./infrastructure";
+import { GEOPOLITICS_CRISIS_DETECTORS } from "./geopolitics";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -550,4 +551,8 @@ export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   AGRICULTURE: AGRICULTURE_CRISIS_DETECTORS,
   SOCIAL_DEVELOPMENT: SOCIAL_DEVELOPMENT_CRISIS_DETECTORS,
   INFRASTRUCTURE: INFRASTRUCTURE_CRISIS_DETECTORS,
+  // Sin ministerio real: geopolitica no siembra FOREIGN_AFFAIRS en esta
+  // sesion (ver geopolitics.ts). La clave solo agrupa — turn.ts itera
+  // Object.values(CRISIS_DETECTORS), ignora las claves.
+  GEOPOLITICS: GEOPOLITICS_CRISIS_DETECTORS,
 };

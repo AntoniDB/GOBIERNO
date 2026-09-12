@@ -23,6 +23,7 @@ import {
   generateAgricultureSectors,
   generateSocialProgramCoverages,
   generateInfrastructures,
+  generateCountries,
   getPresetConfig,
 } from "@/lib/game-factory";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
@@ -34,7 +35,7 @@ import type { PresetKey, Difficulty } from "@/lib/game-factory";
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount, countryCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
@@ -45,10 +46,14 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     prisma.agricultureSector.count({ where: { gameId } }),
     prisma.socialProgramCoverage.count({ where: { gameId } }),
     prisma.infrastructure.count({ where: { gameId } }),
+    prisma.country.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
     await seedDiseases(gameId);
+  }
+  if (countryCount === 0) {
+    await seedCountries(gameId);
   }
   if (tradeGoodCount === 0) {
     const game = await prisma.game.findUnique({
@@ -185,6 +190,13 @@ async function seedSocialProgramCoverages(
   const coverages = generateSocialProgramCoverages(cfg);
   for (const coverage of coverages) {
     await prisma.socialProgramCoverage.create({ data: { gameId, ...coverage } });
+  }
+}
+
+async function seedCountries(gameId: string): Promise<void> {
+  const countries = generateCountries();
+  for (const country of countries) {
+    await prisma.country.create({ data: { gameId, ...country } });
   }
 }
 

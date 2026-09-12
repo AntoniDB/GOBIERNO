@@ -824,6 +824,93 @@ profundización futura.
 
 ---
 
+## Geopolítica (F5.2, sept 2026)
+
+Segunda sesión de Fase 5 — PHASE2.md la marca como "mayor impacto de fase
+2". Cierra el bucle que SPEC §4.6 define pero el motor nunca implementó:
+**la deriva autoritaria no tenía ningún costo externo**, pese a que
+`sanctionsMultiplier` ya existía como campo de `GameState` desde antes de
+esta sesión — con un TODO explícito en `TRADE_SANCTIONS_MULTIPLIER`
+(`balance.ts`) — y `trade.ts` ya lo aplicaba a los flujos de importación.
+Solo faltaba **quién lo calculara**.
+
+**Decisión de alcance deliberada:** no se creó el ministerio
+`FOREIGN_AFFAIRS` en esta sesión. PHASE2.md ordena Geopolítica ANTES de
+"ministerios nuevos" (ítem #4), y su propio texto de integración habla de
+"funciones de relación diplomática, sanciones, alianzas" — no de sembrar
+un ministerio. `Country`/`Treaty` (ya en el esquema desde el inicio del
+proyecto, sin seed ni lógica) se modelan como mecánica **automática**
+derivada de política doméstica (`regimeType`), sin panel de decisiones ni
+programas propios todavía — por eso esta sesión no sigue el contrato de 4
+piezas de "núcleo común" al pie de la letra (no hay recurso cross-ministry
+ni programas: no hay ministerio dueño que los declare).
+
+**Las piezas** (`src/lib/engine/geopolitics.ts`):
+
+1. **`calculateRegimeType`** — misma clasificación que usa `snapshot.ts`
+   (`classifyRegime` con crimen agregado F3.3, corrupción de officials,
+   aprobación general), recalculada aquí porque `regimeType` es derivado,
+   no un campo persistido de `GameState`.
+
+2. **`calculateSanctionsMultiplier`** — resuelve el TODO histórico:
+   ```
+   Democracia plena:        0.85  (comercio favorable)
+   Democracia defectuosa:   0.95
+   Régimen híbrido:         1.00  (neutral, sin cambios de comportamiento)
+   Autoritarismo electoral: 1.20  (SPEC: "sanciones internacionales suaves")
+   Dictadura:               1.50  (SPEC: "sanciones duras")
+   Estado fallido:          1.70
+   ```
+   **Orden de aplicación importante:** se calcula en PASO 8 de `turn.ts`,
+   *después* de que PASO 5c (`trade.ts`) ya usó el `sanctionsMultiplier`
+   vigente al INICIO de este turno (fijado por el PASO 8 del turno
+   anterior). Deliberado, no un bug de orden: aplicar el régimen de este
+   turno a un paso que ya corrió sería retroactivo — el efecto del régimen
+   sobre el comercio exterior tiene un mes de rezago natural, igual que
+   otras cascadas de indicadores en el motor.
+
+3. **`calculateGDPWithGeopolitics`** — extiende
+   `calculateGDPWithInfrastructure` (F5.1) con el bono/penalidad de
+   inversión extranjera por régimen (SPEC §4.6: *"Democracia plena:
+   inversión extranjera +20%"*). Tercer eslabón de una cadena de
+   extensiones que ya lleva `calculateGDPWithSectors` (F3.2) →
+   `calculateGDPWithInfrastructure` (F5.1) → `calculateGDPWithGeopolitics`
+   (F5.2) — cada fase agrega su término sin reescribir la anterior.
+
+4. **Catálogo — `Country`** (5 países vecinos, ya en el esquema):
+   `relationStatus` es un **enum discreto** (ALLY/NEUTRAL/HOSTILE), no un
+   número — no puede usar drift continuo como los catálogos de la Fase 3.
+   En su lugar, cada mes hay una probabilidad
+   (`GEOPOLITICS_RELATION_SHIFT_PROB`) de avanzar **un escalón** (no saltar
+   directo) hacia el estado objetivo que implica el régimen actual
+   (demócrata → ALLY, híbrido → NEUTRAL, autoritario/dictadura/fallido →
+   HOSTILE) — mismo espíritu de "no saltar de golpe" que el resto de los
+   catálogos, adaptado a un campo categórico vía un state-machine
+   probabilístico en vez de una fórmula continua.
+
+5. **Crisis — `DIPLOMATIC_ISOLATION`**: mayoría de países en relación
+   HOSTILE + régimen autoritario/dictatorial/fallido → penaliza
+   productivity de SERVICES (el sector más expuesto al comercio exterior)
+   de inmediato, cruzando a `economicSectors` — mismo criterio que
+   `BLACKOUT_CRISIS` (F5.1). Registrada bajo la clave sintética
+   `GEOPOLITICS` en `CRISIS_DETECTORS`, que no corresponde a ningún
+   `MinistryKey` real — el registro es un `Record<string, CrisisDetector[]>`
+   genérico; `turn.ts` itera `Object.values()`, ignora las claves.
+
+**Ajustar:** todas las constantes viven en el bloque "Geopolítica" de
+`balance.ts`.
+
+**Fuera de alcance de F5.2** (documentado, no implementado): `Treaty`
+(firma de alianzas/pactos por decisión del jugador) — sin ministerio
+`FOREIGN_AFFAIRS` no hay panel natural donde exponerlo como programa;
+candidato de F5.3 cuando se siembren los ministerios de Fase 2 restantes.
+Relación bidireccional completa (que las acciones del jugador con un país
+específico, no solo el régimen agregado, muevan `relationStatus`) —
+`militaryPower`/`economicPower` por país quedan estáticos, sin lógica de
+crecimiento propia.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

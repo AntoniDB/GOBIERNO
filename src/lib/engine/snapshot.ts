@@ -16,7 +16,8 @@ import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./ec
 import { updateSecurityCategories, calculateAggregateCrimeRate } from "./security";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateGDPWithInfrastructure } from "./infrastructure";
+import { updateInfrastructures } from "./infrastructure";
+import { calculateGDPWithGeopolitics } from "./geopolitics";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -59,7 +60,10 @@ export function createMonthSnapshot(
   const freshSectors = updateEconomicSectors(state);
   // F5.1: bono de infraestructura, no el legacy `calculateGDPWithSectors` solo.
   const freshInfrastructures = updateInfrastructures(state);
-  const gdp = calculateGDPWithInfrastructure(state, freshSectors, freshInfrastructures);
+  // F5.2: bono/penalidad de inversion extranjera por regimen, no el legacy
+  // `calculateGDPWithInfrastructure` solo. regimeType se recalcula adentro
+  // (no se reutiliza el de mas abajo para no reordenar esta funcion).
+  const gdp = calculateGDPWithGeopolitics(state, freshSectors, freshInfrastructures);
   const inflation = calculateInflationWithMonetaryModel(state);
 
   // ── Aprobación general ─────────────────────────────────────────────────

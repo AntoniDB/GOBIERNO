@@ -70,6 +70,7 @@ export interface GameState {
   agricultureSectors: AgricultureSectorState[];
   socialProgramCoverages: SocialProgramCoverageState[];
   infrastructures: InfrastructureState[];
+  countries: CountryState[];
 }
 
 /**
@@ -141,6 +142,15 @@ export interface InfrastructureState {
   type: InfrastructureType;
   coveragePercent: number;
   condition: number;
+}
+
+export interface CountryState {
+  id: string;
+  name: string;
+  relationStatus: "ALLY" | "NEUTRAL" | "HOSTILE";
+  militaryPower: number;
+  economicPower: number;
+  isNeighbor: boolean;
 }
 
 /**
