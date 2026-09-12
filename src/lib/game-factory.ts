@@ -421,6 +421,46 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 25),
       reputation: 40 + Math.floor(Math.random() * 30),
     },
+    // F4.6 — Directores del Ministerio de Educación (Capa B, mismo patron
+    // que Economia F4.2 y Seguridad F4.4). Especialidades calcadas de las 3
+    // categorias de EducationLevelState (F3.1). Agregados AL FINAL
+    // (indices 30-32) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(76),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_primaria",
+      ideology: { economic: -20, social: 30, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(77),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_secundaria",
+      ideology: { economic: -10, social: 25, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(78),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_terciaria",
+      ideology: { economic: 0, social: 20, authority: 0 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 60 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 

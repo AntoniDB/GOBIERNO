@@ -103,14 +103,14 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     // normal (ministryImpact=25, sub-decisiones por defecto).
     if (infrastructureCount === 0) await seedInfrastructures(gameId, preset, difficulty);
   }
-  // F4.2/F4.4: los 3 MINISTRY_DIRECTOR de Economia (indices 24-26) y los 3
-  // de Seguridad (indices 27-29 de generateOfficials) tampoco se
-  // backfillean aqui — mismo criterio que INFRASTRUCTURE arriba (crear
-  // Official nuevos para partidas existentes excede el alcance de este
-  // backfill). Sin directores, calculateMinistryEfficiency (ministries.ts)
-  // sigue funcionando con su fallback normal (solo el ministro, sin
-  // promedio de directores) — mismo comportamiento que cualquier ministerio
-  // que nunca tuvo directores.
+  // F4.2/F4.4/F4.6: los 3 MINISTRY_DIRECTOR de Economia (indices 24-26), los
+  // 3 de Seguridad (27-29) y los 3 de Educacion (30-32 de generateOfficials)
+  // tampoco se backfillean aqui — mismo criterio que INFRASTRUCTURE arriba
+  // (crear Official nuevos para partidas existentes excede el alcance de
+  // este backfill). Sin directores, calculateMinistryEfficiency
+  // (ministries.ts) sigue funcionando con su fallback normal (solo el
+  // ministro, sin promedio de directores) — mismo comportamiento que
+  // cualquier ministerio que nunca tuvo directores.
 }
 
 async function seedDiseases(gameId: string): Promise<void> {

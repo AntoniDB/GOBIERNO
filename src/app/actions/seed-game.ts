@@ -117,9 +117,10 @@ export async function createInitialGame(
   const ministryData = generateMinistries();
   // ministryData[0..7] → officials[0..7]; ministryData[8..] → officials[18..]
   // F4.2 agrego 3 MINISTRY_DIRECTOR de Economia en officials[24..26], F4.4
-  // agrego 3 mas de Seguridad en officials[27..29] — ninguno afecta este
-  // mapeo (no agregan MINISTER nuevos), se vinculan aparte mas abajo, igual
-  // que los directores de Salud.
+  // agrego 3 mas de Seguridad en officials[27..29], F4.6 agrego 3 mas de
+  // Educacion en officials[30..32] — ninguno afecta este mapeo (no agregan
+  // MINISTER nuevos), se vinculan aparte mas abajo, igual que los
+  // directores de Salud.
   const ministerOfficialIndexFor = (ministryIndex: number): number =>
     ministryIndex < 8 ? ministryIndex : 18 + (ministryIndex - 8);
   for (let i = 0; i < ministryData.length; i++) {
@@ -177,6 +178,22 @@ export async function createInitialGame(
         await prismaClient.official.update({
           where: { id: officials[d].id },
           data: { ministryId: securityMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Educación (F4.6, MINISTRY_DIRECTOR,
+  // indices 30-32 — mismo patron que Economia/Seguridad arriba).
+  const educationMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "EDUCATION" },
+  });
+  if (educationMinistry) {
+    for (let d = 30; d <= 32; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: educationMinistry.id },
         });
       }
     }
