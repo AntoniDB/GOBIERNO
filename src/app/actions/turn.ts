@@ -327,6 +327,13 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       economicPower: c.economicPower as number,
       isNeighbor: c.isNeighbor as boolean,
     })),
+    populationSegments: (game.populationSegments ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      ageGroup: s.ageGroup as "CHILDREN" | "WORKING_AGE" | "ELDERLY",
+      populationPercent: s.populationPercent as number,
+      birthRate: s.birthRate as number,
+      deathRate: s.deathRate as number,
+    })),
   };
 }
 
@@ -364,6 +371,7 @@ async function fetchGameData(gameId: string) {
       socialProgramCoverages: true,
       infrastructures: true,
       countries: true,
+      populationSegments: true,
     },
   });
 }
@@ -974,6 +982,25 @@ export async function advanceMonth(
       await tx.country.update({
         where: { id: country.id },
         data: { relationStatus: country.relationStatus },
+      });
+    }
+
+    for (const segment of newState.populationSegments ?? []) {
+      await tx.populationSegment.upsert({
+        where: { gameId_ageGroup: { gameId, ageGroup: segment.ageGroup } },
+        create: {
+          id: segment.id.startsWith("population-segment-") ? undefined : segment.id,
+          gameId,
+          ageGroup: segment.ageGroup,
+          populationPercent: segment.populationPercent,
+          birthRate: segment.birthRate,
+          deathRate: segment.deathRate,
+        },
+        update: {
+          populationPercent: segment.populationPercent,
+          birthRate: segment.birthRate,
+          deathRate: segment.deathRate,
+        },
       });
     }
 

@@ -74,15 +74,23 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   (hoy solo se lee, no se aplica ningún efecto de vuelta al juego); vista
   dedicada que muestre el desglose.
 
-### 6. Demografia detallada — ⛔ FUERA DE ALCANCE (evaluado en F5.3, sept 2026)
+### 6. Demografia detallada — ✅ RESUELTO (sesión dedicada, sept 2026)
 - **Concepto**: Piramide poblacional, mortalidad por edad, natalidad
-- **Por qué no se hizo en F5.3**: único ítem de este documento que requiere
-  un modelo nuevo (`PopulationSegment`, migración) en vez de reutilizar
-  algo ya sembrado — se evaluó y se descartó por tamaño para una sesión ya
-  grande (5 ministerios de una vez). Candidato de una sesión dedicada.
-- **Integracion**:
-  - Agregar modelo `PopulationSegment` (ageGroup, count, birthRate, deathRate)
-  - Conectar a ministerio de SALUD y DESARROLLO_SOCIAL
+- **Estado**: `src/lib/engine/demographics.ts`. Modelo nuevo
+  `PopulationSegment` (migración `20260912120000_demographics`) con 3
+  tramos etarios (CHILDREN/WORKING_AGE/ELDERLY), cada uno con
+  `populationPercent`/`birthRate`/`deathRate` propios. Flujo mensual
+  autocontenido (envejecimiento entre tramos + nacimientos + muertes +
+  renormalización a 100%), sin patrón de drift (ningún programa lo toca
+  en PASO 4c). Conectado a SALUD (`getMinistryImpact` sube natalidad,
+  baja mortalidad de los 3 tramos) y a DESARROLLO_SOCIAL (cobertura de
+  `SocialProgramCoverage` CHILDREN/ELDERLY, F3.7, sube natalidad/baja
+  mortalidad de esos tramos específicos). `calculateLifeExpectancyWith
+  Demographics` extiende la esperanza de vida legacy con la mortalidad
+  ponderada del catálogo (wrapper-chain, mismo patrón que GDP/pobreza).
+  Ver `BALANCE.md` § "Demografía detallada (sept 2026)".
+- **Fuera de alcance**: migración neta, sub-tramos etarios (0-4 vs 5-14),
+  vista/UI dedicada de pirámide poblacional.
 
 ### 7. Inflacion completa — ✅ RESUELTO (F3.2, sept 2026)
 - **Estado**: Implementado. `src/lib/engine/economic-sectors.ts:

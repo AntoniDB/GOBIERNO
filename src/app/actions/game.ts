@@ -68,6 +68,7 @@ async function fetchGameData(gameId: string) {
       socialProgramCoverages: true,
       infrastructures: true,
       countries: true,
+      populationSegments: true,
     },
   });
 }
@@ -381,6 +382,13 @@ function buildGameState(
       militaryPower: c.militaryPower as number,
       economicPower: c.economicPower as number,
       isNeighbor: c.isNeighbor as boolean,
+    })),
+    populationSegments: (game.populationSegments ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      ageGroup: s.ageGroup as "CHILDREN" | "WORKING_AGE" | "ELDERLY",
+      populationPercent: s.populationPercent as number,
+      birthRate: s.birthRate as number,
+      deathRate: s.deathRate as number,
     })),
   };
 }

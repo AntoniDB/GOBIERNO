@@ -859,6 +859,28 @@ export function generateCountries(): CountrySeed[] {
   }));
 }
 
+// ─── Catálogo de tramos etarios — demografía detallada (PHASE2.md §6) ───────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updatePopulationSegments (demographics.ts). Paises mas pobres arrancan con
+// piramide mas joven (mas CHILDREN, menos ELDERLY) — patron demografico real.
+
+export interface PopulationSegmentSeed {
+  ageGroup: "CHILDREN" | "WORKING_AGE" | "ELDERLY";
+  populationPercent: number;
+  birthRate: number;
+  deathRate: number;
+}
+
+export function generatePopulationSegments(cfg: PresetConfig): PopulationSegmentSeed[] {
+  const youthBias = Math.min(10, cfg.povertyRate * 0.15);
+
+  return [
+    { ageGroup: "CHILDREN", populationPercent: Math.round(25 + youthBias), birthRate: 15, deathRate: 8 },
+    { ageGroup: "WORKING_AGE", populationPercent: Math.round(60 - youthBias * 0.6), birthRate: 15, deathRate: 4 },
+    { ageGroup: "ELDERLY", populationPercent: Math.round(15 - youthBias * 0.4), birthRate: 15, deathRate: 45 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;

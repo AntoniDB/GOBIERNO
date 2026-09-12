@@ -24,6 +24,7 @@ import {
   generateSocialProgramCoverages,
   generateInfrastructures,
   generateCountries,
+  generatePopulationSegments,
   getPresetConfig,
 } from "@/lib/game-factory";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";
@@ -35,7 +36,7 @@ import type { PresetKey, Difficulty } from "@/lib/game-factory";
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount, countryCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount, countryCount, populationSegmentCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
@@ -47,6 +48,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     prisma.socialProgramCoverage.count({ where: { gameId } }),
     prisma.infrastructure.count({ where: { gameId } }),
     prisma.country.count({ where: { gameId } }),
+    prisma.populationSegment.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -54,6 +56,15 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
   }
   if (countryCount === 0) {
     await seedCountries(gameId);
+  }
+  if (populationSegmentCount === 0) {
+    const game = await prisma.game.findUnique({
+      where: { id: gameId },
+      select: { preset: true, difficulty: true },
+    });
+    const preset = (game?.preset as PresetKey) ?? "estable_democratico";
+    const difficulty = (game?.difficulty as Difficulty) ?? "normal";
+    await seedPopulationSegments(gameId, preset, difficulty);
   }
   if (tradeGoodCount === 0) {
     const game = await prisma.game.findUnique({
@@ -197,6 +208,18 @@ async function seedCountries(gameId: string): Promise<void> {
   const countries = generateCountries();
   for (const country of countries) {
     await prisma.country.create({ data: { gameId, ...country } });
+  }
+}
+
+async function seedPopulationSegments(
+  gameId: string,
+  preset: PresetKey,
+  difficulty: Difficulty,
+): Promise<void> {
+  const cfg = getPresetConfig(preset, difficulty);
+  const segments = generatePopulationSegments(cfg);
+  for (const segment of segments) {
+    await prisma.populationSegment.create({ data: { gameId, ...segment } });
   }
 }
 

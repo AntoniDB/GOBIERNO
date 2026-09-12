@@ -71,6 +71,7 @@ export interface GameState {
   socialProgramCoverages: SocialProgramCoverageState[];
   infrastructures: InfrastructureState[];
   countries: CountryState[];
+  populationSegments: PopulationSegmentState[];
 }
 
 /**
@@ -151,6 +152,14 @@ export interface CountryState {
   militaryPower: number;
   economicPower: number;
   isNeighbor: boolean;
+}
+
+export interface PopulationSegmentState {
+  id: string;
+  ageGroup: "CHILDREN" | "WORKING_AGE" | "ELDERLY";
+  populationPercent: number;
+  birthRate: number;
+  deathRate: number;
 }
 
 /**

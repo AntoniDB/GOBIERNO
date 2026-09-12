@@ -26,6 +26,7 @@ import {
   generateSocialProgramCoverages,
   generateInfrastructures,
   generateCountries,
+  generatePopulationSegments,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -315,6 +316,12 @@ export async function createInitialGame(
   const countryData = generateCountries();
   for (const country of countryData) {
     await prismaClient.country.create({ data: { gameId, ...country } });
+  }
+
+  // ── Tramos etarios — demografía detallada (PHASE2.md §6) ───────────────
+  const populationSegmentData = generatePopulationSegments(cfg);
+  for (const segment of populationSegmentData) {
+    await prismaClient.populationSegment.create({ data: { gameId, ...segment } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

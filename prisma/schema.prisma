@@ -256,6 +256,7 @@ model Game {
   events         Event[]
   mediaCoverages MediaCoverage[]
   countries      Country[]
+  populationSegments PopulationSegment[]
   treaties      Treaty[]
   longRunningDecisions LongRunningDecision[]
   resourceStocks ResourceStock[]
@@ -822,6 +823,28 @@ model Country {
 
   game           Game   @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
+  @@index([gameId])
+}
+
+// ─── Demografía detallada (PHASE2.md §6) ──────────────────────────────────────
+// Único ítem de PHASE2.md que requiere un modelo nuevo (no reutiliza nada
+// existente como los demás). 3 tramos etarios, mapean con los grupos de
+// SocialProgramCoverage (CHILDREN/ELDERLY, F3.7).
+model PopulationSegment {
+  id                String @id @default(uuid())
+  gameId            String
+  /// "CHILDREN" | "WORKING_AGE" | "ELDERLY"
+  ageGroup          String
+  /// % de la población total en este tramo (los 3 suman 100)
+  populationPercent Float  @default(25)
+  /// Tasa de natalidad anual por mil habitantes en edad de trabajar
+  birthRate         Float  @default(15)
+  /// Tasa de mortalidad anual por mil de este tramo especifico
+  deathRate         Float  @default(8)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, ageGroup])
   @@index([gameId])
 }
 

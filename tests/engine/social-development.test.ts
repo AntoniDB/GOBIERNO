@@ -102,6 +102,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     socialProgramCoverages: crearCoberturas(),
     infrastructures: [],
     countries: [],
+    populationSegments: [],
     ...overrides,
   };
 }

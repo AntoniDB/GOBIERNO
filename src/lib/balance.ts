@@ -1471,6 +1471,43 @@ export const BALANCE = {
     CULTURE: 1,
     SCIENCE_TECH: 2,
   },
+
+  // ─── Demografía detallada (PHASE2.md §6) ────────────────────────────────────
+  // Único ítem de PHASE2.md que requiere modelo nuevo (PopulationSegment,
+  // migración) — quedó fuera de alcance de F5.3 por tamaño. Catálogo de 3
+  // tramos etarios (CHILDREN 0-14/WORKING_AGE 15-64/ELDERLY 65+, mapea con
+  // los grupos de SocialProgramCoverage — F3.7) con un modelo de flujo
+  // demográfico puro: envejecimiento entre tramos + nacimientos + muertes,
+  // conectado a Salud y Desarrollo Social (PHASE2.md lo pide explícito).
+  // NO usa el patrón "drift hacia fórmula" de la Fase 3 — ningún programa
+  // toca este catálogo directamente en PASO 4c, es un flujo autocontenido
+  // (la tasa de transición ENTRE tramos ya es la pacing mechanism natural).
+
+  /** Duración promedio en el tramo CHILDREN (años) antes de pasar a WORKING_AGE. */
+  DEMOGRAPHICS_CHILDHOOD_YEARS: 15,
+  /** Duración promedio en el tramo WORKING_AGE (años) antes de pasar a ELDERLY. */
+  DEMOGRAPHICS_WORKING_AGE_YEARS: 50,
+
+  DEMOGRAPHICS_BIRTH_RATE_BASE: 15,
+  DEMOGRAPHICS_BIRTH_RATE_HEALTH_FACTOR: 0.04,
+  /** Cobertura de CHILDREN (SocialProgramCoverage, F3.7) incentiva la natalidad (apoyo a familias). */
+  DEMOGRAPHICS_BIRTH_RATE_CHILD_COVERAGE_FACTOR: 0.03,
+
+  DEMOGRAPHICS_CHILDREN_DEATH_RATE_BASE: 8,
+  DEMOGRAPHICS_WORKING_AGE_DEATH_RATE_BASE: 4,
+  DEMOGRAPHICS_ELDERLY_DEATH_RATE_BASE: 45,
+  DEMOGRAPHICS_DEATH_RATE_HEALTH_FACTOR: 0.15,
+  /** Cobertura de CHILDREN/ELDERLY (SocialProgramCoverage, F3.7) baja la mortalidad de ese tramo especifico. */
+  DEMOGRAPHICS_DEATH_RATE_COVERAGE_FACTOR: 0.1,
+
+  // ─── Esperanza de vida con calidad demográfica ─────────────────────────────
+  // calculateLifeExpectancyWithDemographics extiende calculateLifeExpectancy
+  // (legacy, indicators.ts) — mismo patrón de cadena de wrappers que PIB/
+  // seguridad alimentaria/desempleo. deathRate ponderado por tramo, más alto
+  // que el baseline implícito de la fórmula legacy, resta esperanza de vida;
+  // más bajo (mejor calidad demográfica), la suma.
+  DEMOGRAPHICS_LE_BASELINE_WEIGHTED_DEATH_RATE: 12,
+  DEMOGRAPHICS_LE_FACTOR: 0.08,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

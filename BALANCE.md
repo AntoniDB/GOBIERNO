@@ -1038,6 +1038,98 @@ deferida por decisión explícita de Antonio al cerrar la Fase 3 — es la
 
 ---
 
+## Demografía detallada (sept 2026) — resuelve el último ítem de PHASE2.md
+
+Único ítem de `PHASE2.md` que quedó fuera de alcance de F5.3 por requerir
+un modelo Prisma nuevo (`PopulationSegment`) en vez de reutilizar algo ya
+sembrado. Antonio eligió esta tarea explícitamente ("Demografía
+detallada") tras cerrar la Fase 5.
+
+**Catálogo:** 3 tramos etarios — `CHILDREN` (0-14), `WORKING_AGE`
+(15-64), `ELDERLY` (65+) — cada uno con `populationPercent` (los 3 suman
+100), `birthRate` (natalidad anual ‰, igual para los 3 por ahora — solo
+depende de la población en edad de trabajar) y `deathRate` (mortalidad
+anual ‰ propia de cada tramo). Vive en `src/lib/engine/demographics.ts`,
+sin ministerio propio: es una mecánica automática, sin panel de
+decisiones — mismo espíritu que `Country`/`geopolitics.ts` (F5.2).
+
+**Conexión cross-ministerio:** cada tramo mapea con los grupos ya
+existentes de `SocialProgramCoverage` (F3.7) — `CHILDREN`/`ELDERLY` — así
+que la cobertura de Desarrollo Social empuja natalidad/mortalidad
+infantil y mortalidad de adultos mayores, y la eficiencia de Salud
+(`getMinistryImpact(state, "salud")`) empuja las tres tasas. Esto conecta
+Salud y Desarrollo Social como pedía `PHASE2.md` §6, sin tocar ninguno de
+los dos módulos.
+
+**Por qué NO usa el patrón "drift hacia fórmula" de la Fase 3:** ese
+patrón existe para catálogos que un PROGRAMA puede tocar en PASO 4c (ver
+Bug #1, sept 2026, más arriba) — aquí ningún programa toca
+`populationSegments` directamente. Es un flujo demográfico autocontenido
+mes a mes: envejecimiento entre tramos (tasa = 1 / (años del tramo × 12))
+más nacimientos menos muertes, con renormalización a 100% al final para
+que el redondeo no acumule drift. La propia tasa de transición etaria ya
+actúa como mecanismo de suavizado — no hace falta drift adicional.
+
+**Deliberadamente NO toca `state.population` (el número absoluto de
+habitantes):** ese campo sigue gobernado por su propio mecanismo
+preexistente (fuera del alcance de esta tarea). `populationSegments` es
+una capa de composición porcentual *encima* de esa población total, no
+un reemplazo. Igual que `RegionState`/`Country`, es de solo lectura desde
+el resto del motor salvo por su propio `update`.
+
+**Esperanza de vida:** `calculateLifeExpectancyWithDemographics` extiende
+`calculateLifeExpectancy` (indicators.ts) con el patrón de wrapper-chain
+ya usado en GDP/pobreza/desempleo/seguridad alimentaria — sigue llamando
+al legacy y le suma un ajuste basado en `calculateWeightedDeathRate`
+(mortalidad ponderada por participación poblacional de cada tramo) contra
+un baseline (`DEMOGRAPHICS_LE_BASELINE_WEIGHTED_DEATH_RATE = 12`): mejor
+mortalidad ponderada que el baseline sube la esperanza de vida, peor la
+baja. Único call site: `turn.ts`, reemplaza la llamada directa a
+`calculateLifeExpectancy` (que ya no se usa en otro lugar del archivo).
+`snapshot.ts` no necesitó cambios — solo lee `state.lifeExpectancy`, que
+`turn.ts` ya deja actualizado antes de que corra el snapshot.
+
+**Semilla inicial:** `generatePopulationSegments` en `game-factory.ts`
+introduce un sesgo de juventud (`youthBias`) proporcional a
+`povertyRate` del preset (más pobreza → pirámide más joven, un patrón
+demográfico real) — los 3 coeficientes de reparto (+1 CHILDREN, -0.6
+WORKING_AGE, -0.4 ELDERLY) están calibrados para sumar exactamente 0, así
+que el total sigue siendo 100 sin importar el valor de `youthBias`.
+
+**Fuera de alcance (documentado explícitamente):**
+- No se modela migración neta ni pirámides sub-tramo (ej. 0-4 vs 5-14).
+- `birthRate` es igual para los 3 tramos en la salida del catálogo (por
+  diseño del tipo `PopulationSegmentState`, que reserva un campo por
+  tramo) aunque conceptualmente solo aplica a la población en edad de
+  trabajar — no se modela natalidad diferenciada por tramo porque no
+  tiene sentido biológico (los tramos no tienen hijos entre sí).
+- No hay UI/vista dedicada para ver la pirámide poblacional — decisión
+  consistente con "Seguir agregando contenido" priorizando el motor
+  sobre la superficie, igual que Geopolítica (F5.2) y las conexiones
+  ligeras de F5.3.
+
+**Constantes nuevas en `balance.ts`:** `DEMOGRAPHICS_CHILDHOOD_YEARS`
+(15), `DEMOGRAPHICS_WORKING_AGE_YEARS` (50), `DEMOGRAPHICS_BIRTH_RATE_*`
+(base + 2 factores), `DEMOGRAPHICS_*_DEATH_RATE_BASE` (por tramo),
+`DEMOGRAPHICS_DEATH_RATE_*_FACTOR` (2 factores compartidos por los 3
+tramos), `DEMOGRAPHICS_LE_BASELINE_WEIGHTED_DEATH_RATE` (12) y
+`DEMOGRAPHICS_LE_FACTOR` (0.08).
+
+**Verificación:** 19 tests nuevos en `tests/engine/demographics.test.ts`
+(669 tests totales, antes 650) cubriendo natalidad/mortalidad por
+factor, suma-a-100, no-mutación, determinismo, y la mejora de esperanza
+de vida con mejor calidad demográfica. `npx tsc` se mantiene en 140
+errores (mismo baseline post-F5.3). `npx eslint` sin advertencias nuevas
+en ningún archivo tocado (verificado contra baseline vía `git stash`).
+`npm run build` se detiene en el mismo error preexistente conocido de
+`fin/page.tsx:120`.
+
+Con esto, los 9 ítems originales de `PHASE2.md` quedan **todos**
+resueltos o explícitamente fuera de alcance documentado — no queda
+ningún ítem pendiente sin decisión tomada.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

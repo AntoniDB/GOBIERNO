@@ -28,7 +28,6 @@ import {
   calculateHealthRegional,
   calculateGini,
   calculateSocialMobility,
-  calculateLifeExpectancy,
 } from "./indicators";
 // ── Funciones escritas en este módulo ────────────────────────────────────
 import { calculateApprovalByClass, calculateGeneralApproval, calculateClassDemands } from "./approval";
@@ -62,6 +61,7 @@ import { updateJusticeCaseloads } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
 import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
+import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures } from "./infrastructure";
@@ -756,8 +756,12 @@ export function processTurn(
   newState.sanctionsMultiplier = calculateSanctionsMultiplier(currentRegimeType);
   newState.countries = updateCountries(newState);
 
-  // Esperanza de vida: se calcula a partir de los indicadores ya frescos
-  newState.lifeExpectancy = calculateLifeExpectancy(newState);
+  // Demografía detallada (PHASE2.md §6): flujo de tramos etarios, no toca
+  // state.population real (ver cabecera de demographics.ts).
+  newState.populationSegments = updatePopulationSegments(newState);
+  // Esperanza de vida: se calcula a partir de los indicadores ya frescos,
+  // mas la calidad demografica del catalogo recien actualizado.
+  newState.lifeExpectancy = calculateLifeExpectancyWithDemographics(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 9: Avanzar casos judiciales + abrir casos automáticos
