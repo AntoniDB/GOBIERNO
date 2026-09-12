@@ -1390,6 +1390,59 @@ Con F4.4+F4.5, Seguridad tiene 2 capas nuevas (directores, regional) sobre
 el núcleo común de F3.3. Candidatos de continuación: LRD propios de
 Seguridad, o pasar a Educación (el otro candidato por impacto sistémico).
 
+**Antonio eligió Educación** como siguiente ministerio de Fase 4.
+
+### F4.6 — Educación Capa B: directores nominales
+
+Mismo patrón mecánico que F4.2/F4.4 — puro sembrado, sin tocar el motor.
+3 `MINISTRY_DIRECTOR` para `EDUCATION`, especialidades calcadas de las 3
+categorías de `EducationLevelState` (F3.1): `educacion_primaria`,
+`educacion_secundaria`, `educacion_terciaria`. `officials[30..32]`, al
+final del array por el mismo motivo de siempre.
+
+**Verificación:** 3 tests nuevos (713 tests totales, antes 710). `npx tsc`:
+139 (mismo baseline). `npx eslint` sin advertencias nuevas.
+
+### F4.7 — Educación Capa A: infraestructura regional
+
+Mismo criterio que las Capas A de Economía (F4.1) y Seguridad (F4.5): SÍ
+entra a un indicador real (`state.educationLevel`), no es solo
+informativa. `calculateEducationLevelWithRegions` (`infrastructure.ts`)
+extiende `calculateAggregateEducationLevel` (`education.ts`) con la
+infraestructura regional promedio.
+
+**Decisión deliberada de no repetir el mecanismo de Seguridad:** en vez de
+`accessModifier` (dificultad de acceso físico, ya usado por Seguridad y
+Salud), Educación usa `infrastructureLevel` (el mismo campo que ya usa la
+Capa A de Economía para el PIB) — escuelas necesitan edificios,
+electricidad e internet, que es justamente lo que ese campo genérico de
+`Region` mide. Con 3 ministerios ya leyendo campos de `Region`, usar
+campos distintos según lo que temáticamente corresponde evita que todo se
+reduzca al mismo número maquillado de 3 formas.
+
+Punto neutro en 50 (el punto medio observado en los presets sembrados —
+`game-factory.ts:generateRegions` varía infraestructura entre ~15 y ~85);
+acotado a `±REGIONAL_EDUCATION_INFRA_CAP` (0.05). Mismo patrón de
+ubicación que las otras Capas A: vive en `infrastructure.ts` (dueño de
+"División regional" desde F5.1), que importa `calculateAggregateEducationLevel`
+de `education.ts` sin problema de import circular (ninguno de los dos
+archivos importa del otro).
+
+Los 2 call sites de `educationLevel` (`turn.ts`, `snapshot.ts`) migrados
+al nuevo wrapper; el import de `calculateAggregateEducationLevel` quedó
+sin uso en ambos y se eliminó.
+
+**Verificación:** 10 tests nuevos en `infrastructure.test.ts` (723 tests
+totales, antes 713). `npx tsc`: 139 (mismo baseline). `npx eslint` sin
+advertencias nuevas. `scripts/simulate.ts` re-corrido: sigue en 0
+anomalías en los 3 presets.
+
+Con F4.6+F4.7, Educación tiene 2 capas nuevas (directores, regional) sobre
+su núcleo común de F3.1 — mismo nivel que Economía y Seguridad. **Los 3
+ministerios candidatos por impacto sistémico que el plan original
+proponía (Economía, Seguridad, Educación) ya tienen su primera ronda de
+profundización de Fase 4.** Pendiente sin fecha en los 3: LRD propios.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

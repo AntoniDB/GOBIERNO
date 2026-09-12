@@ -41,12 +41,14 @@ import type {
   RegionState,
   EconomicSectorState,
   SecurityCategoryState,
+  EducationLevelState,
   EventState,
 } from "./types";
 import { BALANCE } from "../balance";
 import { getMinistryImpact } from "./indicators";
 import { calculateGDPWithSectors } from "./economic-sectors";
 import { calculateAggregateCrimeRate } from "./security";
+import { calculateAggregateEducationLevel } from "./education";
 import type { CrisisDetector } from "./health-crises";
 
 const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
@@ -317,6 +319,50 @@ export function calculateCrimeRateWithRegions(
   const baseCrimeRate = calculateAggregateCrimeRate(categories ?? state.securityCategories ?? []);
   const penalty = calculateRegionalAccessCrimePenalty(state);
   return Math.max(0, Math.min(100, baseCrimeRate * (1 + penalty)));
+}
+
+// ─── Educación Capa A — regional (Fase 4, sept 2026) ────────────────────────
+// Mismo espíritu que las Capas A de Economía y Seguridad: entra a un
+// indicador real (state.educationLevel), no es solo informativa. A
+// diferencia de Seguridad (que usa `accessModifier` — dificultad de acceso
+// físico), Educación usa `infrastructureLevel` — deliberado, para no repetir
+// el mismo mecanismo dos veces: escuelas necesitan edificios/electricidad/
+// internet, que es justamente lo que ese campo genérico de Region mide.
+
+/**
+ * Bono/penalización a la calidad educativa nacional por infraestructura
+ * regional promedio (ponderada por población): regiones con
+ * `infrastructureLevel` por encima del punto neutro (50, el punto medio
+ * observado en los presets sembrados — game-factory.ts:generateRegions)
+ * tienen escuelas mejor equipadas, elevando la calidad efectiva más allá
+ * de lo que el agregado de niveles (EducationLevelState) por sí solo
+ * captura; por debajo, la penaliza. Acotado a
+ * ±REGIONAL_EDUCATION_INFRA_CAP.
+ */
+export function calculateRegionalEducationInfrastructureBonus(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length === 0) return 0;
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedInfra = regions.reduce(
+    (acc, r) => acc + r.infrastructureLevel * (r.populationPercent / totalPop),
+    0
+  );
+  const raw = ((weightedInfra - 50) / 50) * BALANCE.REGIONAL_EDUCATION_INFRA_FACTOR;
+  return Math.max(-BALANCE.REGIONAL_EDUCATION_INFRA_CAP, Math.min(BALANCE.REGIONAL_EDUCATION_INFRA_CAP, raw));
+}
+
+/**
+ * Calidad educativa nacional con infraestructura regional: extiende
+ * `calculateAggregateEducationLevel` (education.ts) — mismo patrón de
+ * wrapper-chain que el resto de la Fase 3/4/5.
+ */
+export function calculateEducationLevelWithRegions(
+  state: GameState,
+  levels?: EducationLevelState[],
+): number {
+  const baseLevel = calculateAggregateEducationLevel(levels ?? state.educationLevels ?? []);
+  const bonus = calculateRegionalEducationInfrastructureBonus(state);
+  return Math.max(0, Math.min(100, baseLevel * (1 + bonus)));
 }
 
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──

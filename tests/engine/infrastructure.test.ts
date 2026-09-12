@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState } from "@/lib/engine/types";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState } from "@/lib/engine/types";
 import {
   calculateInfrastructureCoverage,
   calculateInfrastructureCondition,
@@ -14,6 +14,8 @@ import {
   calculateRegionalDispersionPenalty,
   calculateRegionalAccessCrimePenalty,
   calculateCrimeRateWithRegions,
+  calculateRegionalEducationInfrastructureBonus,
+  calculateEducationLevelWithRegions,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -451,6 +453,94 @@ describe("Seguridad Capa A — acceso estatal regional (Fase 4)", () => {
     const state = crearEstadoBase({ crimeRate: 25, securityCategories: crearCategoriasSeguridad() });
     calculateCrimeRateWithRegions(state);
     expect(state.crimeRate).toBe(25);
+  });
+});
+
+function crearNivelesEducativos(): EducationLevelState[] {
+  return [
+    { id: "edu1", level: "PRIMARY", enrollmentRate: 80, dropoutRate: 10, completionRate: 72, qualityIndex: 60 },
+    { id: "edu2", level: "SECONDARY", enrollmentRate: 70, dropoutRate: 15, completionRate: 59, qualityIndex: 55 },
+    { id: "edu3", level: "TERTIARY", enrollmentRate: 40, dropoutRate: 20, completionRate: 32, qualityIndex: 50 },
+  ];
+}
+
+describe("Educación Capa A — infraestructura regional (Fase 4)", () => {
+  it("calculateRegionalEducationInfrastructureBonus: infraestructura promedio neutra (50) no penaliza ni bonifica", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, infrastructureLevel: 50 }),
+        crearRegion({ id: "r2", populationPercent: 50, infrastructureLevel: 50 }),
+      ],
+    });
+    expect(calculateRegionalEducationInfrastructureBonus(state)).toBeCloseTo(0, 5);
+  });
+
+  it("mejor infraestructura promedio (>50) bonifica (positivo, sube la calidad educativa)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 90 })],
+    });
+    expect(calculateRegionalEducationInfrastructureBonus(state)).toBeGreaterThan(0);
+  });
+
+  it("peor infraestructura promedio (<50) penaliza (negativo, baja la calidad educativa)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 10 })],
+    });
+    expect(calculateRegionalEducationInfrastructureBonus(state)).toBeLessThan(0);
+  });
+
+  it("sin regiones, no hay bono ni penalizacion", () => {
+    const state = crearEstadoBase({ regions: [] });
+    expect(calculateRegionalEducationInfrastructureBonus(state)).toBe(0);
+  });
+
+  it("acotado a ±REGIONAL_EDUCATION_INFRA_CAP", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 100 })],
+    });
+    expect(calculateRegionalEducationInfrastructureBonus(state)).toBeLessThanOrEqual(BALANCE.REGIONAL_EDUCATION_INFRA_CAP);
+  });
+
+  it("calculateEducationLevelWithRegions: mejor infraestructura sube la calidad respecto al agregado solo", () => {
+    const levels = crearNivelesEducativos();
+    const stateBuenaInfra = crearEstadoBase({
+      educationLevels: levels,
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 90 })],
+    });
+    const stateMalaInfra = crearEstadoBase({
+      educationLevels: levels,
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 10 })],
+    });
+    expect(calculateEducationLevelWithRegions(stateBuenaInfra)).toBeGreaterThan(calculateEducationLevelWithRegions(stateMalaInfra));
+  });
+
+  it("sin regiones, se comporta igual que el agregado de niveles solo", () => {
+    const levels = crearNivelesEducativos();
+    const state = crearEstadoBase({ educationLevels: levels, regions: [] });
+    const expected = levels.reduce((acc, l) => acc + l.qualityIndex, 0) / levels.length;
+    expect(calculateEducationLevelWithRegions(state)).toBeCloseTo(expected, 1);
+  });
+
+  it("acepta un array de niveles explicito (para snapshot.ts / uso puntual)", () => {
+    const levels = crearNivelesEducativos();
+    const state = crearEstadoBase({ educationLevels: [], regions: [] });
+    expect(calculateEducationLevelWithRegions(state, levels)).toBeGreaterThan(0);
+  });
+
+  it("nunca es negativo ni supera 100", () => {
+    const state = crearEstadoBase({
+      educationLevels: crearNivelesEducativos(),
+      regions: [crearRegion({ id: "r1", populationPercent: 100, infrastructureLevel: 100 })],
+    });
+    const result = calculateEducationLevelWithRegions(state);
+    expect(result).toBeGreaterThanOrEqual(0);
+    expect(result).toBeLessThanOrEqual(100);
+  });
+
+  it("no reemplaza el agregado nacional (state.educationLevel no se modifica por estas funciones puras)", () => {
+    const state = crearEstadoBase({ educationLevel: 50, educationLevels: crearNivelesEducativos() });
+    calculateEducationLevelWithRegions(state);
+    expect(state.educationLevel).toBe(50);
   });
 });
 

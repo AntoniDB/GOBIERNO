@@ -1541,6 +1541,16 @@ export const BALANCE = {
   // espiritu que REGIONAL_GDP_DISPERSION_CAP).
   REGIONAL_CRIME_ACCESS_FACTOR: 0.3,
   REGIONAL_CRIME_ACCESS_CAP: 0.05,
+
+  // ─── Educación Capa A — regional (F4.7, Fase 4, sept 2026) ─────────────────
+  // calculateRegionalEducationInfrastructureBonus (infrastructure.ts)
+  // penaliza/bonifica la calidad educativa segun la infraestructura regional
+  // promedio (infrastructureLevel ponderado por poblacion, no accessModifier
+  // como en Seguridad — deliberado, ver comentario en infrastructure.ts).
+  // Acotado para no dominar el calculo (mismo espiritu que
+  // REGIONAL_CRIME_ACCESS_CAP/REGIONAL_GDP_DISPERSION_CAP).
+  REGIONAL_EDUCATION_INFRA_FACTOR: 0.3,
+  REGIONAL_EDUCATION_INFRA_CAP: 0.05,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

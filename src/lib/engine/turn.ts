@@ -53,7 +53,7 @@ import {
 } from "./health-crises";
 import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
-import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
+import { updateEducationLevels } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
@@ -64,7 +64,7 @@ import { calculateFoodSecurityWithEnvironment } from "./environment";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions } from "./infrastructure";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions } from "./infrastructure";
 import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithRegions, updateCountries } from "./geopolitics";
 
 /**
@@ -734,7 +734,9 @@ export function processTurn(
   newState.defenseBranches = updateDefenseBranches(newState);
   // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
   newState.educationLevels = updateEducationLevels(newState);
-  newState.educationLevel = calculateAggregateEducationLevel(newState.educationLevels);
+  // Fase 4 (Educación Capa A): bono/penalización por infraestructura
+  // regional, encima del agregado de niveles.
+  newState.educationLevel = calculateEducationLevelWithRegions(newState, newState.educationLevels);
   // F3.2: catálogo de sectores reemplaza al PIB agregado legacy; la
   // inflación pasa a considerar tasa de interés y Banco Central (modelo
   // monetario, PHASE2.md §7). economicSectors debe actualizarse ANTES de

@@ -10,12 +10,12 @@ import {
   calculateHealthRegional,
   calculateGini,
 } from "./indicators";
-import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
+import { updateEducationLevels } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories } from "./security";
 import { updateAgricultureSectors } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions } from "./infrastructure";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions } from "./infrastructure";
 import { calculateGDPWithRegions } from "./geopolitics";
 import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
@@ -56,8 +56,10 @@ export function createMonthSnapshot(
   // por acceso estatal regional (Seguridad Capa A), no el legacy
   // `crimeRate` simple ni solo el agregado de categorías.
   const crimeRate = calculateCrimeRateWithRegions(state, updateSecurityCategories(state));
-  // F3.1: agregado del catálogo por nivel, no el legacy eficiencia×presupuesto.
-  const educationLevel = calculateAggregateEducationLevel(updateEducationLevels(state));
+  // F3.1/Fase 4: agregado del catálogo por nivel + bono/penalización por
+  // infraestructura regional (Educación Capa A), no el legacy
+  // eficiencia×presupuesto ni solo el agregado de niveles.
+  const educationLevel = calculateEducationLevelWithRegions(state, updateEducationLevels(state));
   const gini = calculateGini(state, state.activeLaws);
   // F3.2: catálogo de sectores recalculado fresco (mismo motivo que
   // educationLevel arriba) y modelo monetario (tasa de interés + Banco
