@@ -222,6 +222,26 @@ export function calculateIndustrialOutputProduction(state: GameState): number {
   );
 }
 
+// ─── Comercio exterior (F4.3, Fase 4) ───────────────────────────────────────
+
+/**
+ * Excedente de `industrial_output` disponible para exportar: una fracción
+ * (`ECONOMY_EXPORT_SURPLUS_SHARE`) del stock acumulado en
+ * `state.resourceStocks` — el mismo stock que Agricultura consume
+ * (F3.6) y que antes de esta sesión solo decaía si nadie lo usaba
+ * (RESOURCE_DECAY_RATE, muy lento). No exporta el 100% del stock: deja
+ * margen para el bono de eficiencia por excedente
+ * (`calculateResourceEfficiency`, resource-balance.ts) y para el consumo
+ * de Agricultura del mes siguiente. `trade.ts:processTradeFlows` lee esto
+ * para dimensionar el único flujo EXPORT del juego, y descuenta lo
+ * exportado del stock (ver `depleteIndustrialExportStock` en trade.ts).
+ */
+export function calculateExportableIndustrialSurplus(state: GameState): number {
+  const stock = (state.resourceStocks ?? []).find((s) => s.resourceType === "industrial_output");
+  if (!stock || stock.quantity <= 0) return 0;
+  return stock.quantity * BALANCE.ECONOMY_EXPORT_SURPLUS_SHARE;
+}
+
 // ─── Programas operativos ───────────────────────────────────────────────────
 
 function findSector(state: GameState, sector: EconomicSectorState["sector"]): EconomicSectorState | undefined {

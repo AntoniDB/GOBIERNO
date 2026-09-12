@@ -1247,6 +1247,88 @@ parte del alcance de esta tarea).
 **Pendiente de Fase 4 (Economía) tras F4.1+F4.2:** LRD propios, comercio
 exterior.
 
+### F4.3 — Economía: comercio exterior (exportaciones)
+
+Primer bien de `EXPORT` del juego. `trade.ts` declaraba `EXPORT` en el tipo
+desde Salud-3B-i pero literalmente decía `// Solo procesamos imports por
+ahora (exports son futuros)` — confirmado con `scripts/simulate.ts` que
+`totalExports` nunca se incrementaba en ningún lado, así que `tradeBalance`
+solo podía ser negativo por diseño. Antonio confirmó 4 decisiones antes de
+implementar (vía pregunta directa, no delegadas):
+
+1. **Volumen = excedente real, no una cifra aislada.** `industrial_output`
+   (producido por Economía desde F3.2) se acumula en `state.resourceStocks`
+   y solo lo consume Agricultura (F3.6) — con `RESOURCE_DECAY_RATE=0.015`
+   (muy lento), el stock crecía sin límite si Agricultura no lo agotaba.
+   `calculateExportableIndustrialSurplus` (`economic-sectors.ts`) exporta
+   una fracción (`ECONOMY_EXPORT_SURPLUS_SHARE=0.4`) de ese stock — un
+   segundo consumidor real, no solo un número inventado.
+2. **El ingreso entra solo al tesoro, no al PIB.** Sumarlo también al PIB
+   duplicaría lo que `EconomicSectorState.INDUSTRIAL` ya cuenta como
+   producción — `industrial_output` ya es un derivado de esa producción.
+3. **Las sanciones SÍ reducen el ingreso total — asimétrico respecto a
+   IMPORT a propósito.** En `IMPORT`, `applySanctions` reduce el volumen
+   recibido pero el COSTO TOTAL no cambia (`volume/mult × baseCost×mult =
+   volume×baseCost` — ver comentario original del módulo). Para `EXPORT`
+   eso no tendría sentido (nadie "paga de más" por vender menos): en vez de
+   reusar `applySanctions`, el volumen vendido se divide directo por
+   `sanctionsMultiplier` sin compensar el precio, así que el ingreso cae de
+   verdad bajo un régimen sancionado — cierra el círculo que dejó abierto
+   geopolítica (F5.2): antes las sanciones solo encarecían importar, nunca
+   penalizaban exportar.
+4. **Sin control de jugador — 100% automático,** igual de ligero que F4.1/F4.2.
+   `TradeFlowState.targetVolume` no se usa para `EXPORT` (solo aplica a
+   `IMPORT`, vía `tradeFlowDecisions`).
+
+**Mecánica exacta** (`trade.ts:processTradeFlows`): se calcula
+`remainingExportSurplus` una vez por turno; el flujo `EXPORT` activo
+consume `volume = remainingExportSurplus / sanctionsMultiplier` (lo
+realmente vendido — lo no vendido por falta de compradores bajo sanciones
+se queda en el stock, no se pierde) y genera
+`monthlyRevenue = volume × unitCost`. Tras el loop, `exportedVolume` (lo
+REALMENTE vendido, ya sancionado) se descuenta del stock real de
+`industrial_output` — **sin este descuento, el mismo stock generaría
+ingreso Y el bono de eficiencia de `calculateResourceEfficiency`
+indefinidamente sin consumirse nunca, un doble conteo**. `state.treasury`
+pasa a sumar `totalExports` además de restar `totalImports` (antes solo
+restaba).
+
+**Nuevo bien:** `manufacturas_industriales` (categoría
+`INDUSTRIAL_MANUFACTURED`, migración nueva —
+`ALTER TYPE "TradeGoodCategory" ADD VALUE`), `baseCostPerUnit =
+ECONOMY_EXPORT_UNIT_PRICE = 8000` — calibrado para que, con el stock típico
+de unos pocos miles de unidades que se observa en `scripts/simulate.ts`
+tras varios meses, el ingreso mensual sea significativo (~$20M/mes en la
+simulación) sin dominar un tesoro de miles de millones. `demandPerCapita:
+0` (no aplica a `EXPORT`, se deja en 0 para no confundir con los bienes de
+`IMPORT`). Sembrado vía `generateTradeGoodsAndFlows` (fuente única
+compartida por `seed-game.ts` y `seed-integrity.ts`, sin cambios
+adicionales en ninguno de los dos — ya era genérico). Partidas existentes
+con `tradeGoodCount > 0` NO reciben el bien nuevo — mismo criterio ya
+documentado para `granos_basicos` (F3.6).
+
+🐛 De paso: mi cambio corrigió un error real de eslint pre-existente en
+`trade.ts` (`'totalExports' is never reassigned. Use 'const' instead`) —
+existía precisamente PORQUE `totalExports` nunca se incrementaba en ningún
+lado; ahora que sí se usa, el error desaparece sin ningún cambio dedicado.
+
+**Verificación:** 11 tests nuevos (`trade.test.ts` +
+`economic-sectors.test.ts`; 697 tests totales, antes 686) — incluyendo un
+test que confirma que lo no vendido por sanciones permanece en el stock
+(no se pierde) y otro que confirma que el mismo excedente no se exporta
+dos veces. `npx tsc`: 139 (mismo baseline, sin regresión). `npx eslint`:
+0 problemas en `trade.ts` (antes 1 error pre-existente, ver arriba).
+Rastreado con un script exploratorio (24 meses, fuera de `scripts/simulate.ts`):
+el stock de `industrial_output` deja de crecer sin límite y se estabiliza
+alrededor de 3000-3600 unidades, con ingreso mensual de exportación
+estabilizándose en ~$20-22M — confirma que el nuevo consumidor cumple su
+propósito (evitar que el recurso solo decaiga).
+
+**Con esto se cierra la Fase 4 de Economía** (F4.1 dispersión regional del
+PIB, F4.2 directores nominales, F4.3 comercio exterior) — quedan LRD
+propios como único ítem no abordado, sin fecha. Candidatos siguientes por
+impacto sistémico: Seguridad, Educación.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

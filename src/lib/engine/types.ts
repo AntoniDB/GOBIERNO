@@ -389,7 +389,8 @@ export interface MinistryProgramState {
 export type TradeGoodCategory =
   | "MEDICAMENTS_GENERIC"
   | "MEDICAMENTS_BRAND"
-  | "AGRICULTURAL_STAPLE";
+  | "AGRICULTURAL_STAPLE"
+  | "INDUSTRIAL_MANUFACTURED";
 
 export type TradeFlowDirection = "IMPORT" | "EXPORT";
 

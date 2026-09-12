@@ -356,6 +356,158 @@ describe("processTradeFlows", () => {
 });
 
 // ──────────────────────────────────────────────────────────────────────────────
+//  5b. processTradeFlows — EXPORT (F4.3, Fase 4 Economía)
+// ──────────────────────────────────────────────────────────────────────────────
+
+function crearTradeGoodExport(): TradeGoodState {
+  return {
+    id: "tg-manufacturas",
+    gameId: "test-game",
+    key: "manufacturas_industriales",
+    category: "INDUSTRIAL_MANUFACTURED",
+    name: "Manufacturas industriales",
+    description: "test",
+    baseCostPerUnit: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+    unitDescription: "Lote de manufacturas industriales",
+    demandPerCapita: 0,
+  };
+}
+
+function crearTradeFlowExport(overrides?: Partial<TradeFlowState>): TradeFlowState {
+  return {
+    id: "tf-export",
+    gameId: "test-game",
+    tradeGoodId: "tg-manufacturas",
+    direction: "EXPORT",
+    monthlyVolume: 0,
+    targetVolume: 0,
+    unitCost: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+    sanctionsMultiplier: 1.0,
+    monthlyCost: 0,
+    isActive: true,
+    ...overrides,
+  };
+}
+
+describe("processTradeFlows — EXPORT", () => {
+  it("sin stock de industrial_output, no genera ingreso de exportacion", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const state = crearEstado({ tradeGoods: [good], tradeFlows: [flow], resourceStocks: [] });
+
+    const result = processTradeFlows(state);
+
+    expect(result.totalExports).toBe(0);
+  });
+
+  it("con stock, genera ingreso proporcional a ECONOMY_EXPORT_SURPLUS_SHARE", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const state = crearEstado({
+      tradeGoods: [good],
+      tradeFlows: [flow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    const result = processTradeFlows(state);
+
+    const expectedVolume = 1000 * BALANCE.ECONOMY_EXPORT_SURPLUS_SHARE;
+    const expectedRevenue = expectedVolume * BALANCE.ECONOMY_EXPORT_UNIT_PRICE;
+    expect(result.totalExports).toBeCloseTo(expectedRevenue, 0);
+  });
+
+  it("las exportaciones SUMAN al tesoro (a diferencia de las importaciones)", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const state = crearEstado({
+      treasury: 100_000_000,
+      tradeGoods: [good],
+      tradeFlows: [flow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    processTradeFlows(state);
+
+    expect(state.treasury).toBeGreaterThan(100_000_000);
+  });
+
+  it("descuenta del stock exactamente lo exportado (no doble-cuenta el mismo excedente cada mes)", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const state = crearEstado({
+      tradeGoods: [good],
+      tradeFlows: [flow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    processTradeFlows(state);
+
+    const stock = state.resourceStocks.find((s) => s.resourceType === "industrial_output")!;
+    const expectedRemaining = 1000 - 1000 * BALANCE.ECONOMY_EXPORT_SURPLUS_SHARE;
+    expect(stock.quantity).toBeCloseTo(expectedRemaining, 0);
+  });
+
+  it("las sanciones REDUCEN el ingreso total (a diferencia de IMPORT, donde el costo total no cambia)", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const stateSinSanciones = crearEstado({
+      sanctionsMultiplier: 1.0,
+      tradeGoods: [good],
+      tradeFlows: [flow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+    const stateConSanciones = crearEstado({
+      sanctionsMultiplier: 2.0,
+      tradeGoods: [good],
+      tradeFlows: [{ ...flow }],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    const resultSin = processTradeFlows(stateSinSanciones);
+    const resultCon = processTradeFlows(stateConSanciones);
+
+    expect(resultCon.totalExports).toBeLessThan(resultSin.totalExports);
+    expect(resultCon.totalExports).toBeCloseTo(resultSin.totalExports / 2, 0);
+  });
+
+  it("lo no vendido por sanciones se queda en el stock (no se pierde)", () => {
+    const good = crearTradeGoodExport();
+    const flow = crearTradeFlowExport({ tradeGoodId: good.id });
+    const state = crearEstado({
+      sanctionsMultiplier: 2.0,
+      tradeGoods: [good],
+      tradeFlows: [flow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    processTradeFlows(state);
+
+    const stock = state.resourceStocks.find((s) => s.resourceType === "industrial_output")!;
+    // Se considera para exportar el 40% (400), pero con sanciones x2 solo se
+    // vende la mitad de eso (200) — el resto (200 de los 400 considerados,
+    // mas el 60% nunca considerado) permanece en el stock.
+    const soldVolume = (1000 * BALANCE.ECONOMY_EXPORT_SURPLUS_SHARE) / 2;
+    expect(stock.quantity).toBeCloseTo(1000 - soldVolume, 0);
+  });
+
+  it("aporta correctamente a tradeBalance junto con importaciones", () => {
+    const importGood = crearTradeGood("MEDICAMENTS_GENERIC");
+    const importFlow = crearTradeFlow({ tradeGoodId: importGood.id, targetVolume: 100 });
+    const exportGood = crearTradeGoodExport();
+    const exportFlow = crearTradeFlowExport({ tradeGoodId: exportGood.id });
+    const state = crearEstado({
+      tradeGoods: [importGood, exportGood],
+      tradeFlows: [importFlow, exportFlow],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+    });
+
+    const result = processTradeFlows(state);
+
+    expect(result.tradeBalance).toBeCloseTo(result.totalExports - result.totalImports, 5);
+  });
+});
+
+// ──────────────────────────────────────────────────────────────────────────────
 //  6. calculateImportCoverage
 // ──────────────────────────────────────────────────────────────────────────────
 

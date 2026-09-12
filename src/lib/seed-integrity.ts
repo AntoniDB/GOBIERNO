@@ -67,6 +67,14 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     await seedPopulationSegments(gameId, preset, difficulty);
   }
   if (tradeGoodCount === 0) {
+    // Nota (F4.3): seedTradeGoods usa generateTradeGoodsAndFlows, que ya
+    // incluye el bien EXPORT de Economía (manufacturas_industriales) — pero
+    // esto solo corre si la partida NO tiene ningun trade good (tradeGoodCount
+    // === 0). Una partida con los 3 bienes de IMPORT previos a esta sesion
+    // (tradeGoodCount === 3) no dispara este bloque y por lo tanto NO recibe
+    // el 4to bien nuevo — mismo criterio ya documentado abajo para
+    // granos_basicos (F3.6): agregar un bien a un array compartido no
+    // implica backfillearlo a partidas que ya tenian ALGUNOS bienes.
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       select: { population: true },

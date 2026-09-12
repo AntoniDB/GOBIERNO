@@ -9,6 +9,7 @@ import {
   calculateCentralBankDamping,
   calculateInflationWithMonetaryModel,
   calculateIndustrialOutputProduction,
+  calculateExportableIndustrialSurplus,
   applyEmploymentPlanBonus,
   applySmeCreditProgram,
   applyExportPromotionProgram,
@@ -305,6 +306,34 @@ describe("produccion de industrial_output", () => {
 
   it("sin sector INDUSTRIAL en el catalogo, produccion es 0", () => {
     expect(calculateIndustrialOutputProduction(crearEstadoBase({ economicSectors: [] }))).toBe(0);
+  });
+});
+
+describe("calculateExportableIndustrialSurplus (F4.3, Fase 4 — comercio exterior)", () => {
+  it("sin stock de industrial_output, el excedente exportable es 0", () => {
+    const state = crearEstadoBase({ resourceStocks: [] });
+    expect(calculateExportableIndustrialSurplus(state)).toBe(0);
+  });
+
+  it("con stock, devuelve una fraccion (ECONOMY_EXPORT_SURPLUS_SHARE) del stock", () => {
+    const state = crearEstadoBase({
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 500 }],
+    });
+    expect(calculateExportableIndustrialSurplus(state)).toBeCloseTo(500 * BALANCE.ECONOMY_EXPORT_SURPLUS_SHARE, 5);
+  });
+
+  it("stock de otro tipo de recurso no cuenta", () => {
+    const state = crearEstadoBase({
+      resourceStocks: [{ id: "rs-1", resourceType: "engineers", quantity: 500 }],
+    });
+    expect(calculateExportableIndustrialSurplus(state)).toBe(0);
+  });
+
+  it("stock negativo o cero no genera excedente exportable", () => {
+    const state = crearEstadoBase({
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 0 }],
+    });
+    expect(calculateExportableIndustrialSurplus(state)).toBe(0);
   });
 });
 

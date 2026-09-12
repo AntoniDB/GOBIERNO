@@ -1516,6 +1516,23 @@ export const BALANCE = {
   // GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME).
   REGIONAL_GDP_DISPERSION_FACTOR: 0.4,
   REGIONAL_GDP_DISPERSION_CAP: 0.05,
+
+  // ─── Economía — comercio exterior (F4.3, Fase 4, sept 2026) ────────────────
+  // Primer bien de EXPORT del juego: Economía exporta una fracción del stock
+  // acumulado de industrial_output (resourceStocks) que Agricultura no
+  // consume — un consumidor mas para un recurso que antes solo decaía
+  // (RESOURCE_DECAY_RATE=0.015, muy lento) si nadie lo usaba. Automático, sin
+  // sub-decisión de jugador (a diferencia de IMPORT, que sí es ajustable via
+  // tradeFlowDecisions).
+  // Fracción del stock exportada cada mes (no el 100%: deja margen para el
+  // bono de eficiencia por excedente que calculateResourceEfficiency ya
+  // otorga, y para que Agricultura siga teniendo de donde consumir).
+  ECONOMY_EXPORT_SURPLUS_SHARE: 0.4,
+  // Precio por unidad exportada — calibrado para que, con un stock típico de
+  // unos pocos miles de unidades tras varios meses de producción sin
+  // consumidor pleno, el ingreso mensual sea significativo pero no domine
+  // el tesoro (decenas de millones, no miles de millones).
+  ECONOMY_EXPORT_UNIT_PRICE: 8000,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

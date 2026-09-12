@@ -1078,6 +1078,20 @@ export function generateTradeGoodsAndFlows(population: number): {
       unitDescription: "Ración mensual para 500 personas",
       demandPerCapita: FOOD_STAPLE_DEMAND_PER_CAPITA,
     },
+    // F4.3 (Fase 4, Economía — comercio exterior): primer bien de EXPORT del
+    // juego. demandPerCapita no aplica (no hay "demanda" de exportar, el
+    // volumen sale del excedente de industrial_output — ver
+    // calculateExportableIndustrialSurplus en economic-sectors.ts) — se deja
+    // en 0 para no confundir con los bienes de IMPORT.
+    {
+      key: "manufacturas_industriales",
+      category: "INDUSTRIAL_MANUFACTURED",
+      name: "Manufacturas industriales",
+      description: "Excedente de producción industrial vendido a mercados externos",
+      baseCostPerUnit: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+      unitDescription: "Lote de manufacturas industriales",
+      demandPerCapita: 0,
+    },
   ];
 
   const flows: TradeFlowSeed[] = [
@@ -1104,6 +1118,18 @@ export function generateTradeGoodsAndFlows(population: number): {
       targetVolume: foodStapleVolume,
       unitCost: 30,
       monthlyCost: foodStapleVolume * 30,
+    },
+    // F4.3: flujo de EXPORT — volumen/costo en 0 al sembrar, processTradeFlows
+    // los recalcula cada turno desde el excedente real de industrial_output
+    // (que arranca en 0 hasta que Economía acumule stock). targetVolume no se
+    // usa para EXPORT (es automático, sin sub-decisión de jugador).
+    {
+      goodKey: "manufacturas_industriales",
+      direction: "EXPORT",
+      monthlyVolume: 0,
+      targetVolume: 0,
+      unitCost: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+      monthlyCost: 0,
     },
   ];
 
