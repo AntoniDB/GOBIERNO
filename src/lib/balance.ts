@@ -1403,6 +1403,74 @@ export const BALANCE = {
   DIPLOMATIC_ISOLATION_HOSTILE_SHARE_THRESHOLD: 0.6,
   DIPLOMATIC_ISOLATION_BASE_PROB: 0.05,
   DIPLOMATIC_ISOLATION_SERVICES_PRODUCTIVITY_PENALTY: 10,
+
+  // ─── Resto de Fase 2 (F5.3): 5 ministerios nuevos ──────────────────────────
+  // Última sesión de Fase 5, cierra PHASE2.md. A diferencia de los 7
+  // ministerios de Fase 3 (núcleo común completo: catálogo + programas +
+  // recurso + crisis), PHASE2.md pide para estos 5 una integración MÁS
+  // LIGERA — "agregar sub-decisiones, conectar a indicadores existentes" —
+  // no un sistema completo cada uno. Full núcleo común queda como
+  // candidato de una eventual Fase 4 si alguno de estos 5 es elegido.
+  // Cada uno se conecta a UN indicador existente via una funcion wrapper
+  // (mismo patron de extension que calculateGDPWithSectors → WithInfra
+  // → WithGeopolitics), sin tocar la formula legacy.
+
+  // FOREIGN_AFFAIRS: modula la velocidad de las relaciones diplomaticas
+  // (GEOPOLITICS_RELATION_SHIFT_PROB, F5.2) — cierra la limitacion
+  // documentada explicitamente en esa sesion ("Country/Treaty sin
+  // ministerio dueño"). Un ministerio eficiente acelera el avance.
+  FOREIGN_AFFAIRS_SHIFT_PROB_BONUS_FACTOR: 0.15,
+
+  // ENVIRONMENT: calidad ambiental (regulacion + inversion en energias
+  // limpias) afecta el rendimiento agricola — PHASE2.md §8: "contaminacion,
+  // emisiones... conectar a salud, agricultura, eventos". Se conecta a
+  // Agricultura (F3.6) en vez de Salud para no tocar el sistema de
+  // enfermedades, mucho mas sensible y con tests extensos.
+  ENVIRONMENT_QUALITY_BASE: 40,
+  ENVIRONMENT_QUALITY_EFFICIENCY_FACTOR: 0.35,
+  ENVIRONMENT_QUALITY_REGULATION_FACTOR: 0.25,
+  /** Cuanto de la calidad ambiental (0-1) se traduce en bono/penalidad de seguridad alimentaria. */
+  ENVIRONMENT_FOOD_SECURITY_FACTOR: 8,
+
+  // LABOR: regulacion laboral + capacitacion mueven el desempleo real —
+  // extiende calculateUnemployment (legacy, indicators.ts) igual que
+  // Agricultura extendio calculateFoodSecurity en F3.6.
+  LABOR_UNEMPLOYMENT_EFFICIENCY_FACTOR: 0.02,
+  /** Capacitacion baja desempleo (mejor empleabilidad); regulacion muy protectora lo sube un poco (rigidez del mercado). */
+  LABOR_TRAINING_UNEMPLOYMENT_REDUCTION: 3,
+  LABOR_REGULATION_RIGIDITY_PENALTY: 1.5,
+
+  // CULTURE: inversion cultural como pluralismo blando — toca
+  // regimeMetrics.politicalPluralism directamente (campo acumulativo via
+  // deltas, mismo patron seguro que applyDrugPolicyRegimePressure en
+  // security.ts), no calculateGeneralApproval (usado en multiples puntos
+  // sensibles de turn.ts: mociones de censura, resultado electoral — demasiado
+  // riesgo para envolverlo en una sesion de alcance ligero).
+  CULTURE_INVESTMENT_THRESHOLD: 60,
+  CULTURE_PLURALISM_BONUS: 0.4,
+  CULTURE_DISINVESTMENT_THRESHOLD: 20,
+  CULTURE_PLURALISM_PENALTY: -0.3,
+
+  // SCIENCE_TECH: produce el recurso `engineers` (ya declarado en
+  // RESOURCE_TYPES desde F3.1) — entrada propia en MINISTRY_RESOURCE_
+  // PROFILES, sumada nacionalmente junto a la de Educacion (mismo recurso,
+  // dos productores, ver calculateResourceFlows: suma por tipo across
+  // ministerios). vinculacionUniversidades premia la sinergia con Educacion.
+  SCIENCE_TECH_ENGINEER_PRODUCTION_FACTOR: 0.35,
+
+  // ─── Rebalanceo de presupuesto (F5.3) ──────────────────────────────────────
+  // Los 5 ministerios nuevos entran con presupuesto bajo (expanden opciones,
+  // no reemplazan gasto de los 9 ministerios ya profundizados). budgetPercent
+  // de los 9 existentes se recorta 1pt cada uno (9pts liberados); los 5
+  // nuevos entran con distintos pesos sumando esos 9pts, manteniendo el
+  // total en 100.
+  PHASE2_MINISTRY_BUDGET: {
+    FOREIGN_AFFAIRS: 2,
+    ENVIRONMENT: 2,
+    LABOR: 2,
+    CULTURE: 1,
+    SCIENCE_TECH: 2,
+  },
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

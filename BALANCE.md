@@ -911,6 +911,133 @@ crecimiento propia.
 
 ---
 
+## Resto de Fase 2 — 5 ministerios nuevos (F5.3, sept 2026) — cierra PHASE2.md
+
+Última sesión de Fase 5. Siembra los 5 ministerios de PHASE2.md §4 que
+faltaban (`FOREIGN_AFFAIRS`, `ENVIRONMENT`, `LABOR`, `CULTURE`,
+`SCIENCE_TECH` — ya en el enum `MinistryKey` desde el inicio del proyecto,
+igual que `INFRASTRUCTURE` en F5.1). **Sin migración de esquema**: a
+diferencia de los 9 ministerios ya profundizados, ninguno de estos 5 tiene
+catálogo propio — son filas `Ministry` nuevas con `subDecisions` (JSON, sin
+migración) sobre un `MinistryKey` que ya existía.
+
+**Decisión de alcance deliberada, distinta a Fase 3:** PHASE2.md pide para
+estos 5 una integración **más ligera** que "núcleo común" — *"agregar
+sub-decisiones, conectar a indicadores existentes, actualizar
+generateMinistries"* — no un catálogo + programas + recurso + crisis
+completo cada uno. Cada ministerio se conecta a **un** indicador existente
+vía una función wrapper (mismo patrón de extensión que la cadena de PIB:
+Sectores → Infraestructura → Geopolítica), sin tocar la fórmula legacy.
+Full núcleo común queda como candidato de una eventual Fase 4 si alguno de
+estos 5 es elegido para profundizar.
+
+**Las 5 conexiones:**
+
+1. **`FOREIGN_AFFAIRS`** — modula `GEOPOLITICS_RELATION_SHIFT_PROB` (F5.2)
+   directamente en `geopolitics.ts:updateCountries`: un cuerpo diplomático
+   eficiente acelera el avance hacia `ALLY` con los países vecinos. Cierra
+   la limitación documentada explícitamente en F5.2 ("Country/Treaty sin
+   ministerio dueño"). Sin ministerio, el bono es 0 — compatibilidad total.
+
+2. **`ENVIRONMENT`** — `calculateFoodSecurityWithEnvironment`
+   (`environment.ts`) extiende `calculateFoodSecurityWithTrade`
+   (Agricultura, F3.6) con un bono/penalidad por calidad ambiental (PHASE2
+   §8: *"contaminación, emisiones... conectar a salud, agricultura,
+   eventos"*). Se conectó a Agricultura, no a Salud — el sistema de
+   enfermedades es mucho más sensible y con tests extensos, no justificaba
+   el riesgo para una integración de alcance ligero.
+
+3. **`LABOR`** — `calculateUnemploymentWithLabor` (`labor.ts`) extiende
+   `calculateUnemployment` (legacy, indicators.ts): capacitación baja
+   desempleo real, regulación laboral muy protectora lo sube un poco
+   (tensión real entre protección y rigidez del mercado).
+
+4. **`CULTURE`** — `applyCulturalInvestmentRegimePressure` (`culture.ts`)
+   toca `regimeMetrics.politicalPluralism` directamente (campo acumulativo
+   vía deltas, mismo patrón seguro que `applyDrugPolicyRegimePressure` en
+   `security.ts`, F3.3) — inversión cultural sostenida como pluralismo
+   blando. **Deliberadamente NO se envolvió `calculateGeneralApproval`**:
+   se usa en múltiples puntos sensibles de `turn.ts` (mociones de censura,
+   resultado electoral) — demasiado riesgo para esta sesión de alcance
+   ligero.
+
+5. **`SCIENCE_TECH`** — produce `engineers` (ya declarado en
+   `RESOURCE_TYPES` desde F3.1) como **segundo productor**, en una entrada
+   propia de `MINISTRY_RESOURCE_PROFILES` — el motor ya suma producción
+   del mismo tipo de recurso entre ministerios (`calculateResourceFlows`),
+   así que se integra sin tocar el perfil de Educación.
+   `vinculacionUniversidades` premia la sinergia con Educación.
+
+**Complicaciones resueltas al sembrar 5 ministerios nuevos a la vez (lección
+de F5.1, aplicada de raíz esta vez):**
+
+- **`generateOfficials()`** ganó 5 `MINISTER` más, agregados **al final**
+  del array (índices 19-23) — mismo criterio que F5.1 con `INFRASTRUCTURE`
+  (índice 18), para no correr los índices hardcodeados de `JUDGE`/
+  `PROSECUTOR`/`GENERAL`/`MINISTRY_DIRECTOR` en `seed-game.ts`.
+- **`seed-game.ts`** reemplazó el ternario de F5.1 (`i < 8 ? ... :
+  officials[lastIndex]`, que solo servía para UN ministerio adicional) por
+  una fórmula `ministerOfficialIndexFor(i)` que generaliza a **cualquier
+  cantidad** de ministerios añadidos al final — `i < 8 ? i : 18 + (i - 8)`.
+- **`generateMinistries()` rebalanceó `budgetPercent`**: los 9 ministerios
+  existentes bajaron 1pt cada uno (9pts liberados) para que los 5 nuevos
+  (`PHASE2_MINISTRY_BUDGET` en `balance.ts`: 2/2/2/1/2) mantengan la suma
+  en 100.
+- **Registro en 6 mapas de UI** (mismos archivos que F5.1:
+  `budget-slider.tsx`, `negotiation-panel.tsx`, `minister-selector.tsx`,
+  `ministry-view.tsx`, `dashboard/page.tsx`, `ministerios/page.tsx`,
+  `ministerios/[key]/page.tsx`) — sigue sin origen único de verdad, no se
+  generalizó (mismo criterio de alcance mínimo).
+
+**🐛 Bug real encontrado y corregido de una sesión anterior (F5.1):** al
+agregar los alias de `MINISTRY_KEY_ALIASES` (`indicators.ts`) para los 5
+ministerios nuevos, se detectó que **faltaba el alias de
+`INFRASTRUCTURE`** desde F5.1 — `getMinistryImpact(state,
+"infraestructura")` caía siempre al *fallback* (25), **sin importar la
+eficiencia o presupuesto real del ministerio**. Confirmado empíricamente:
+`efficiency=5` y `efficiency=95` daban el mismo resultado. El bug no lo
+detectaron los tests de F5.1 porque ninguno variaba *solo* la eficiencia
+para observar el efecto en `coveragePercent`/`condition` — las demás
+variables de esas fórmulas (`inversionMantenimiento`,
+`priorizacionUrbanoRural`) sí producían diferencias, ocultando que el
+término de eficiencia estaba muerto. Corregido agregando el alias, y se
+sumó un test de regresión dedicado en `infrastructure.test.ts`. **Lección
+para sesiones futuras que siembren un ministerio nuevo: agregar SIEMPRE su
+alias a `MINISTRY_KEY_ALIASES` como parte del checklist, y verificar con
+un test que varíe *solo* `efficiency`, no solo las sub-decisiones.**
+
+**Ajustar:** las constantes de las 5 conexiones y el rebalanceo de
+presupuesto viven en el bloque "Resto de Fase 2" de `balance.ts`.
+
+**Fuera de alcance de F5.3** (documentado, no implementado): demografía
+detallada (`PopulationSegment`, PHASE2.md §6) — único ítem de PHASE2.md
+que requiere un modelo nuevo (migración), no reutiliza nada existente
+como los demás; se evaluó pero se descartó por tamaño para esta sesión ya
+grande. Full núcleo común (catálogo + programas + recurso + crisis) para
+cualquiera de los 5 ministerios nuevos, si alguno resulta elegido en una
+eventual Fase 4.
+
+---
+
+## ✅ Fase 5 completa (sept 2026): PHASE2.md resuelto
+
+F5.1 Infraestructura + división regional → F5.2 Geopolítica → F5.3 resto
+de Fase 2. Los 9 ítems originales de `PHASE2.md` quedan: 4 resueltos por
+completo (Enfermedades y Modelo monetario ya estaban resueltos por Fase 3
+antes de esta sesión; Infraestructura y Geopolítica se resolvieron aquí),
+3 con integración ligera deliberada (Ministerios nuevos, División
+regional, Medio ambiente — folded en `ENVIRONMENT`), y 1 fuera de alcance
+documentado (Demografía detallada, único que pedía un modelo nuevo). De
+650 tests totales (577 al cerrar la Fase 3) a lo largo de 3 sesiones sin
+pausa.
+
+**Siguiente paso del plan:** Fase 4 (elegir 2-3 ministerios de los 7 de
+Fase 3 para profundizar al nivel de Salud) sigue pendiente y sin fecha,
+deferida por decisión explícita de Antonio al cerrar la Fase 3 — es la
+única fase del plan original que no se tocó en esta racha de sesiones.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

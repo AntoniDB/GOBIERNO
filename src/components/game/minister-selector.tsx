@@ -49,6 +49,11 @@ const MINISTRY_NAMES: Record<string, string> = {
   AGRICULTURE: "Agricultura",
   SOCIAL_DEVELOPMENT: "Desarrollo Social",
   INFRASTRUCTURE: "Infraestructura",
+  FOREIGN_AFFAIRS: "Relaciones Exteriores",
+  ENVIRONMENT: "Medio Ambiente",
+  LABOR: "Trabajo",
+  CULTURE: "Cultura",
+  SCIENCE_TECH: "Ciencia y Tecnología",
 };
 
 interface MinisterSelectorProps {

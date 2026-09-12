@@ -24,6 +24,11 @@ const MINISTRY_CFG: Record<string, { name: string; abbr: string; color: string; 
   AGRICULTURE:        { name: "Agricultura",         abbr: "AGR", color: "#8844CC", description: "Gestiona subsidios al productor y la inversión en infraestructura rural para garantizar la seguridad alimentaria nacional." },
   SOCIAL_DEVELOPMENT: { name: "Desarrollo Social",   abbr: "DES", color: "#FF6600", description: "Define la focalización de programas sociales y prioriza la atención a niñez, adultos mayores y mujeres en situación de vulnerabilidad." },
   INFRASTRUCTURE:     { name: "Infraestructura",     abbr: "INF", color: "#00A8CC", description: "Gestiona energía, agua, caminos, ferrocarriles, internet y vivienda, priorizando entre mantenimiento y obra nueva, y entre zonas urbanas y rurales." },
+  FOREIGN_AFFAIRS:    { name: "Relaciones Exteriores", abbr: "REX", color: "#3F51B5", description: "Gestiona la política diplomática y el vínculo con países vecinos, acelerando el avance hacia relaciones de alianza." },
+  ENVIRONMENT:        { name: "Medio Ambiente",      abbr: "AMB", color: "#2E7D32", description: "Regula emisiones e invierte en energías limpias, con impacto directo en la calidad ambiental y la seguridad alimentaria." },
+  LABOR:              { name: "Trabajo",             abbr: "TRA", color: "#F57C00", description: "Regula el mercado laboral e invierte en capacitación, moviendo el desempleo real del país." },
+  CULTURE:            { name: "Cultura",             abbr: "CUL", color: "#C2185B", description: "Invierte en cultura y preservación del patrimonio, fomentando el pluralismo político como poder blando." },
+  SCIENCE_TECH:       { name: "Ciencia y Tecnología", abbr: "CYT", color: "#00796B", description: "Financia investigación aplicada y vinculación universitaria, formando ingenieros junto a Educación." },
 };
 
 function getEffColor(v: number) {

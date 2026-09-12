@@ -17,6 +17,11 @@ const MINISTRY_CFG: Record<string, { name: string; abbr: string; color: string }
   AGRICULTURE:        { name: "AGRICULTURA",       abbr: "AGR", color: "#8844CC" },
   SOCIAL_DEVELOPMENT: { name: "DESARROLLO SOCIAL", abbr: "DES", color: "#FF6600" },
   INFRASTRUCTURE:     { name: "INFRAESTRUCTURA",   abbr: "INF", color: "#00A8CC" },
+  FOREIGN_AFFAIRS:    { name: "RELACIONES EXTERIORES", abbr: "REX", color: "#3F51B5" },
+  ENVIRONMENT:        { name: "MEDIO AMBIENTE",    abbr: "AMB", color: "#2E7D32" },
+  LABOR:              { name: "TRABAJO",           abbr: "TRA", color: "#F57C00" },
+  CULTURE:            { name: "CULTURA",           abbr: "CUL", color: "#C2185B" },
+  SCIENCE_TECH:       { name: "CIENCIA Y TECNOLOGÍA", abbr: "CYT", color: "#00796B" },
 };
 
 export default function MinistryDetailPage() {

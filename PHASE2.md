@@ -51,30 +51,35 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   - Crear `src/lib/engine/infrastructure.ts` con efectos en economia y calidad de vida
   - Nueva vista `/infraestructura` con mapa conceptual de regiones
 
-### 4. Ministerios fase 2
+### 4. Ministerios fase 2 — ✅ RESUELTO (F5.1/F5.3, sept 2026)
 - **Enumerados**: `FOREIGN_AFFAIRS`, `ENVIRONMENT`, `LABOR`, `INFRASTRUCTURE`, `CULTURE`, `SCIENCE_TECH`
-- **Estado**: Definidos en el enum `MinistryKey` pero no creados en seed ni game-factory.
-  Nota: los 8 ministerios originales (`HEALTH...SOCIAL_DEVELOPMENT`) SÍ
-  tienen núcleo común completo desde el cierre de la Fase 3 (sept 2026) —
-  catálogo propio, programas, recurso cross-ministry y crisis cada uno. Solo
-  faltan estos 6.
-- **Integracion**:
-  - Agregar sub-decisiones para cada ministerio nuevo
-  - Conectar a indicadores existentes (ej: ENVIRONMENT → salud, desastres naturales)
-  - Actualizar `generateMinistries` en `game-factory.ts`
-  - `INFRASTRUCTURE` se seedea primero, como parte de F5.1 (ver ítem #3)
+- **Estado**: Los 6 sembrados en `generateMinistries()`. `INFRASTRUCTURE`
+  (F5.1) con núcleo común completo (catálogo Infrastructure, 3 programas,
+  recurso, 2 crisis). Los otros 5 (F5.3) con integración deliberadamente
+  más ligera — sub-decisiones + una conexión a un indicador existente cada
+  uno vía función wrapper, sin catálogo/programas/crisis propios (ver
+  `BALANCE.md` § "Resto de Fase 2"). Full núcleo común queda pendiente para
+  cualquiera de estos 5 si una eventual Fase 4 los elige.
+  Nota: los 8 ministerios originales (`HEALTH...SOCIAL_DEVELOPMENT`)
+  tienen núcleo común completo desde el cierre de la Fase 3 (sept 2026).
 
-### 5. Division regional — 🔄 EN CURSO (F5.1, sept 2026)
+### 5. Division regional — 🔄 PARCIAL (F5.1, sept 2026)
 - **Modelo**: `Region` (populationPercent, povertyRate, infrastructureLevel)
-- **Integracion**:
-  - Region ya se genera con 3-6 regiones diferenciadas desde Salud-3A — no
-    hace falta generar nada nuevo, solo LEER los campos genéricos que ya
-    existen y hoy solo usa Salud
-  - Desglosar `povertyRate` y otros indicadores por region
-  - Afectar aprobacion y estabilidad por region
+- **Estado**: `calculateRegionalPoverty`/`calculateRegionalPovertyBreakdown`
+  (`infrastructure.ts`) leen los campos genéricos de `Region` (ya sembrados
+  desde Salud-3A, antes solo usados por Salud) para dar una lectura de
+  pobreza por región. Es informativo — no reemplaza `state.povertyRate`
+  (agregado nacional que sigue leyendo el resto del motor).
+- **Pendiente**: afectar aprobación/estabilidad por región de forma real
+  (hoy solo se lee, no se aplica ningún efecto de vuelta al juego); vista
+  dedicada que muestre el desglose.
 
-### 6. Demografia detallada
+### 6. Demografia detallada — ⛔ FUERA DE ALCANCE (evaluado en F5.3, sept 2026)
 - **Concepto**: Piramide poblacional, mortalidad por edad, natalidad
+- **Por qué no se hizo en F5.3**: único ítem de este documento que requiere
+  un modelo nuevo (`PopulationSegment`, migración) en vez de reutilizar
+  algo ya sembrado — se evaluó y se descartó por tamaño para una sesión ya
+  grande (5 ministerios de una vez). Candidato de una sesión dedicada.
 - **Integracion**:
   - Agregar modelo `PopulationSegment` (ageGroup, count, birthRate, deathRate)
   - Conectar a ministerio de SALUD y DESARROLLO_SOCIAL
@@ -86,11 +91,17 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   autonomía/efectividad del organismo `CENTRAL_BANK` (antes huérfano). Ver
   `BALANCE.md` § "Ministerio de Economía — núcleo común (F3.2)".
 
-### 8. Medio ambiente y cambio climatico
+### 8. Medio ambiente y cambio climatico — 🔄 PARCIAL (F5.3, sept 2026)
 - **Concepto**: Contaminacion, emisiones, desastres naturales intensificados
-- **Integracion**:
-  - Conectar al ministerio ENVIRONMENT (nuevo)
-  - Agregar indicador ambiental que afecte salud, agricultura, eventos
+- **Estado**: `environment.ts:calculateEnvironmentalQuality` conecta
+  regulación ambiental + inversión en energías limpias del ministerio
+  ENVIRONMENT (ya sembrado) a la seguridad alimentaria (Agricultura, F3.6)
+  vía `calculateFoodSecurityWithEnvironment`. Deliberadamente NO se conectó
+  a Salud (sistema de enfermedades demasiado sensible para esta sesión de
+  alcance ligero) ni a eventos/desastres naturales.
+- **Pendiente**: conexión a salud, desastres naturales intensificados,
+  emisiones como concepto propio (hoy es un solo indicador agregado de
+  "calidad ambiental", no un desglose de contaminación/emisiones).
 
 ---
 

@@ -19,6 +19,11 @@ const MIN_CFG: Record<
   AGRICULTURE:        { abbr: "AGR", name: "Agricultura",         color: "#8844CC", icon: "◉" },
   SOCIAL_DEVELOPMENT: { abbr: "DES", name: "Desarrollo Social",  color: "#FF6600", icon: "◇" },
   INFRASTRUCTURE:     { abbr: "INF", name: "Infraestructura",    color: "#00A8CC", icon: "⚙" },
+  FOREIGN_AFFAIRS:    { abbr: "REX", name: "Relaciones Exteriores", color: "#3F51B5", icon: "◐" },
+  ENVIRONMENT:        { abbr: "AMB", name: "Medio Ambiente",     color: "#2E7D32", icon: "❋" },
+  LABOR:              { abbr: "TRA", name: "Trabajo",            color: "#F57C00", icon: "⚒" },
+  CULTURE:            { abbr: "CUL", name: "Cultura",            color: "#C2185B", icon: "♫" },
+  SCIENCE_TECH:       { abbr: "CYT", name: "Ciencia y Tecnología", color: "#00796B", icon: "⚛" },
 };
 
 const FF  = "var(--font-barlow-condensed,'Barlow Condensed',sans-serif)";

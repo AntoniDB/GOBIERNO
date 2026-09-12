@@ -170,6 +170,17 @@ describe("calculateInfrastructureCondition", () => {
     const state = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ efficiency: 100, subDecisions: { inversionMantenimiento: 100 } })] });
     expect(calculateInfrastructureCondition(state, "ENERGY")).toBeLessThanOrEqual(100);
   });
+
+  // Regresion (F5.3, sept 2026): a "infraestructura" le faltaba el alias en
+  // MINISTRY_KEY_ALIASES desde F5.1 — getMinistryImpact caia siempre al
+  // fallback (25) sin importar la eficiencia real del ministerio
+  // INFRASTRUCTURE. Confirmado empiricamente antes del fix: mismo resultado
+  // con efficiency=5 y efficiency=95.
+  it("la eficiencia real del ministerio INFRASTRUCTURE afecta condition (no un fallback fijo)", () => {
+    const stateBaja = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ efficiency: 5 })] });
+    const stateAlta = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ efficiency: 95 })] });
+    expect(calculateInfrastructureCondition(stateAlta, "ENERGY")).toBeGreaterThan(calculateInfrastructureCondition(stateBaja, "ENERGY"));
+  });
 });
 
 describe("updateInfrastructures", () => {

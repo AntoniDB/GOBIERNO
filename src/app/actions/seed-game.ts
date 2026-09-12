@@ -107,15 +107,19 @@ export async function createInitialGame(
   // ── Ministerios ───────────────────────────────────────────────────────
   // Los primeros 8 ministerios mapean 1:1 con los primeros 8 officials
   // (role MINISTER, indices 0-7 de generateOfficials). F5.1 agrego un 9no
-  // ministerio (INFRASTRUCTURE) — su ministro se agrego AL FINAL del array
-  // de officials (indice 18) para no correr los indices hardcodeados de
-  // JUDGE/PROSECUTOR/GENERAL/MINISTRY_DIRECTOR que siguen (ver comentario
-  // en game-factory.ts:generateOfficials).
+  // ministerio (INFRASTRUCTURE, indice de official 18) y F5.3 agrego 5 mas
+  // (FOREIGN_AFFAIRS/ENVIRONMENT/LABOR/CULTURE/SCIENCE_TECH, indices de
+  // official 19-23) — todos AL FINAL del array de officials, en el mismo
+  // orden que generateMinistries() los declara, para no correr los indices
+  // hardcodeados de JUDGE/PROSECUTOR/GENERAL/MINISTRY_DIRECTOR que siguen
+  // (ver comentario en game-factory.ts:generateOfficials).
   const ministryData = generateMinistries();
-  const lastMinisterOfficialIndex = officials.length - 1;
+  // ministryData[0..7] → officials[0..7]; ministryData[8..] → officials[18..]
+  const ministerOfficialIndexFor = (ministryIndex: number): number =>
+    ministryIndex < 8 ? ministryIndex : 18 + (ministryIndex - 8);
   for (let i = 0; i < ministryData.length; i++) {
     const m = ministryData[i];
-    const ministerOfficial = i < 8 ? officials[i] : officials[lastMinisterOfficialIndex];
+    const ministerOfficial = officials[ministerOfficialIndexFor(i)];
     await prismaClient.ministry.create({
       data: {
         gameId, key: m.key, budgetPercent: m.budgetPercent,

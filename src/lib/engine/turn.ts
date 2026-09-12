@@ -24,7 +24,6 @@ import { calculateTreasury } from "./economy";
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
 import { updateOfficialCorruption } from "./corruption";
 import {
-  calculateUnemployment,
   calculateHealth,
   calculateHealthRegional,
   calculateGini,
@@ -60,7 +59,10 @@ import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./ec
 import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
-import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
+import { updateAgricultureSectors } from "./agriculture";
+import { calculateUnemploymentWithLabor } from "./labor";
+import { calculateFoodSecurityWithEnvironment } from "./environment";
+import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures } from "./infrastructure";
 import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithGeopolitics, updateCountries } from "./geopolitics";
@@ -711,12 +713,16 @@ export function processTurn(
   // calculatePovertyWithSocialPrograms lea el catálogo fresco.
   newState.socialProgramCoverages = updateSocialProgramCoverages(newState);
   newState.povertyRate = calculatePovertyWithSocialPrograms(newState);
-  newState.unemploymentRate = calculateUnemployment(newState);
+  // F5.3: efecto del Ministerio de Trabajo (capacitacion/regulacion) sobre
+  // el desempleo legacy, no calculateUnemployment solo.
+  newState.unemploymentRate = calculateUnemploymentWithLabor(newState);
   newState.sickRate = calculateHealthRegional(newState);
   // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
   // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).
   newState.agricultureSectors = updateAgricultureSectors(newState);
-  newState.foodSecurity = calculateFoodSecurityWithTrade(newState);
+  // F5.3: bono/penalidad de calidad ambiental (Medio Ambiente), no el
+  // legacy `calculateFoodSecurityWithTrade` solo.
+  newState.foodSecurity = calculateFoodSecurityWithEnvironment(newState);
   // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
   newState.securityCategories = updateSecurityCategories(newState);
   newState.crimeRate = calculateAggregateCrimeRate(newState.securityCategories);
@@ -884,6 +890,10 @@ export function processTurn(
   // regeneración de este turno no la compare como "sin cambios" y la
   // cancele — el próximo turno ya la ve como el nuevo valor de partida.
   applyDrugPolicyRegimePressure(newState);
+  // F5.3: presión mensual de inversión cultural sobre pluralismo político —
+  // mismo criterio de orden que la línea anterior (después de
+  // regenerateRegimeMetrics, para que no se cancele el mismo turno).
+  applyCulturalInvestmentRegimePressure(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 11: Disparar eventos aleatorios

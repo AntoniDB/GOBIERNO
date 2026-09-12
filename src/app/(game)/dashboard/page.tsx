@@ -18,6 +18,11 @@ const MIN_CFG: Record<string, { abbr: string; color: string }> = {
   AGRICULTURE:        { abbr: "AGR", color: "#8844CC" },
   SOCIAL_DEVELOPMENT: { abbr: "DES", color: "#FF6600" },
   INFRASTRUCTURE:     { abbr: "INF", color: "#00A8CC" },
+  FOREIGN_AFFAIRS:    { abbr: "REX", color: "#3F51B5" },
+  ENVIRONMENT:        { abbr: "AMB", color: "#2E7D32" },
+  LABOR:              { abbr: "TRA", color: "#F57C00" },
+  CULTURE:            { abbr: "CUL", color: "#C2185B" },
+  SCIENCE_TECH:       { abbr: "CYT", color: "#00796B" },
 };
 
 /* ── Clases sociales ─────────────────────────────────────────────────────────── */

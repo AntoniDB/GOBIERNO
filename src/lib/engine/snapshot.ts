@@ -7,17 +7,18 @@ import { calculateApprovalByClass, calculateGeneralApproval } from "./approval";
 import { calculateGlobalCorruption } from "./corruption";
 import { classifyRegime } from "./regime";
 import {
-  calculateUnemployment,
   calculateHealthRegional,
   calculateGini,
 } from "./indicators";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate } from "./security";
-import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
+import { updateAgricultureSectors } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures } from "./infrastructure";
 import { calculateGDPWithGeopolitics } from "./geopolitics";
+import { calculateUnemploymentWithLabor } from "./labor";
+import { calculateFoodSecurityWithEnvironment } from "./environment";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -44,11 +45,13 @@ export function createMonthSnapshot(
   // F3.7: catálogo de cobertura social, no el legacy `calculatePoverty` simple.
   const freshSocialCoverages = updateSocialProgramCoverages(state);
   const povertyRate = calculatePovertyWithSocialPrograms(state, freshSocialCoverages);
-  const unemploymentRate = calculateUnemployment(state);
+  // F5.3: efecto del Ministerio de Trabajo, no calculateUnemployment solo.
+  const unemploymentRate = calculateUnemploymentWithLabor(state);
   const sickRate = calculateHealthRegional(state);
   // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.
   const freshAgricultureSectors = updateAgricultureSectors(state);
-  const foodSecurity = calculateFoodSecurityWithTrade(state, freshAgricultureSectors);
+  // F5.3: bono/penalidad de calidad ambiental (Medio Ambiente).
+  const foodSecurity = calculateFoodSecurityWithEnvironment(state, freshAgricultureSectors);
   // F3.3: agregado del catálogo por categoría, no el legacy `crimeRate` simple.
   const crimeRate = calculateAggregateCrimeRate(updateSecurityCategories(state));
   // F3.1: agregado del catálogo por nivel, no el legacy eficiencia×presupuesto.

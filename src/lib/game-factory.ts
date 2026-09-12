@@ -2,6 +2,12 @@
 // Segun preset y dificultad. Usado por el wizard de nueva partida.
 // Nombres en espaniol, ideologias realistas, sin dependencia de DB.
 
+// F5.3: unico import del archivo — PHASE2_MINISTRY_BUDGET centraliza en
+// balance.ts el presupuesto de los 5 ministerios nuevos, siguiendo la regla
+// de oro de AGENTS.md ("centralizar constantes de balance en lib/balance.ts")
+// en vez de duplicar los valores aqui.
+import { BALANCE } from "./balance";
+
 export interface PresetConfig {
   treasury: number;
   population: number;
@@ -314,6 +320,23 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 30),
       reputation: 40 + Math.floor(Math.random() * 35),
     },
+    // F5.3 — 5 ministros mas (FOREIGN_AFFAIRS/ENVIRONMENT/LABOR/CULTURE/
+    // SCIENCE_TECH), agregados AL FINAL (indices 19-23) por el mismo motivo
+    // que el de INFRASTRUCTURE arriba: no correr los indices hardcodeados
+    // de seed-game.ts. nombreAleatorio(60+i) para no colisionar con
+    // lideres de partido (20-24), contralor (25), infraestructura (26) o
+    // senadores (30+, 50+) en seed-game.ts.
+    ...Array.from({ length: 5 }, (_, i) => ({
+      name: nombreAleatorio(60 + i),
+      role: "MINISTER",
+      ideology: { economic: (i - 2) * 12, social: (i - 2) * 8, authority: (i - 2) * -6 },
+      loyalty: 45 + Math.floor(Math.random() * 35),
+      ambition: 15 + Math.floor(Math.random() * 35),
+      wealth: 65000 + Math.floor(Math.random() * 170000),
+      corruption: Math.min(100, Math.max(1, Math.round((4 + Math.floor(Math.random() * 11)) * mult))),
+      skill: 55 + Math.floor(Math.random() * 30),
+      reputation: 40 + Math.floor(Math.random() * 35),
+    })),
   ];
 }
 
@@ -325,18 +348,26 @@ export interface MinistryData {
 
 export function generateMinistries(): MinistryData[] {
   return [
-    { key: "HEALTH", budgetPercent: 13, subDecisions: { vacunacion: true, saludMental: false } },
-    { key: "EDUCATION", budgetPercent: 15, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
-    { key: "ECONOMY", budgetPercent: 17, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50 } },
-    { key: "DEFENSE", budgetPercent: 9, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
-    { key: "SECURITY", budgetPercent: 11, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
-    { key: "JUSTICE", budgetPercent: 8, subDecisions: { juecesContratados: 200, prioridadCorrupcion: 60, durezaPenal: 50 } },
-    { key: "AGRICULTURE", budgetPercent: 10, subDecisions: { subsidioPequenoProductor: 70, infraestructuraRural: 40 } },
-    { key: "SOCIAL_DEVELOPMENT", budgetPercent: 11, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
+    { key: "HEALTH", budgetPercent: 12, subDecisions: { vacunacion: true, saludMental: false } },
+    { key: "EDUCATION", budgetPercent: 14, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
+    { key: "ECONOMY", budgetPercent: 16, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50 } },
+    { key: "DEFENSE", budgetPercent: 8, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
+    { key: "SECURITY", budgetPercent: 10, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
+    { key: "JUSTICE", budgetPercent: 7, subDecisions: { juecesContratados: 200, prioridadCorrupcion: 60, durezaPenal: 50 } },
+    { key: "AGRICULTURE", budgetPercent: 9, subDecisions: { subsidioPequenoProductor: 70, infraestructuraRural: 40 } },
+    { key: "SOCIAL_DEVELOPMENT", budgetPercent: 10, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
     // F5.1 — noveno ministerio, primero de Fase 2/5. inversionMantenimiento:
     // 0=obra nueva, 100=mantenimiento preventivo. priorizacionUrbanoRural:
     // 0=rural, 100=urbano.
-    { key: "INFRASTRUCTURE", budgetPercent: 6, subDecisions: { inversionMantenimiento: 40, priorizacionUrbanoRural: 50 } },
+    { key: "INFRASTRUCTURE", budgetPercent: 5, subDecisions: { inversionMantenimiento: 40, priorizacionUrbanoRural: 50 } },
+    // F5.3 — 5 ministerios finales de Fase 2, integracion ligera (ver
+    // balance.ts § "Resto de Fase 2"). budgetPercent bajo a proposito:
+    // expanden opciones, no reemplazan gasto de los 9 ya profundizados.
+    { key: "FOREIGN_AFFAIRS", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.FOREIGN_AFFAIRS, subDecisions: { prioridadDiplomatica: 50, presupuestoEmbajadas: 40 } },
+    { key: "ENVIRONMENT", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.ENVIRONMENT, subDecisions: { regulacionAmbiental: 40, inversionEnergiasLimpias: 30 } },
+    { key: "LABOR", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.LABOR, subDecisions: { regulacionLaboral: 50, inversionCapacitacion: 40 } },
+    { key: "CULTURE", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.CULTURE, subDecisions: { inversionCultural: 30, preservacionPatrimonio: 40 } },
+    { key: "SCIENCE_TECH", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.SCIENCE_TECH, subDecisions: { inversionInvestigacion: 40, vinculacionUniversidades: 40 } },
   ];
 }
 

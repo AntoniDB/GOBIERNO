@@ -909,6 +909,172 @@ function InfrastructureDecisions({
   );
 }
 
+// ─── F5.3: 5 ministerios de integración ligera (ver BALANCE.md § "Resto de
+// Fase 2") — sin catálogo ni programas propios, solo sub-decisiones que
+// conectan a un indicador existente vía una función wrapper. ──────────────
+
+function ForeignAffairsDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Prioridad diplomática"
+        value={(subDecisions.prioridadDiplomatica as number) ?? 50}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("prioridadDiplomatica", v)}
+        leftLabel="Aislacionismo"
+        rightLabel="Multilateralismo"
+      />
+      <NumberInputControl
+        label="Presupuesto de embajadas"
+        value={(subDecisions.presupuestoEmbajadas as number) ?? 40}
+        min={0}
+        step={5}
+        onChange={(v) => onChange("presupuestoEmbajadas", v)}
+      />
+      <p className="text-xs text-muted-foreground">
+        Un cuerpo diplomático eficiente acelera el avance hacia relaciones de alianza con los países vecinos (ver panel de Geopolítica).
+      </p>
+    </div>
+  );
+}
+
+function EnvironmentDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Regulación ambiental"
+        value={(subDecisions.regulacionAmbiental as number) ?? 40}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("regulacionAmbiental", v)}
+        leftLabel="Laxa"
+        rightLabel="Estricta"
+      />
+      <SliderControl
+        label="Inversión en energías limpias"
+        value={(subDecisions.inversionEnergiasLimpias as number) ?? 30}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("inversionEnergiasLimpias", v)}
+      />
+      <p className="text-xs text-muted-foreground">
+        La calidad ambiental afecta directamente la seguridad alimentaria nacional.
+      </p>
+    </div>
+  );
+}
+
+function LaborDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Regulación laboral"
+        value={(subDecisions.regulacionLaboral as number) ?? 50}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("regulacionLaboral", v)}
+        leftLabel="Flexible"
+        rightLabel="Protector"
+      />
+      <SliderControl
+        label="Inversión en capacitación"
+        value={(subDecisions.inversionCapacitacion as number) ?? 40}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("inversionCapacitacion", v)}
+      />
+      <p className="text-xs text-muted-foreground">
+        La capacitación baja el desempleo real; una regulación muy protectora lo sube un poco (rigidez del mercado).
+      </p>
+    </div>
+  );
+}
+
+function CultureDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Inversión cultural"
+        value={(subDecisions.inversionCultural as number) ?? 30}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("inversionCultural", v)}
+      />
+      <SliderControl
+        label="Preservación del patrimonio"
+        value={(subDecisions.preservacionPatrimonio as number) ?? 40}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("preservacionPatrimonio", v)}
+      />
+      <p className="text-xs text-muted-foreground">
+        Inversión cultural sostenida fomenta el pluralismo político (poder blando).
+      </p>
+    </div>
+  );
+}
+
+function ScienceTechDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Inversión en investigación"
+        value={(subDecisions.inversionInvestigacion as number) ?? 40}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("inversionInvestigacion", v)}
+      />
+      <SliderControl
+        label="Vinculación con universidades"
+        value={(subDecisions.vinculacionUniversidades as number) ?? 40}
+        min={0}
+        max={100}
+        unit="%"
+        onChange={(v) => onChange("vinculacionUniversidades", v)}
+      />
+      <p className="text-xs text-muted-foreground">
+        Forma ingenieros junto a Educación — mayor vinculación universitaria, mayor producción efectiva.
+      </p>
+    </div>
+  );
+}
+
 export function SubDecisions({ ministryKey, subDecisions, onSubDecisionChange }: SubDecisionsProps) {
   const pendingInput = useGameStore((s) => s.pendingInput);
 
@@ -944,6 +1110,16 @@ export function SubDecisions({ ministryKey, subDecisions, onSubDecisionChange }:
         return <SocialDevelopmentDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
       case "INFRASTRUCTURE":
         return <InfrastructureDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "FOREIGN_AFFAIRS":
+        return <ForeignAffairsDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "ENVIRONMENT":
+        return <EnvironmentDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "LABOR":
+        return <LaborDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "CULTURE":
+        return <CultureDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "SCIENCE_TECH":
+        return <ScienceTechDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
       default:
         return <p className="text-sm text-muted-foreground">Sin decisiones configuradas para este ministerio.</p>;
     }

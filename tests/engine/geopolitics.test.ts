@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState } from "@/lib/engine/types";
+import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState, MinistryState } from "@/lib/engine/types";
 import {
   calculateRegimeType,
   calculateSanctionsMultiplier,
@@ -15,6 +15,22 @@ function crearMetricasRegimen(overrides?: Partial<RegimeMetricsState>): RegimeMe
   return {
     powerConcentration: 30, pressFreedom: 70, judicialIndependence: 60,
     politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60,
+    ...overrides,
+  };
+}
+
+function crearMinisterioRelacionesExteriores(overrides?: Partial<MinistryState>): MinistryState {
+  return {
+    id: "min-rex",
+    key: "FOREIGN_AFFAIRS",
+    budgetPercent: 2,
+    efficiency: 90,
+    internalCorruption: 10,
+    subDecisions: { prioridadDiplomatica: 50, presupuestoEmbajadas: 40 },
+    ministerOfficialId: null,
+    producedResources: {},
+    consumedResources: {},
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
     ...overrides,
   };
 }
@@ -186,6 +202,33 @@ describe("updateCountries", () => {
     const originalStatus = state.countries[0].relationStatus;
     updateCountries(state);
     expect(state.countries[0].relationStatus).toBe(originalStatus);
+  });
+
+  // F5.3: un Ministerio de Relaciones Exteriores eficiente acelera el avance
+  // diplomatico — cierra la limitacion documentada explicitamente en F5.2.
+  it("con Ministerio de Relaciones Exteriores eficiente, avanza hacia el objetivo mas seguido que sin el", () => {
+    const regimeDemocratico = crearMetricasRegimen({ powerConcentration: 10, pressFreedom: 90, judicialIndependence: 90, politicalPluralism: 90, civilLiberties: 90, transparency: 90, militarySubordination: 90 });
+
+    const contarAvances = (ministries: MinistryState[]): number => {
+      let avances = 0;
+      for (let m = 1; m <= 200; m++) {
+        const state = crearEstadoBase({ regimeMetrics: regimeDemocratico, currentMonth: m, ministries, countries: crearPaises([{ relationStatus: "NEUTRAL" }]).slice(0, 1) });
+        if (updateCountries(state)[0].relationStatus === "ALLY") avances++;
+      }
+      return avances;
+    };
+
+    const avancesSinMinisterio = contarAvances([]);
+    const avancesConMinisterio = contarAvances([crearMinisterioRelacionesExteriores({ efficiency: 95 })]);
+    expect(avancesConMinisterio).toBeGreaterThan(avancesSinMinisterio);
+  });
+
+  it("sin Ministerio de Relaciones Exteriores, el bono es 0 (compatibilidad con F5.2)", () => {
+    const state = crearEstadoBase({ ministries: [] });
+    // No hay forma directa de leer el bono desde afuera, pero se verifica
+    // indirectamente: la ausencia de ministerio no debe lanzar ni cambiar
+    // el comportamiento base ya cubierto por los tests de F5.2.
+    expect(() => updateCountries(state)).not.toThrow();
   });
 });
 

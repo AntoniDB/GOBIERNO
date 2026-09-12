@@ -36,6 +36,7 @@ import { createRNG } from "../rng";
 import { classifyRegime } from "./regime";
 import { calculateGlobalCorruption } from "./corruption";
 import { calculateGeneralApproval } from "./approval";
+import { getMinistryImpact } from "./indicators";
 import { calculateAggregateCrimeRate } from "./security";
 import { updateSecurityCategories } from "./security";
 import { calculateGDPWithInfrastructure } from "./infrastructure";
@@ -94,6 +95,21 @@ function targetRelationStatus(regimeType: string): CountryState["relationStatus"
 }
 
 /**
+ * Bono a la probabilidad de avance diplomático por el Ministerio de
+ * Relaciones Exteriores (F5.3) — cierra la limitación documentada
+ * explícitamente en F5.2 ("Country/Treaty sin ministerio dueño"). Un
+ * cuerpo diplomático eficiente acelera el avance hacia el estado objetivo,
+ * sin ministerio el bono es 0 (compatibilidad total con partidas previas
+ * a F5.3 y con el comportamiento de F5.2).
+ */
+function foreignAffairsShiftBonus(state: GameState): number {
+  const ministry = state.ministries.find((m) => m.key === "FOREIGN_AFFAIRS" || m.key === "relaciones_exteriores");
+  if (!ministry) return 0;
+  const ministryImpact = getMinistryImpact(state, "relaciones_exteriores");
+  return (ministryImpact / 100) * BALANCE.FOREIGN_AFFAIRS_SHIFT_PROB_BONUS_FACTOR;
+}
+
+/**
  * Recalcula las relaciones con países vecinos. `relationStatus` es un enum
  * discreto, no un número — en vez de drift continuo, cada mes hay una
  * probabilidad de avanzar UN escalón (no saltar directo) hacia el estado
@@ -104,13 +120,14 @@ export function updateCountries(state: GameState): CountryState[] {
   const regimeType = calculateRegimeType(state);
   const target = targetRelationStatus(regimeType);
   const targetIdx = RELATION_ORDER.indexOf(target);
+  const shiftProb = BALANCE.GEOPOLITICS_RELATION_SHIFT_PROB + foreignAffairsShiftBonus(state);
 
   return (state.countries ?? []).map((country) => {
     const currentIdx = RELATION_ORDER.indexOf(country.relationStatus);
     if (currentIdx === targetIdx) return { ...country };
 
     const rng = createRNG(`geopolitics-${country.id}-${state.currentYear}-${state.currentMonth}`);
-    if (rng() >= BALANCE.GEOPOLITICS_RELATION_SHIFT_PROB) return { ...country };
+    if (rng() >= shiftProb) return { ...country };
 
     const step = currentIdx < targetIdx ? 1 : -1;
     return { ...country, relationStatus: RELATION_ORDER[currentIdx + step] };
