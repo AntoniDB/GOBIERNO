@@ -56,38 +56,15 @@ export function calculateExpenses(state: GameState): number {
 
   // Costo de leyes activas que tengan un costo definido en effectsJson
   let lawCosts = 0;
-  const lawDetails: Array<{ key: string; cost: number }> = [];
   for (const law of state.activeLaws) {
     const effects = law.effectsJson as Record<string, unknown>;
     const cost = effects["monthlyCost"] ?? effects["cost"];
     if (typeof cost === "number") {
       lawCosts += cost;
-      lawDetails.push({ key: law.lawKey, cost });
     }
   }
 
   const total = ministryExpenses + officialSalaries + organismExpenses + lawCosts;
-
-  // ── DEBUG: Desglose de gastos del turno ──
-  const fmt = (n: number) => n >= 1e9 ? `${(n/1e9).toFixed(2)}B` : `${(n/1e6).toFixed(2)}M`;
-  console.log("═══ GASTOS DEL TURNO ═══");
-  console.log(`  Ingreso:                  ${fmt(income)} AKN`);
-  console.log(`  Ministerios (${state.ministries.length}):         ${fmt(ministryExpenses)} AKN`);
-  for (const m of state.ministries) {
-    console.log(`    ${m.key}: ${m.budgetPercent}% → ${fmt((m.budgetPercent/100)*income)} AKN`);
-  }
-  console.log(`  Salarios (${activeOfficialCount} officials):     ${fmt(officialSalaries)} AKN`);
-  console.log(`  Organismos (${state.organisms.length}):            ${fmt(organismExpenses)} AKN`);
-  for (const org of state.organisms) {
-    console.log(`    ${org.type} "${org.name}": ${fmt(org.monthlyBudget)} AKN/mes`);
-  }
-  console.log(`  Leyes activas (${lawDetails.length} con costo):  ${fmt(lawCosts)} AKN`);
-  for (const l of lawDetails) {
-    console.log(`    ${l.key}: ${fmt(l.cost)} AKN/mes`);
-  }
-  console.log(`  ────────────────────────────────────`);
-  console.log(`  GASTO TOTAL:             ${fmt(total)} AKN`);
-  console.log(`  DÉFICIT/SUPERÁVIT:       ${fmt(income - total)} AKN`);
 
   return total;
 }
