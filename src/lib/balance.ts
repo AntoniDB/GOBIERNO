@@ -1551,6 +1551,17 @@ export const BALANCE = {
   // REGIONAL_CRIME_ACCESS_CAP/REGIONAL_GDP_DISPERSION_CAP).
   REGIONAL_EDUCATION_INFRA_FACTOR: 0.3,
   REGIONAL_EDUCATION_INFRA_CAP: 0.05,
+
+  // ─── Defensa Capa A — regional (F4.9, Fase 4, sept 2026) ───────────────────
+  // calculateRegionalDefenseCoupRiskModifier (infrastructure.ts) suma un
+  // termino ADITIVO (no multiplicativo, a diferencia de las otras Capas A)
+  // al riesgo de golpe por dificultad de acceso estatal regional. Asimetrico
+  // a proposito: solo penaliza. Calibrado para ser del mismo orden de
+  // magnitud que COUP_BASE_RISK (5) — nunca domina el calculo de coupRisk,
+  // que ya suma DEFENSE_LOYALTY_COUP_RISK_THRESHOLD×FACTOR (max 18) por el
+  // termino base de lealtad.
+  REGIONAL_DEFENSE_ACCESS_FACTOR: 10,
+  REGIONAL_DEFENSE_ACCESS_CAP: 5,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

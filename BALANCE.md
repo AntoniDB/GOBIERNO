@@ -1443,6 +1443,63 @@ ministerios candidatos por impacto sistémico que el plan original
 proponía (Economía, Seguridad, Educación) ya tienen su primera ronda de
 profundización de Fase 4.** Pendiente sin fecha en los 3: LRD propios.
 
+**Antonio eligió Defensa** como 4to ministerio de Fase 4.
+
+### F4.8 — Defensa Capa B: directores nominales
+
+Mismo patrón mecánico que F4.2/F4.4/F4.6 — puro sembrado. 3
+`MINISTRY_DIRECTOR` para `DEFENSE`, especialidades calcadas de las 3 ramas
+de `DefenseBranchState` (F3.4): `defensa_ejercito`, `defensa_naval`,
+`defensa_aerea`. `officials[33..35]`.
+
+**Verificación:** 3 tests nuevos (726 tests totales, antes 723). `npx
+tsc`: 139 (mismo baseline). `npx eslint` sin advertencias nuevas.
+
+### F4.9 — Defensa Capa A: acceso estatal regional
+
+**Diferencia estructural con las 3 Capas A anteriores:** Defensa no tiene
+un "aggregate scalar" propio que envolver como `crimeRate`/`educationLevel`
+— su indicador real hacia el resto del motor es
+`calculateLoyaltyCoupRiskModifier` (`defense.ts`), un **término aditivo**
+que `game-over.ts` suma directo al cálculo de `coupRisk` (no un agregado
+que se recalcula de cero cada turno). Esta Capa A extiende ESE término —
+mismo patrón de wrapper-chain, pero aplicado a un aditivo en vez de un
+promedio multiplicativo.
+
+`calculateRegionalDefenseCoupRiskModifier` (`infrastructure.ts`) suma
+riesgo de golpe por dificultad de acceso estatal regional promedio
+(`accessModifier` ponderado por población — mismo campo que la Capa A de
+Seguridad, pero aplicado a un indicador distinto): territorio mal
+conectado tensiona la logística militar y el control territorial más allá
+de lo que la lealtad de las ramas por sí sola captura.
+
+**Asimétrico a propósito — solo penaliza, nunca bonifica:** buen acceso
+(`accessModifier` bajo) no resta riesgo de golpe. Mismo espíritu que el
+término base, que solo se activa cuando la lealtad mínima cae bajo el
+umbral (nunca resta riesgo por lealtad alta). Calibrado
+(`REGIONAL_DEFENSE_ACCESS_FACTOR=10`, `_CAP=5`) para ser del mismo orden
+de magnitud que `COUP_BASE_RISK` (5) — nunca domina `coupRisk`, que ya
+suma hasta 18 por el término base de lealtad
+(`DEFENSE_LOYALTY_COUP_RISK_THRESHOLD × FACTOR`).
+
+`calculateLoyaltyCoupRiskModifierWithRegions` vive en `infrastructure.ts`
+(dueño de "División regional"), importando `calculateLoyaltyCoupRiskModifier`
+de `defense.ts` sin problema de import circular. El único call site
+(`game-over.ts`) se reescribió para usar el wrapper.
+
+**Verificación:** 9 tests nuevos en `infrastructure.test.ts` (735 tests
+totales, antes 726). `npx tsc`: 139 (mismo baseline). `npx eslint` sin
+advertencias nuevas (los 5 warnings reportados en `game-over.ts`/
+`infrastructure.ts` son preexistentes, confirmados con `git stash`).
+`scripts/simulate.ts` re-corrido: sigue en 0 anomalías —
+`post_conflicto+dificil` sigue disparando `golpe_estado` en el primer
+turno (esperado: sus regiones ya tienen `accessModifier` alto por diseño
+del preset, el nuevo término solo refuerza esa fragilidad, no la crea).
+
+Con F4.8+F4.9, los 4 ministerios de Fase 4 (Economía, Seguridad,
+Educación, Defensa) tienen su primera ronda de profundización. Pendiente
+sin fecha en los 4: LRD propios.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

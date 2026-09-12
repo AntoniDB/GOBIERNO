@@ -14,7 +14,7 @@
 import type { GameState, GameOverResult, GameOverConfig, RegimeMetricsState } from "./types";
 import { calculateGeneralApproval, calculateApprovalByClass } from "./approval";
 import { calculateGlobalCorruption } from "./corruption";
-import { calculateLoyaltyCoupRiskModifier } from "./defense";
+import { calculateLoyaltyCoupRiskModifierWithRegions } from "./infrastructure";
 import { BALANCE } from "../balance";
 
 const DEFAULT_CONFIG: GameOverConfig = {
@@ -103,7 +103,9 @@ export function checkGameOverConditions(
   // vez de depender solo del agregado efficiency×budgetPercent de arriba.
   // Sin catalogo (partidas previas a F3.4), devuelve 0 — no cambia el
   // comportamiento existente ni los tests que no siembran defenseBranches.
-  const loyaltyModifier = calculateLoyaltyCoupRiskModifier(state.defenseBranches ?? []);
+  // Fase 4 (Defensa Capa A): suma ademas la dificultad de acceso estatal
+  // regional (territorio mal conectado tensiona el control territorial).
+  const loyaltyModifier = calculateLoyaltyCoupRiskModifierWithRegions(state, state.defenseBranches ?? []);
 
   const coupRisk =
     BALANCE.COUP_BASE_RISK +

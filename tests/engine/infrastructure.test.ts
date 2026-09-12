@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState } from "@/lib/engine/types";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState, DefenseBranchState } from "@/lib/engine/types";
 import {
   calculateInfrastructureCoverage,
   calculateInfrastructureCondition,
@@ -16,6 +16,8 @@ import {
   calculateCrimeRateWithRegions,
   calculateRegionalEducationInfrastructureBonus,
   calculateEducationLevelWithRegions,
+  calculateRegionalDefenseCoupRiskModifier,
+  calculateLoyaltyCoupRiskModifierWithRegions,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -541,6 +543,90 @@ describe("Educación Capa A — infraestructura regional (Fase 4)", () => {
     const state = crearEstadoBase({ educationLevel: 50, educationLevels: crearNivelesEducativos() });
     calculateEducationLevelWithRegions(state);
     expect(state.educationLevel).toBe(50);
+  });
+});
+
+function crearRamasDefensa(overrides?: Partial<Record<DefenseBranchState["branch"], Partial<DefenseBranchState>>>): DefenseBranchState[] {
+  const base: Record<DefenseBranchState["branch"], DefenseBranchState> = {
+    ARMY: { id: "def1", branch: "ARMY", readiness: 45, loyalty: 55 },
+    NAVY: { id: "def2", branch: "NAVY", readiness: 40, loyalty: 55 },
+    AIR_FORCE: { id: "def3", branch: "AIR_FORCE", readiness: 40, loyalty: 55 },
+  };
+  for (const [branch, patch] of Object.entries(overrides ?? {})) {
+    Object.assign(base[branch as DefenseBranchState["branch"]], patch);
+  }
+  return Object.values(base);
+}
+
+describe("Defensa Capa A — acceso estatal regional (Fase 4)", () => {
+  it("calculateRegionalDefenseCoupRiskModifier: acceso promedio neutro (0.5) no penaliza", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, accessModifier: 0.5 }),
+        crearRegion({ id: "r2", populationPercent: 50, accessModifier: 0.5 }),
+      ],
+    });
+    expect(calculateRegionalDefenseCoupRiskModifier(state)).toBe(0);
+  });
+
+  it("mal acceso promedio (accessModifier alto) suma riesgo (positivo)", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+    });
+    expect(calculateRegionalDefenseCoupRiskModifier(state)).toBeGreaterThan(0);
+  });
+
+  it("buen acceso promedio (accessModifier bajo) NUNCA resta riesgo — asimetrico a proposito", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.1 })],
+    });
+    expect(calculateRegionalDefenseCoupRiskModifier(state)).toBe(0);
+  });
+
+  it("sin regiones, no hay modificador", () => {
+    const state = crearEstadoBase({ regions: [] });
+    expect(calculateRegionalDefenseCoupRiskModifier(state)).toBe(0);
+  });
+
+  it("acotado a REGIONAL_DEFENSE_ACCESS_CAP", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 1.0 })],
+    });
+    expect(calculateRegionalDefenseCoupRiskModifier(state)).toBeLessThanOrEqual(BALANCE.REGIONAL_DEFENSE_ACCESS_CAP);
+  });
+
+  it("calculateLoyaltyCoupRiskModifierWithRegions: suma el termino base + el regional", () => {
+    const branches = crearRamasDefensa({ ARMY: { loyalty: 10 } }); // bajo el umbral, activa el termino base
+    const stateSinRegiones = crearEstadoBase({ defenseBranches: branches, regions: [] });
+    const stateConMalAcceso = crearEstadoBase({
+      defenseBranches: branches,
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+    });
+    expect(calculateLoyaltyCoupRiskModifierWithRegions(stateConMalAcceso)).toBeGreaterThan(
+      calculateLoyaltyCoupRiskModifierWithRegions(stateSinRegiones)
+    );
+  });
+
+  it("sin regiones, se comporta igual que calculateLoyaltyCoupRiskModifier solo", () => {
+    const branches = crearRamasDefensa({ NAVY: { loyalty: 5 } });
+    const state = crearEstadoBase({ defenseBranches: branches, regions: [] });
+    const minLoyalty = Math.min(...branches.map((b) => b.loyalty));
+    const expected = (BALANCE.DEFENSE_LOYALTY_COUP_RISK_THRESHOLD - minLoyalty) * BALANCE.DEFENSE_LOYALTY_COUP_RISK_FACTOR;
+    expect(calculateLoyaltyCoupRiskModifierWithRegions(state)).toBeCloseTo(expected, 5);
+  });
+
+  it("acepta un array de ramas explicito (para game-over.ts / uso puntual)", () => {
+    const branches = crearRamasDefensa({ ARMY: { loyalty: 5 } });
+    const state = crearEstadoBase({ defenseBranches: [], regions: [] });
+    expect(calculateLoyaltyCoupRiskModifierWithRegions(state, branches)).toBeGreaterThan(0);
+  });
+
+  it("sin catalogo de ramas (partidas previas a F3.4), devuelve solo el termino regional", () => {
+    const state = crearEstadoBase({
+      defenseBranches: [],
+      regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+    });
+    expect(calculateLoyaltyCoupRiskModifierWithRegions(state)).toBe(calculateRegionalDefenseCoupRiskModifier(state));
   });
 });
 

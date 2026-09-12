@@ -42,6 +42,7 @@ import type {
   EconomicSectorState,
   SecurityCategoryState,
   EducationLevelState,
+  DefenseBranchState,
   EventState,
 } from "./types";
 import { BALANCE } from "../balance";
@@ -49,6 +50,7 @@ import { getMinistryImpact } from "./indicators";
 import { calculateGDPWithSectors } from "./economic-sectors";
 import { calculateAggregateCrimeRate } from "./security";
 import { calculateAggregateEducationLevel } from "./education";
+import { calculateLoyaltyCoupRiskModifier } from "./defense";
 import type { CrisisDetector } from "./health-crises";
 
 const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
@@ -363,6 +365,52 @@ export function calculateEducationLevelWithRegions(
   const baseLevel = calculateAggregateEducationLevel(levels ?? state.educationLevels ?? []);
   const bonus = calculateRegionalEducationInfrastructureBonus(state);
   return Math.max(0, Math.min(100, baseLevel * (1 + bonus)));
+}
+
+// ─── Defensa Capa A — regional (Fase 4, sept 2026) ──────────────────────────
+// Defensa no tiene un "aggregate scalar" propio como crimeRate/educationLevel
+// que envolver — su indicador real hacia el resto del motor es el modificador
+// de riesgo de golpe (calculateLoyaltyCoupRiskModifier, defense.ts), un
+// término ADITIVO que game-over.ts suma directo a coupRisk (no un agregado
+// que se recalcula de cero). Esta Capa A extiende ESE término, mismo patrón
+// de wrapper-chain que las otras Capas A pero sobre un aditivo en vez de un
+// promedio. A propósito es ASIMÉTRICO — solo penaliza, nunca bonifica —
+// mismo espíritu que el término base (que solo activa bajo el umbral de
+// lealtad, nunca resta riesgo por encima de él).
+
+/**
+ * Modificador adicional de riesgo de golpe por dificultad de acceso estatal
+ * regional promedio (ponderada por población): territorio mal conectado
+ * (accessModifier alto) tensiona la logística militar y el control
+ * territorial más allá de lo que la lealtad de las ramas por sí sola
+ * captura. Solo penaliza (nunca resta riesgo por buen acceso). Acotado a
+ * REGIONAL_DEFENSE_ACCESS_CAP.
+ */
+export function calculateRegionalDefenseCoupRiskModifier(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length === 0) return 0;
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedAccess = regions.reduce(
+    (acc, r) => acc + (r.accessModifier ?? 0.5) * (r.populationPercent / totalPop),
+    0
+  );
+  const raw = Math.max(0, weightedAccess - 0.5) * BALANCE.REGIONAL_DEFENSE_ACCESS_FACTOR;
+  return Math.min(BALANCE.REGIONAL_DEFENSE_ACCESS_CAP, raw);
+}
+
+/**
+ * Modificador de riesgo de golpe con dificultad de acceso regional: extiende
+ * `calculateLoyaltyCoupRiskModifier` (defense.ts) — mismo patrón de
+ * wrapper-chain que el resto de la Fase 3/4/5, aplicado a un término
+ * aditivo en vez de un agregado promedio.
+ */
+export function calculateLoyaltyCoupRiskModifierWithRegions(
+  state: GameState,
+  branches?: DefenseBranchState[],
+): number {
+  const baseModifier = calculateLoyaltyCoupRiskModifier(branches ?? state.defenseBranches ?? []);
+  const regionalModifier = calculateRegionalDefenseCoupRiskModifier(state);
+  return baseModifier + regionalModifier;
 }
 
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──
