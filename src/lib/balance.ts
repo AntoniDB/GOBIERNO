@@ -1600,6 +1600,21 @@ export const BALANCE = {
   DEFENSE_MILITARY_BASE_COST: 5_000_000,
   DEFENSE_MILITARY_BASE_DURATION: 18,
   DEFENSE_MILITARY_BASE_ACCESS_REDUCTION: 0.15,
+
+  /** Desarrollo Social: centro comunitario — reduce povertyModifier de una región elegida. */
+  SOCIAL_COMMUNITY_CENTER_COST: 3_500_000,
+  SOCIAL_COMMUNITY_CENTER_DURATION: 12,
+  SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION: 0.2,
+
+  // ─── Desarrollo Social Capa A — regional (F4.11, Fase 4, sept 2026) ────────
+  // calculateRegionalPovertyDispersionPenalty (infrastructure.ts) penaliza
+  // la pobreza nacional segun la dispersion regional (desviacion estandar
+  // ponderada por poblacion de calculateRegionalPovertyBreakdown, F5.1).
+  // Aditivo en PUNTOS porcentuales (povertyRate ya es una escala 0-100,
+  // igual que coupRisk) — no un factor multiplicativo como las otras Capas A
+  // (PIB/crimen/educacion). Siempre >= 0 (dispersion alta nunca ayuda).
+  REGIONAL_POVERTY_DISPERSION_FACTOR: 8,
+  REGIONAL_POVERTY_DISPERSION_CAP: 5,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

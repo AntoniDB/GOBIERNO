@@ -212,6 +212,14 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     if (!region) return;
     region.accessModifier = Math.max(0, region.accessModifier - BALANCE.DEFENSE_MILITARY_BASE_ACCESS_REDUCTION);
   },
+
+  SOCIAL_COMMUNITY_CENTER_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    region.povertyModifier = Math.max(0, region.povertyModifier - BALANCE.SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION);
+  },
 };
 
 /**
@@ -353,6 +361,27 @@ export function buildMilitaryBaseInput(
     name: `Construcción de base militar — ${regionName}`,
     totalMonths: BALANCE.DEFENSE_MILITARY_BASE_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.DEFENSE_MILITARY_BASE_COST, population),
+    parameters: { regionId },
+  };
+}
+
+/** Construye la configuracion de LRD de centro comunitario (Desarrollo Social). */
+export function buildCommunityCenterInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "SOCIAL_COMMUNITY_CENTER_CONSTRUCTION",
+    name: `Construcción de centro comunitario — ${regionName}`,
+    totalMonths: BALANCE.SOCIAL_COMMUNITY_CENTER_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.SOCIAL_COMMUNITY_CENTER_COST, population),
     parameters: { regionId },
   };
 }

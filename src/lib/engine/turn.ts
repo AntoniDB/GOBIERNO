@@ -63,8 +63,8 @@ import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
-import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions } from "./infrastructure";
+import { updateSocialProgramCoverages } from "./social-development";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion } from "./infrastructure";
 import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithTreaties, updateCountries, processTreatyProposals, updateTreaties } from "./geopolitics";
 
 /**
@@ -736,7 +736,9 @@ export function processTurn(
   // focalización/prioridad demográfica). Se actualiza antes para que
   // calculatePovertyWithSocialPrograms lea el catálogo fresco.
   newState.socialProgramCoverages = updateSocialProgramCoverages(newState);
-  newState.povertyRate = calculatePovertyWithSocialPrograms(newState);
+  // Fase 4 (Desarrollo Social Capa A): penalización por dispersión regional
+  // de pobreza, encima del catálogo de cobertura social.
+  newState.povertyRate = calculatePovertyWithRegionalDispersion(newState);
   // F5.3: efecto del Ministerio de Trabajo (capacitacion/regulacion) sobre
   // el desempleo legacy, no calculateUnemployment solo.
   newState.unemploymentRate = calculateUnemploymentWithLabor(newState);

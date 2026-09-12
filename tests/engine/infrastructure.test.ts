@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState, DefenseBranchState } from "@/lib/engine/types";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState, SecurityCategoryState, EducationLevelState, DefenseBranchState, SocialProgramCoverageState } from "@/lib/engine/types";
 import {
   calculateInfrastructureCoverage,
   calculateInfrastructureCondition,
@@ -18,6 +18,8 @@ import {
   calculateEducationLevelWithRegions,
   calculateRegionalDefenseCoupRiskModifier,
   calculateLoyaltyCoupRiskModifierWithRegions,
+  calculateRegionalPovertyDispersionPenalty,
+  calculatePovertyWithRegionalDispersion,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -628,6 +630,110 @@ describe("Defensa Capa A — acceso estatal regional (Fase 4)", () => {
       regions: [crearRegion({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
     });
     expect(calculateLoyaltyCoupRiskModifierWithRegions(state)).toBe(calculateRegionalDefenseCoupRiskModifier(state));
+  });
+});
+
+function crearCoberturasSociales(): SocialProgramCoverageState[] {
+  return [
+    { id: "sp1", group: "CHILDREN", coverageRate: 30, effectivenessRate: 35 },
+    { id: "sp2", group: "ELDERLY", coverageRate: 30, effectivenessRate: 35 },
+    { id: "sp3", group: "WOMEN", coverageRate: 30, effectivenessRate: 35 },
+  ];
+}
+
+describe("Desarrollo Social Capa A — dispersión regional de pobreza (Fase 4)", () => {
+  it("calculateRegionalPovertyDispersionPenalty: regiones parejas en pobreza no penalizan", () => {
+    const state = crearEstadoBase({
+      povertyRate: 25,
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, povertyRate: 25, povertyModifier: 1.0 }),
+        crearRegion({ id: "r2", populationPercent: 50, povertyRate: 25, povertyModifier: 1.0 }),
+      ],
+    });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBeCloseTo(0, 5);
+  });
+
+  it("regiones muy dispares en pobreza penalizan (positivo)", () => {
+    const state = crearEstadoBase({
+      povertyRate: 25,
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, povertyRate: 80, povertyModifier: 1.5 }),
+        crearRegion({ id: "r2", populationPercent: 50, povertyRate: 5, povertyModifier: 0.3 }),
+      ],
+    });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBeGreaterThan(0);
+  });
+
+  it("nunca es negativo (dispersión alta nunca ayuda)", () => {
+    const state = crearEstadoBase({
+      povertyRate: 25,
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, povertyRate: 80, povertyModifier: 1.5 }),
+        crearRegion({ id: "r2", populationPercent: 50, povertyRate: 5, povertyModifier: 0.3 }),
+      ],
+    });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBeGreaterThanOrEqual(0);
+  });
+
+  it("con menos de 2 regiones, no penaliza", () => {
+    const state = crearEstadoBase({ regions: [crearRegion({ id: "r1" })] });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBe(0);
+  });
+
+  it("acotado a REGIONAL_POVERTY_DISPERSION_CAP", () => {
+    const state = crearEstadoBase({
+      povertyRate: 25,
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, povertyRate: 100, povertyModifier: 3 }),
+        crearRegion({ id: "r2", populationPercent: 50, povertyRate: 0, povertyModifier: 0 }),
+      ],
+    });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBeLessThanOrEqual(BALANCE.REGIONAL_POVERTY_DISPERSION_CAP);
+  });
+
+  it("calculatePovertyWithRegionalDispersion: dispersion alta sube la pobreza respecto al agregado solo", () => {
+    const coverages = crearCoberturasSociales();
+    const regionesParejas = [
+      crearRegion({ id: "r1", populationPercent: 50, povertyRate: 25, povertyModifier: 1.0 }),
+      crearRegion({ id: "r2", populationPercent: 50, povertyRate: 25, povertyModifier: 1.0 }),
+    ];
+    const regionesDispares = [
+      crearRegion({ id: "r1", populationPercent: 50, povertyRate: 80, povertyModifier: 1.5 }),
+      crearRegion({ id: "r2", populationPercent: 50, povertyRate: 5, povertyModifier: 0.3 }),
+    ];
+    const stateParejo = crearEstadoBase({ povertyRate: 25, socialProgramCoverages: coverages, regions: regionesParejas });
+    const stateDispar = crearEstadoBase({ povertyRate: 25, socialProgramCoverages: coverages, regions: regionesDispares });
+    expect(calculatePovertyWithRegionalDispersion(stateDispar)).toBeGreaterThan(calculatePovertyWithRegionalDispersion(stateParejo));
+  });
+
+  it("sin regiones, se comporta igual que calculatePovertyWithSocialPrograms (via el mismo resultado sin penalizacion)", () => {
+    const state = crearEstadoBase({ regions: [], socialProgramCoverages: crearCoberturasSociales() });
+    expect(calculateRegionalPovertyDispersionPenalty(state)).toBe(0);
+  });
+
+  it("acepta un array de coberturas explicito (para snapshot.ts / uso puntual)", () => {
+    const state = crearEstadoBase({ socialProgramCoverages: [], regions: [] });
+    expect(calculatePovertyWithRegionalDispersion(state, crearCoberturasSociales())).toBeGreaterThanOrEqual(0);
+  });
+
+  it("nunca es negativo ni supera 100", () => {
+    const state = crearEstadoBase({
+      povertyRate: 95,
+      socialProgramCoverages: crearCoberturasSociales(),
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, povertyRate: 100, povertyModifier: 3 }),
+        crearRegion({ id: "r2", populationPercent: 50, povertyRate: 0, povertyModifier: 0 }),
+      ],
+    });
+    const result = calculatePovertyWithRegionalDispersion(state);
+    expect(result).toBeGreaterThanOrEqual(0);
+    expect(result).toBeLessThanOrEqual(100);
+  });
+
+  it("no reemplaza el agregado nacional (state.povertyRate no se modifica por estas funciones puras)", () => {
+    const state = crearEstadoBase({ povertyRate: 25, socialProgramCoverages: crearCoberturasSociales() });
+    calculatePovertyWithRegionalDispersion(state);
+    expect(state.povertyRate).toBe(25);
   });
 });
 

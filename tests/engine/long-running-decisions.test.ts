@@ -8,6 +8,7 @@ import {
   buildPoliceAcademyInput,
   buildUniversityInput,
   buildMilitaryBaseInput,
+  buildCommunityCenterInput,
 } from "@/lib/engine/long-running-decisions";
 import { BALANCE } from "@/lib/balance";
 
@@ -330,20 +331,56 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
     });
   });
 
-  it("los 4 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
+  describe("SOCIAL_COMMUNITY_CENTER_CONSTRUCTION", () => {
+    it("reduce povertyModifier de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", povertyModifier: 1.2 })] });
+      const completed = [
+        crearLrd({ type: "SOCIAL_COMMUNITY_CENTER_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].povertyModifier).toBeCloseTo(1.2 - BALANCE.SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION, 5);
+    });
+
+    it("nunca baja de 0", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", povertyModifier: 0.1 })] });
+      const completed = [
+        crearLrd({ type: "SOCIAL_COMMUNITY_CENTER_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].povertyModifier).toBeGreaterThanOrEqual(0);
+    });
+
+    it("sin regionId en parameters, no hace nada", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", povertyModifier: 1.2 })] });
+      const completed = [crearLrd({ type: "SOCIAL_COMMUNITY_CENTER_CONSTRUCTION", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].povertyModifier).toBe(1.2);
+    });
+
+    it("buildCommunityCenterInput arma el payload correcto", () => {
+      const input = buildCommunityCenterInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("SOCIAL_COMMUNITY_CENTER_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.SOCIAL_COMMUNITY_CENTER_DURATION);
+      expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  it("los 5 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
     const state = crearEstadoBase({
-      regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6, infrastructureLevel: 40 })],
+      regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6, infrastructureLevel: 40, povertyModifier: 1.2 })],
       resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 500 }],
     });
     const completed = [
       crearLrd({ id: "l1", type: "ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION", status: "COMPLETED" }),
       crearLrd({ id: "l2", type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
       crearLrd({ id: "l3", type: "EDUCATION_UNIVERSITY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      crearLrd({ id: "l4", type: "SOCIAL_COMMUNITY_CENTER_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
     ];
     applyDecisionEffects(completed, state);
     expect(state.resourceStocks.find((s) => s.resourceType === "industrial_output")!.quantity).toBe(500 + BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST);
     expect(state.regions[0].accessModifier).toBeCloseTo(0.6 - BALANCE.SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION, 5);
     expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.EDUCATION_UNIVERSITY_INFRA_BOOST);
+    expect(state.regions[0].povertyModifier).toBeCloseTo(1.2 - BALANCE.SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION, 5);
   });
 });
 

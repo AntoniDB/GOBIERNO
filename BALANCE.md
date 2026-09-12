@@ -1637,6 +1637,74 @@ Economía además tiene comercio exterior (C). Sin fecha: elegir un 5to
 ministerio de Fase 3 (Justicia/Agricultura/Desarrollo Social) para el
 mismo tratamiento.
 
+**Antonio confirmó "Seguimos"** — eligió Desarrollo Social como 5to
+ministerio, porque su Capa A podía resolver a la vez el gap documentado
+desde F5.1: *"división regional... Pendiente: afectar aprobación/
+estabilidad por región de forma real (hoy solo se lee, no se aplica
+ningún efecto de vuelta al juego)"*.
+
+## Fase 4 — Desarrollo Social (5to ministerio): F4.10 + F4.11 + LRD (sept 2026)
+
+### F4.10 — directores nominales
+
+Mismo patrón mecánico que los 4 anteriores. 3 `MINISTRY_DIRECTOR` para
+`SOCIAL_DEVELOPMENT`, especialidades calcadas de las 3 categorías de
+`SocialProgramCoverageState` (F3.7): `desarrollo_ninez`,
+`desarrollo_adultosmayores`, `desarrollo_mujeres`. `officials[36..38]`.
+
+### F4.11 — dispersión regional de pobreza
+
+**Le da por fin un consumidor real a `calculateRegionalPovertyBreakdown`
+(F5.1)**, que desde que existe era puramente informativa — literalmente
+el gap documentado. `calculatePovertyWithRegionalDispersion`
+(`infrastructure.ts`) extiende `calculatePovertyWithSocialPrograms`
+(`social-development.ts`) con una penalización por dispersión regional de
+pobreza: regiones muy desiguales generan más pobreza efectiva/descontento
+de lo que el promedio nacional simple sugiere.
+
+**Diferencia de unidades respecto a las otras 4 Capas A:** las de
+Economía/Seguridad/Educación son factores **multiplicativos**
+(`base × (1 + factor)`, factor en el rango ±0.05); esta es **aditiva en
+puntos porcentuales** (`base + penalty`, penalty en el rango 0-5) —
+`povertyRate` ya es una escala de puntos 0-100, igual que `coupRisk`
+(Defensa, F4.9), no un factor relativo. Mismo criterio de unidades que
+`calculateRegionalDefenseCoupRiskModifier`. **Siempre `>= 0`**, igual que
+las demás Capas A de dispersión (Economía) — no existe tal cosa como
+"buena desigualdad", así que la dispersión de pobreza nunca resta pobreza.
+
+Mismo patrón matemático (desviación estándar ponderada por población,
+normalizada ÷50) que `calculateRegionalDispersionPenalty` (Economía). Los
+2 call sites de `povertyRate` (`turn.ts`, `snapshot.ts`) migrados; el
+import de `calculatePovertyWithSocialPrograms` quedó sin uso en ambos y
+se eliminó.
+
+### LRD propia — `SOCIAL_COMMUNITY_CENTER_CONSTRUCTION`
+
+Mismo criterio de diseño que las 4 LRD anteriores: toca un campo
+DIRECTAMENTE mutable de `Region` (`povertyModifier`), nunca un catálogo
+con drift (`SocialProgramCoverage.coverageRate` sí lo usa, por eso no se
+tocó). Reduce `povertyModifier` de una región elegida — alimenta
+directamente la Capa A recién construida (F4.11): menos amplificación
+local de pobreza en esa región, y por extensión, menos dispersión
+nacional si la región elegida era una de las más desiguales.
+
+**Verificación combinada (F4.10+F4.11+LRD):** 17 tests nuevos
+(3 en `game-factory.test.ts`, 10 en `infrastructure.test.ts`, 4 en
+`long-running-decisions.test.ts`; 786 tests totales, antes 769). `npx
+tsc`: 139 (mismo baseline). `npx eslint`: sin ninguna advertencia nueva en
+ningún archivo tocado (confirmado). Ciclo completo verificado con 2
+scripts exploratorios vía `processTurn` real: (1) penalización de
+dispersión no-cero desde el arranque en un preset con regiones desiguales
+(`pobre_con_potencial`: 1.12 puntos), (2) LRD completado redujo
+`povertyModifier` de una región exactamente `1.3 → 1.1` (−0.2, el valor
+calibrado) y el `povertyRate` nacional reflejó el cambio. `scripts/
+simulate.ts` re-corrido: 0 anomalías en los 3 presets.
+
+Con esto, **los 5 ministerios de Fase 4** (Economía, Seguridad, Educación,
+Defensa, Desarrollo Social) tienen su primera ronda de profundización.
+Quedan 2 ministerios de Fase 3 sin tocar por Fase 4: Justicia y
+Agricultura.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

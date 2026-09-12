@@ -43,6 +43,7 @@ import type {
   SecurityCategoryState,
   EducationLevelState,
   DefenseBranchState,
+  SocialProgramCoverageState,
   EventState,
 } from "./types";
 import { BALANCE } from "../balance";
@@ -51,6 +52,7 @@ import { calculateGDPWithSectors } from "./economic-sectors";
 import { calculateAggregateCrimeRate } from "./security";
 import { calculateAggregateEducationLevel } from "./education";
 import { calculateLoyaltyCoupRiskModifier } from "./defense";
+import { calculatePovertyWithSocialPrograms } from "./social-development";
 import type { CrisisDetector } from "./health-crises";
 
 const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
@@ -411,6 +413,60 @@ export function calculateLoyaltyCoupRiskModifierWithRegions(
   const baseModifier = calculateLoyaltyCoupRiskModifier(branches ?? state.defenseBranches ?? []);
   const regionalModifier = calculateRegionalDefenseCoupRiskModifier(state);
   return baseModifier + regionalModifier;
+}
+
+// ─── Desarrollo Social Capa A — regional (Fase 4, sept 2026) ────────────────
+// Mismo espíritu que las Capas A anteriores: entra a un indicador real
+// (state.povertyRate), a diferencia de calculateRegionalPovertyBreakdown
+// (F5.1, informativa) que hasta ahora no tenía NINGÚN consumidor —
+// literalmente el gap que F5.1 dejó documentado ("Pendiente: afectar
+// aprobación/estabilidad por región de forma real — hoy solo se lee, no se
+// aplica ningún efecto de vuelta al juego"). Esta capa por fin le da un
+// consumidor real a esa lectura, en vez de dejarla como reporte muerto.
+
+/**
+ * Penalización a la pobreza nacional por dispersión regional (desviación
+ * estándar ponderada por población de `calculateRegionalPovertyBreakdown`,
+ * F5.1): regiones muy desiguales en pobreza generan más descontento/mayor
+ * pobreza efectiva de la que el promedio nacional simple sugiere — mismo
+ * patrón matemático que `calculateRegionalDispersionPenalty` (Economía,
+ * F4.1), aquí SIEMPRE positivo (nunca reduce pobreza — dispersión alta es
+ * estrictamente mala, no hay "buena dispersión" simétrica). Acotado a
+ * `REGIONAL_POVERTY_DISPERSION_CAP`.
+ */
+export function calculateRegionalPovertyDispersionPenalty(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length < 2) return 0;
+  const breakdown = calculateRegionalPovertyBreakdown(state);
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const mean = regions.reduce((acc, r) => acc + (breakdown[r.id] ?? 0) * (r.populationPercent / totalPop), 0);
+  const variance = regions.reduce(
+    (acc, r) => acc + (r.populationPercent / totalPop) * Math.pow((breakdown[r.id] ?? 0) - mean, 2),
+    0
+  );
+  const stdDev = Math.sqrt(variance);
+  // stdDev de pobreza regional (0-100) rara vez supera ~30 en la práctica —
+  // mismo criterio de normalización (÷50) que calculateRegionalDispersionPenalty.
+  const raw = (stdDev / 50) * BALANCE.REGIONAL_POVERTY_DISPERSION_FACTOR;
+  return Math.min(BALANCE.REGIONAL_POVERTY_DISPERSION_CAP, raw);
+}
+
+/**
+ * Pobreza nacional con dispersión regional: extiende
+ * `calculatePovertyWithSocialPrograms` (social-development.ts) — mismo
+ * patrón de wrapper-chain que el resto de la Fase 3/4/5.
+ */
+export function calculatePovertyWithRegionalDispersion(
+  state: GameState,
+  coverages?: SocialProgramCoverageState[],
+): number {
+  const basePoverty = calculatePovertyWithSocialPrograms(state, coverages);
+  // Aditivo en puntos porcentuales (no multiplicativo): povertyRate ya es
+  // una escala de puntos 0-100, igual que coupRisk — mismo criterio que
+  // calculateRegionalDefenseCoupRiskModifier (F4.9), a diferencia de las
+  // Capas A que envuelven un factor multiplicativo (PIB/crimen/educación).
+  const penalty = calculateRegionalPovertyDispersionPenalty(state);
+  return Math.max(0, Math.min(100, basePoverty + penalty));
 }
 
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──

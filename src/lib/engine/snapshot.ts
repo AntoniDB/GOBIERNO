@@ -14,8 +14,8 @@ import { updateEducationLevels } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories } from "./security";
 import { updateAgricultureSectors } from "./agriculture";
-import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
-import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions } from "./infrastructure";
+import { updateSocialProgramCoverages } from "./social-development";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion } from "./infrastructure";
 import { calculateGDPWithTreaties } from "./geopolitics";
 import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
@@ -42,9 +42,11 @@ export function createMonthSnapshot(
   );
 
   // ── Indicadores sociales (desde indicators.ts) ─────────────────────────
-  // F3.7: catálogo de cobertura social, no el legacy `calculatePoverty` simple.
+  // F3.7/Fase 4: catálogo de cobertura social + penalización por dispersión
+  // regional de pobreza (Desarrollo Social Capa A), no el legacy
+  // `calculatePoverty` simple ni solo el catálogo de cobertura.
   const freshSocialCoverages = updateSocialProgramCoverages(state);
-  const povertyRate = calculatePovertyWithSocialPrograms(state, freshSocialCoverages);
+  const povertyRate = calculatePovertyWithRegionalDispersion(state, freshSocialCoverages);
   // F5.3: efecto del Ministerio de Trabajo, no calculateUnemployment solo.
   const unemploymentRate = calculateUnemploymentWithLabor(state);
   const sickRate = calculateHealthRegional(state);
