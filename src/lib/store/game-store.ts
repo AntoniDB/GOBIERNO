@@ -38,6 +38,7 @@ export interface GameStore {
   startProgram: (type: string, parameters?: Record<string, unknown>, monthlyCost?: number) => void;
   cancelProgram: (programId: string) => void;
   updateTradeFlowTarget: (tradeFlowId: string, targetVolume: number) => void;
+  proposeTreaty: (countryId: string) => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -301,5 +302,22 @@ export const useGameStore = create<GameStore>((set, get) => ({
         },
       },
     }));
+  },
+
+  // Contenido nuevo (sept 2026): propone un tratado ALLIANCE con un país.
+  // Se acumula en pendingInput.proposeTreaties y se procesa recien al
+  // avanzar el mes (processTreatyProposals, geopolitics.ts) — evita
+  // duplicados si ya se propuso el mismo pais este turno.
+  proposeTreaty: (countryId: string) => {
+    set((prev) => {
+      const already = prev.pendingInput.proposeTreaties ?? [];
+      if (already.includes(countryId)) return prev;
+      return {
+        pendingInput: {
+          ...prev.pendingInput,
+          proposeTreaties: [...already, countryId],
+        },
+      };
+    });
   },
 }));

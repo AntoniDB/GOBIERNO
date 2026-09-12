@@ -1853,9 +1853,10 @@ Agricultura).
   F3.1/F3.2).
 
 **Pendiente sin fecha:** otros tipos de tratado (no agresión, comercial);
-vista `/relaciones-exteriores` dedicada; jugar una partida real (nunca se
-ha hecho en toda esta racha desde F3.1 — la simulación automática es solo
-un proxy de integración sin decisiones de jugador).
+jugar una partida real (nunca se ha hecho en toda esta racha desde F3.1 —
+la simulación automática es solo un proxy de integración sin decisiones de
+jugador). La vista `/relaciones-exteriores` dedicada se resolvió justo
+después de este hito — ver sección al final del documento.
 
 ---
 
@@ -2101,3 +2102,42 @@ registro tipado en codigo (`MINISTRY_RESOURCE_PROFILES` en `resource-balance.ts`
 Cada ministerio declara que produce/consume y como (fixed o computed). Añadir
 nuevas dependencias (Defensa-3, Economica-3, etc.) es añadir entradas a ese
 registro, no reescribir el motor.
+
+---
+
+## Contenido nuevo — Vista `/relaciones-exteriores` (sept 2026)
+
+Primera pieza de UI dedicada de toda esta racha (F3.1 en adelante fue
+motor puro). Cierra el pendiente anotado en el hito de Fase 4: "Country/
+Treaty sin panel de decisiones propio".
+
+- `src/app/(game)/relaciones-exteriores/page.tsx` — sigue la convención
+  "brutalista" inline-style de las páginas de contenido (`poblacion`,
+  `regimen`, `dashboard`: fuentes `FF`/`FFM` via variables CSS, paleta hex
+  fija, bordes `2.5px solid #0A0A0A` + `boxShadow`), **no** la convención
+  Tailwind de `sidebar.tsx` (esa es chrome de navegación, no contenido).
+- Secciones: resumen diplomático (multiplicador de sanciones, factor de
+  inversión extranjera, bono de PIB por tratados, conteo de activos) +
+  una tarjeta por país (relación, poder militar/económico, tratados
+  activos, botón "Proponer Alianza").
+- `regimeType` no se persiste en `GameState` (es derivado) — se lee de
+  `snapshots[snapshots.length-1].regimeType`, más confiable en una carga
+  fresca de página que `lastTurnResult?.monthSnapshot` (null hasta que se
+  avance un mes en la sesión). Mismo patrón que `reportes/page.tsx`.
+- `geopolitics.ts` no tiene `"use server"` — sus funciones puras
+  (`calculateSanctionsMultiplier`, `calculateForeignInvestmentFactor`,
+  `calculateTreatyGDPBonus`, `isEligibleForAlliance`) se importan directo
+  al client component para los valores derivados y el gateo del botón.
+- Nueva acción en el store, `proposeTreaty(countryId)`
+  (`game-store.ts`): acumula en `pendingInput.proposeTreaties` con dedup
+  contra propuestas repetidas en el mismo turno; se procesa recién al
+  avanzar el mes vía `processTreatyProposals` (ya existente desde el
+  Treaty/ALLIANCE feature). No hizo falta ninguna server action nueva.
+- Nuevo item de navegación en `sidebar.tsx` ("Relaciones Exteriores",
+  icono `Globe`), entre Población y Medios.
+
+Verificación: `npx vitest run` (819/819, sin tests nuevos — la página no
+añade lógica pura, solo consume funciones ya testeadas), `tsc --noEmit`
+(139, sin cambio de baseline), `eslint` limpio en los 3 archivos tocados,
+`npm run build` compila y se detiene en el mismo error preexistente de
+`fin/page.tsx:120` (`KNOWN_ISSUES.md` #5, no relacionado).
