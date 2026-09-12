@@ -4,14 +4,15 @@ import { generateOfficials } from "@/lib/game-factory";
 // Nota de alcance: game-factory.ts no tenia suite de tests antes de esta
 // sesion (F4.2) — no se agrega retroactivamente una cobertura completa del
 // archivo aqui, seria un scope-creep no pedido. Este archivo cubre
-// puntualmente lo que F4.2/F4.4/F4.6 agregaron (los MINISTRY_DIRECTOR de
-// Economia, Seguridad y Educacion), porque un error de indice ahi rompe
-// silenciosamente el vinculo ministryId que hace seed-game.ts (ese archivo
-// es `@ts-nocheck` y llama a Prisma, no es testeable directo sin DB).
+// puntualmente lo que F4.2/F4.4/F4.6/F4.8 agregaron (los MINISTRY_DIRECTOR
+// de Economia, Seguridad, Educacion y Defensa), porque un error de indice
+// ahi rompe silenciosamente el vinculo ministryId que hace seed-game.ts
+// (ese archivo es `@ts-nocheck` y llama a Prisma, no es testeable directo
+// sin DB).
 describe("generateOfficials — directores del Ministerio de Economía (F4.2)", () => {
-  it("agrega exactamente 33 officials en total (30 previos + 3 directores nuevos)", () => {
+  it("agrega exactamente 36 officials en total (33 previos + 3 directores nuevos)", () => {
     const officials = generateOfficials(10);
-    expect(officials).toHaveLength(33);
+    expect(officials).toHaveLength(36);
   });
 
   it("indices 24-26 son MINISTRY_DIRECTOR con especialidad de economía", () => {
@@ -94,5 +95,29 @@ describe("generateOfficials — directores del Ministerio de Educación (F4.6)",
     const bajo = generateOfficials(1);
     const alto = generateOfficials(90);
     expect(alto[30].corruption).toBeGreaterThan(bajo[30].corruption);
+  });
+});
+
+describe("generateOfficials — directores del Ministerio de Defensa (F4.8)", () => {
+  it("indices 33-35 son MINISTRY_DIRECTOR con especialidad de defensa", () => {
+    const officials = generateOfficials(10);
+    const especialidadesEsperadas = ["defensa_ejercito", "defensa_naval", "defensa_aerea"];
+    for (let i = 0; i < 3; i++) {
+      const director = officials[33 + i];
+      expect(director.role).toBe("MINISTRY_DIRECTOR");
+      expect(director.specialty).toBe(especialidadesEsperadas[i]);
+    }
+  });
+
+  it("no altera los indices de Educacion (30-32) ni los previos", () => {
+    const officials = generateOfficials(10);
+    expect(officials[30].specialty).toBe("educacion_primaria");
+    expect(officials[32].specialty).toBe("educacion_terciaria");
+  });
+
+  it("corrupcion de los directores de Defensa escala con baseCorruption", () => {
+    const bajo = generateOfficials(1);
+    const alto = generateOfficials(90);
+    expect(alto[33].corruption).toBeGreaterThan(bajo[33].corruption);
   });
 });

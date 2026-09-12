@@ -461,6 +461,46 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 60 + Math.floor(Math.random() * 25),
       reputation: 45 + Math.floor(Math.random() * 30),
     },
+    // F4.8 — Directores del Ministerio de Defensa (Capa B, mismo patron que
+    // Economia F4.2, Seguridad F4.4 y Educacion F4.6). Especialidades
+    // calcadas de las 3 ramas de DefenseBranchState (F3.4). Agregados AL
+    // FINAL (indices 33-35) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(79),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_ejercito",
+      ideology: { economic: 30, social: -35, authority: 45 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(80),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_naval",
+      ideology: { economic: 30, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(81),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_aerea",
+      ideology: { economic: 30, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 
