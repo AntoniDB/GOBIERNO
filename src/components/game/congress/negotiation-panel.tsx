@@ -28,6 +28,7 @@ const MINISTRY_NAMES: Record<string, string> = {
   JUSTICE: "Justicia",
   AGRICULTURE: "Agricultura",
   SOCIAL_DEVELOPMENT: "Desarrollo Social",
+  INFRASTRUCTURE: "Infraestructura",
 };
 
 export function NegotiationPanel({

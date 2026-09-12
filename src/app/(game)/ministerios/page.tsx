@@ -18,6 +18,7 @@ const MIN_CFG: Record<
   JUSTICE:            { abbr: "JUS", name: "Justicia",            color: "#CC2244", icon: "⚖" },
   AGRICULTURE:        { abbr: "AGR", name: "Agricultura",         color: "#8844CC", icon: "◉" },
   SOCIAL_DEVELOPMENT: { abbr: "DES", name: "Desarrollo Social",  color: "#FF6600", icon: "◇" },
+  INFRASTRUCTURE:     { abbr: "INF", name: "Infraestructura",    color: "#00A8CC", icon: "⚙" },
 };
 
 const FF  = "var(--font-barlow-condensed,'Barlow Condensed',sans-serif)";

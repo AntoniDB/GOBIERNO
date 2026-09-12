@@ -1,0 +1,379 @@
+import { describe, it, expect } from "vitest";
+import type { GameState, MinistryState, InfrastructureState, RegionState, EconomicSectorState } from "@/lib/engine/types";
+import {
+  calculateInfrastructureCoverage,
+  calculateInfrastructureCondition,
+  updateInfrastructures,
+  calculateWeightedInfrastructureQuality,
+  calculateGDPWithInfrastructure,
+  calculateInfrastructureCapacityDemand,
+  calculateRegionalPoverty,
+  calculateRegionalPovertyBreakdown,
+  applyRuralElectrificationProgram,
+  applyBroadbandExpansionProgram,
+  applyInfrastructureMaintenanceProgram,
+  detectInfrastructureCollapse,
+  applyInfrastructureCollapseEffects,
+  detectBlackoutCrisis,
+} from "@/lib/engine/infrastructure";
+import { BALANCE } from "@/lib/balance";
+import { createRNG } from "@/lib/rng";
+
+function crearMinisterioInfraestructura(overrides?: Partial<MinistryState>): MinistryState {
+  return {
+    id: "min-infra",
+    key: "INFRASTRUCTURE",
+    budgetPercent: 6,
+    efficiency: 60,
+    internalCorruption: 10,
+    subDecisions: { inversionMantenimiento: 40, priorizacionUrbanoRural: 50 },
+    ministerOfficialId: null,
+    producedResources: {},
+    consumedResources: {},
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
+    ...overrides,
+  };
+}
+
+function crearInfraestructuras(overrides?: Partial<Record<InfrastructureState["type"], Partial<InfrastructureState>>>): InfrastructureState[] {
+  const base: Record<InfrastructureState["type"], InfrastructureState> = {
+    ENERGY: { id: "i1", type: "ENERGY", coveragePercent: 45, condition: 40 },
+    WATER: { id: "i2", type: "WATER", coveragePercent: 45, condition: 40 },
+    ROADS: { id: "i3", type: "ROADS", coveragePercent: 45, condition: 40 },
+    RAIL: { id: "i4", type: "RAIL", coveragePercent: 45, condition: 40 },
+    INTERNET: { id: "i5", type: "INTERNET", coveragePercent: 45, condition: 40 },
+    HOUSING: { id: "i6", type: "HOUSING", coveragePercent: 45, condition: 40 },
+  };
+  for (const [type, patch] of Object.entries(overrides ?? {})) {
+    Object.assign(base[type as InfrastructureState["type"]], patch);
+  }
+  return Object.values(base);
+}
+
+function crearSectoresEconomicos(): EconomicSectorState[] {
+  return [
+    { id: "s1", sector: "PRIMARY", productivity: 50, outputShare: 33.33 },
+    { id: "s2", sector: "INDUSTRIAL", productivity: 50, outputShare: 33.33 },
+    { id: "s3", sector: "SERVICES", productivity: 50, outputShare: 33.34 },
+  ];
+}
+
+function crearRegion(overrides?: Partial<RegionState>): RegionState {
+  return {
+    id: "region-1",
+    name: "Test Region",
+    type: "URBAN",
+    populationPercent: 50,
+    povertyRate: 20,
+    infrastructureLevel: 60,
+    accessModifier: 0.3,
+    povertyModifier: 1.0,
+    healthCoverage: { primary: { facilities: 5, beds: 200, operationalCost: 500_000 }, secondary: { facilities: 2, beds: 100, operationalCost: 300_000 }, tertiary: { facilities: 1, beds: 50, operationalCost: 700_000 } },
+    ...overrides,
+  };
+}
+
+function crearEstadoBase(overrides?: Partial<GameState>): GameState {
+  return {
+    countryName: "Test",
+    currentYear: 2024,
+    currentMonth: 1,
+    treasury: 1_000_000_000,
+    population: 10_000_000,
+    seed: "test",
+    gdp: 30_000_000_000,
+    povertyRate: 25,
+    unemploymentRate: 8,
+    sickRate: 5,
+    crimeRate: 30,
+    foodSecurity: 60,
+    educationLevel: 50,
+    inflation: 5,
+    lifeExpectancy: 68,
+    ministries: [crearMinisterioInfraestructura()],
+    officials: [],
+    parties: [],
+    senators: [],
+    activeLaws: [],
+    judicialCases: [],
+    organisms: [],
+    socialClasses: [],
+    regimeMetrics: {
+      powerConcentration: 30, pressFreedom: 70, judicialIndependence: 60,
+      politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60,
+    },
+    media: [],
+    events: [],
+    longRunningDecisions: [],
+    programs: [],
+    resourceStocks: [],
+    regions: [crearRegion()],
+    diseases: [],
+    diseasePrevalences: [],
+    diseaseMortality: 0,
+    consecutiveLowApprovalMonths: 0,
+    healthEfficiencyStreak: 0,
+    consecutiveSaturationMonths: {},
+    sanctionsMultiplier: 1,
+    tradeGoods: [],
+    tradeFlows: [],
+    tradeBalance: 0,
+    totalImports: 0,
+    totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: crearSectoresEconomicos(),
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: crearInfraestructuras(),
+    ...overrides,
+  };
+}
+
+describe("calculateInfrastructureCoverage", () => {
+  it("alinear priorizacionUrbanoRural con la afinidad natural del tipo sube su cobertura", () => {
+    // RAIL tiene afinidad urbana 80 (INFRASTRUCTURE_URBAN_WEIGHT.RAIL)
+    const desalineado = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { priorizacionUrbanoRural: 5 } })] });
+    const alineado = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { priorizacionUrbanoRural: 80 } })] });
+    expect(calculateInfrastructureCoverage(alineado, "RAIL")).toBeGreaterThan(calculateInfrastructureCoverage(desalineado, "RAIL"));
+  });
+
+  it("priorizar obra nueva (inversionMantenimiento baja) sube coveragePercent", () => {
+    const mantenimiento = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { inversionMantenimiento: 95 } })] });
+    const obraNueva = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { inversionMantenimiento: 5 } })] });
+    expect(calculateInfrastructureCoverage(obraNueva, "ENERGY")).toBeGreaterThan(calculateInfrastructureCoverage(mantenimiento, "ENERGY"));
+  });
+
+  it("una penalidad (crisis activa) reduce la cobertura calculada", () => {
+    const state = crearEstadoBase();
+    expect(calculateInfrastructureCoverage(state, "ENERGY", 1000)).toBe(0);
+  });
+
+  it("clampa a [0, 100]", () => {
+    const state = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ efficiency: 100, subDecisions: { inversionMantenimiento: 0, priorizacionUrbanoRural: 20 } })] });
+    expect(calculateInfrastructureCoverage(state, "ROADS")).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("calculateInfrastructureCondition", () => {
+  it("mas inversionMantenimiento sube condition", () => {
+    const stateBaja = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { inversionMantenimiento: 5 } })] });
+    const stateAlta = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ subDecisions: { inversionMantenimiento: 95 } })] });
+    expect(calculateInfrastructureCondition(stateAlta, "ENERGY")).toBeGreaterThan(calculateInfrastructureCondition(stateBaja, "ENERGY"));
+  });
+
+  it("clampa a [0, 100]", () => {
+    const state = crearEstadoBase({ ministries: [crearMinisterioInfraestructura({ efficiency: 100, subDecisions: { inversionMantenimiento: 100 } })] });
+    expect(calculateInfrastructureCondition(state, "ENERGY")).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("updateInfrastructures", () => {
+  it("devuelve los 6 tipos siempre, incluso sin catalogo previo", () => {
+    const state = crearEstadoBase({ infrastructures: [] });
+    const infras = updateInfrastructures(state);
+    expect(infras).toHaveLength(6);
+    expect(infras.map((i) => i.type).sort()).toEqual(["ENERGY", "HOUSING", "INTERNET", "RAIL", "ROADS", "WATER"]);
+  });
+
+  it("preserva el id existente de cada tipo", () => {
+    const state = crearEstadoBase();
+    const infras = updateInfrastructures(state);
+    expect(infras.find((i) => i.type === "ENERGY")?.id).toBe("i1");
+  });
+
+  it("no muta el array de entrada", () => {
+    const state = crearEstadoBase();
+    const originalCoverage = state.infrastructures[0].coveragePercent;
+    updateInfrastructures(state);
+    expect(state.infrastructures[0].coveragePercent).toBe(originalCoverage);
+  });
+
+  // Regresion: mismo bug que los 7 ministerios anteriores (ver
+  // EDUCATION_CATALOG_DRIFT_RATE en balance.ts) — coveragePercent/condition
+  // deben CONVERGER hacia el objetivo de formula, no saltar de golpe.
+  it("un bono de programa aplicado antes de updateInfrastructures persiste (no lo borra el recalculo)", () => {
+    const sinPrograma = crearEstadoBase();
+    const resultadoSinPrograma = updateInfrastructures(sinPrograma);
+    const energySinPrograma = resultadoSinPrograma.find((i) => i.type === "ENERGY")!.coveragePercent;
+
+    const conPrograma = crearEstadoBase();
+    applyRuralElectrificationProgram(conPrograma); // simula PASO 4c
+    const resultadoConPrograma = updateInfrastructures(conPrograma); // simula PASO 8
+    const energyConPrograma = resultadoConPrograma.find((i) => i.type === "ENERGY")!.coveragePercent;
+
+    expect(energyConPrograma).toBeGreaterThan(energySinPrograma);
+  });
+});
+
+describe("calculateWeightedInfrastructureQuality", () => {
+  it("con catalogo balanceado, calidad = (cov/100)*(cond/100)", () => {
+    const infras = crearInfraestructuras({ ENERGY: { coveragePercent: 50, condition: 50 }, WATER: { coveragePercent: 50, condition: 50 }, ROADS: { coveragePercent: 50, condition: 50 }, RAIL: { coveragePercent: 50, condition: 50 }, INTERNET: { coveragePercent: 50, condition: 50 }, HOUSING: { coveragePercent: 50, condition: 50 } });
+    expect(calculateWeightedInfrastructureQuality(infras)).toBeCloseTo(0.25, 2);
+  });
+
+  it("sin catalogo devuelve 0", () => {
+    expect(calculateWeightedInfrastructureQuality([])).toBe(0);
+  });
+});
+
+describe("calculateGDPWithInfrastructure", () => {
+  it("mas calidad de infraestructura sube el PIB", () => {
+    const stateBajo = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { coveragePercent: 10, condition: 10 }, WATER: { coveragePercent: 10, condition: 10 }, ROADS: { coveragePercent: 10, condition: 10 }, RAIL: { coveragePercent: 10, condition: 10 }, INTERNET: { coveragePercent: 10, condition: 10 }, HOUSING: { coveragePercent: 10, condition: 10 } }) });
+    const stateAlto = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { coveragePercent: 95, condition: 95 }, WATER: { coveragePercent: 95, condition: 95 }, ROADS: { coveragePercent: 95, condition: 95 }, RAIL: { coveragePercent: 95, condition: 95 }, INTERNET: { coveragePercent: 95, condition: 95 }, HOUSING: { coveragePercent: 95, condition: 95 } }) });
+    expect(calculateGDPWithInfrastructure(stateAlto)).toBeGreaterThan(calculateGDPWithInfrastructure(stateBajo));
+  });
+
+  it("acepta arrays explicitos de sectores e infraestructura (para snapshot.ts)", () => {
+    const state = crearEstadoBase({ economicSectors: [], infrastructures: [] });
+    const freshSectors = crearSectoresEconomicos();
+    const freshInfras = crearInfraestructuras();
+    expect(calculateGDPWithInfrastructure(state, freshSectors, freshInfras)).toBeGreaterThan(0);
+  });
+});
+
+describe("calculateInfrastructureCapacityDemand", () => {
+  it("mas cobertura total sube la demanda de infrastructure_capacity", () => {
+    const stateBajo = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { coveragePercent: 5 }, WATER: { coveragePercent: 5 }, ROADS: { coveragePercent: 5 }, RAIL: { coveragePercent: 5 }, INTERNET: { coveragePercent: 5 }, HOUSING: { coveragePercent: 5 } }) });
+    const stateAlto = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { coveragePercent: 90 }, WATER: { coveragePercent: 90 }, ROADS: { coveragePercent: 90 }, RAIL: { coveragePercent: 90 }, INTERNET: { coveragePercent: 90 }, HOUSING: { coveragePercent: 90 } }) });
+    expect(calculateInfrastructureCapacityDemand(stateAlto)).toBeGreaterThan(calculateInfrastructureCapacityDemand(stateBajo));
+  });
+
+  it("sin ministerio de Infraestructura, demanda es 0", () => {
+    expect(calculateInfrastructureCapacityDemand(crearEstadoBase({ ministries: [] }))).toBe(0);
+  });
+});
+
+describe("calculateRegionalPoverty / calculateRegionalPovertyBreakdown", () => {
+  it("mas povertyModifier de la region sube su pobreza estimada", () => {
+    const regionBaja = crearRegion({ povertyModifier: 0.3 });
+    const regionAlta = crearRegion({ povertyModifier: 2.0 });
+    expect(calculateRegionalPoverty(regionAlta, 25)).toBeGreaterThan(calculateRegionalPoverty(regionBaja, 25));
+  });
+
+  it("clampa a [0, 100]", () => {
+    const region = crearRegion({ povertyRate: 100, povertyModifier: 3 });
+    expect(calculateRegionalPoverty(region, 100)).toBeLessThanOrEqual(100);
+  });
+
+  it("calculateRegionalPovertyBreakdown devuelve un valor por cada region, indexado por id", () => {
+    const state = crearEstadoBase({ regions: [crearRegion({ id: "r1" }), crearRegion({ id: "r2", povertyModifier: 1.5 })] });
+    const breakdown = calculateRegionalPovertyBreakdown(state);
+    expect(Object.keys(breakdown).sort()).toEqual(["r1", "r2"]);
+    expect(breakdown.r2).toBeGreaterThan(0);
+  });
+
+  it("no reemplaza el agregado nacional (state.povertyRate no se modifica)", () => {
+    const state = crearEstadoBase({ povertyRate: 25 });
+    calculateRegionalPovertyBreakdown(state);
+    expect(state.povertyRate).toBe(25);
+  });
+});
+
+describe("programas operativos de Infraestructura", () => {
+  it("applyRuralElectrificationProgram sube coveragePercent de ENERGY hacia un maximo", () => {
+    const state = crearEstadoBase();
+    const before = state.infrastructures.find((i) => i.type === "ENERGY")!.coveragePercent;
+    applyRuralElectrificationProgram(state);
+    const after = state.infrastructures.find((i) => i.type === "ENERGY")!.coveragePercent;
+    expect(after).toBeGreaterThan(before);
+    expect(after).toBeLessThanOrEqual(BALANCE.RURAL_ELECTRIFICATION_COVERAGE_MAX);
+  });
+
+  it("applyBroadbandExpansionProgram sube coveragePercent de INTERNET hacia un maximo", () => {
+    const state = crearEstadoBase();
+    const before = state.infrastructures.find((i) => i.type === "INTERNET")!.coveragePercent;
+    applyBroadbandExpansionProgram(state);
+    const after = state.infrastructures.find((i) => i.type === "INTERNET")!.coveragePercent;
+    expect(after).toBeGreaterThan(before);
+  });
+
+  it("applyInfrastructureMaintenanceProgram sube condition en los 6 tipos", () => {
+    const state = crearEstadoBase();
+    const before = state.infrastructures.map((i) => i.condition);
+    applyInfrastructureMaintenanceProgram(state);
+    const after = state.infrastructures.map((i) => i.condition);
+    for (let i = 0; i < before.length; i++) expect(after[i]).toBeGreaterThan(before[i]);
+  });
+
+  it("los programas no exceden sus limites tras aplicarse repetidamente", () => {
+    const state = crearEstadoBase();
+    for (let i = 0; i < 50; i++) applyRuralElectrificationProgram(state);
+    expect(state.infrastructures.find((i) => i.type === "ENERGY")!.coveragePercent).toBeLessThanOrEqual(
+      BALANCE.RURAL_ELECTRIFICATION_COVERAGE_MAX,
+    );
+  });
+});
+
+describe("detectInfrastructureCollapse / applyInfrastructureCollapseEffects", () => {
+  it("no dispara con condition alta en todos los tipos", () => {
+    const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { condition: 90 }, WATER: { condition: 90 }, ROADS: { condition: 90 }, RAIL: { condition: 90 }, INTERNET: { condition: 90 }, HOUSING: { condition: 90 } }) });
+    expect(detectInfrastructureCollapse(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("puede disparar cuando el tipo mas debil esta muy bajo (prob favorable)", () => {
+    let disparo = false;
+    for (let i = 0; i < 50; i++) {
+      const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ROADS: { condition: 5 } }) });
+      if (detectInfrastructureCollapse(state, createRNG(`collapse-${i}`)).length > 0) { disparo = true; break; }
+    }
+    expect(disparo).toBe(true);
+  });
+
+  it("al disparar, descuenta tesoreria de inmediato", () => {
+    let ev = null;
+    for (let i = 0; i < 50 && !ev; i++) {
+      const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ROADS: { condition: 5 } }), treasury: 1_000_000_000 });
+      const result = detectInfrastructureCollapse(state, createRNG(`collapse2-${i}`));
+      if (result.length > 0) {
+        expect(state.treasury).toBeLessThan(1_000_000_000);
+        ev = result[0];
+      }
+    }
+    expect(ev).not.toBeNull();
+  });
+
+  it("applyInfrastructureCollapseEffects decrementa remainingMonths y resuelve al llegar a 0", () => {
+    const state = crearEstadoBase();
+    state.events.push({
+      id: "collapse-1", type: "INFRASTRUCTURE_COLLAPSE", severity: 70, year: state.currentYear, month: state.currentMonth,
+      description: "colapso", effectsApplied: { type: "ROADS", coveragePenalty: 15, durationMonths: 1, remainingMonths: 1 }, resolvedAt: null,
+    });
+    applyInfrastructureCollapseEffects(state);
+    expect(state.events[0].resolvedAt).not.toBeNull();
+  });
+});
+
+describe("detectBlackoutCrisis", () => {
+  it("no dispara con ENERGY en buen estado", () => {
+    const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { condition: 90, coveragePercent: 90 } }) });
+    expect(detectBlackoutCrisis(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("puede disparar con ENERGY critico en condition Y coverage (prob favorable)", () => {
+    let disparo = false;
+    for (let i = 0; i < 50; i++) {
+      const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { condition: 5, coveragePercent: 5 } }) });
+      if (detectBlackoutCrisis(state, createRNG(`blackout-${i}`)).length > 0) { disparo = true; break; }
+    }
+    expect(disparo).toBe(true);
+  });
+
+  it("al disparar, penaliza productivity de los 3 sectores economicos de inmediato", () => {
+    let ev = null;
+    for (let i = 0; i < 50 && !ev; i++) {
+      const state = crearEstadoBase({ infrastructures: crearInfraestructuras({ ENERGY: { condition: 5, coveragePercent: 5 } }) });
+      const before = state.economicSectors.map((s) => s.productivity);
+      const result = detectBlackoutCrisis(state, createRNG(`blackout2-${i}`));
+      if (result.length > 0) {
+        const after = state.economicSectors.map((s) => s.productivity);
+        for (let j = 0; j < before.length; j++) expect(after[j]).toBeLessThan(before[j]);
+        ev = result[0];
+      }
+    }
+    expect(ev).not.toBeNull();
+  });
+});

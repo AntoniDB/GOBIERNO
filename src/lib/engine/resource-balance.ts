@@ -27,6 +27,7 @@ import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastruc
 import { calculatePrisonCapacityDemand } from "./justice-caseload";
 import { calculateIndustrialOutputDemand } from "./agriculture";
 import { calculateEngineersDemand } from "./social-development";
+import { calculateInfrastructureCapacityDemand } from "./infrastructure";
 
 export interface ResourceType {
   key: string;
@@ -145,6 +146,17 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       productionMode: "fixed",
       consumptionMode: "computed",
       computeConsumption: (_min, state) => calculateEngineersDemand(state),
+    },
+  ],
+  INFRASTRUCTURE: [
+    {
+      // F5.1: consume infrastructure_capacity (producido por Defensa desde
+      // F3.4, sin consumidor hasta ahora) — cierra ese TODO explicito.
+      // Infraestructura no produce ningun recurso nuevo todavia.
+      key: "infrastructure_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateInfrastructureCapacityDemand(state),
     },
   ],
   EDUCATION: [

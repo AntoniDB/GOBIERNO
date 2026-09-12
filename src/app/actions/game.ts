@@ -66,6 +66,7 @@ async function fetchGameData(gameId: string) {
       justiceCaseloads: true,
       agricultureSectors: true,
       socialProgramCoverages: true,
+      infrastructures: true,
     },
   });
 }
@@ -365,6 +366,12 @@ function buildGameState(
       group: c.group as "CHILDREN" | "ELDERLY" | "WOMEN",
       coverageRate: c.coverageRate as number,
       effectivenessRate: c.effectivenessRate as number,
+    })),
+    infrastructures: (game.infrastructures ?? []).map((i: Record<string, unknown>) => ({
+      id: i.id as string,
+      type: i.type as "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING",
+      coveragePercent: i.coveragePercent as number,
+      condition: i.condition as number,
     })),
   };
 }

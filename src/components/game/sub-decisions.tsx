@@ -230,6 +230,23 @@ const SOCIAL_PROGRAM_TYPES = [
   { type: "WOMEN_EMPOWERMENT_PROGRAM", label: "Programa de empoderamiento de mujeres" },
 ] as const;
 
+const INFRASTRUCTURE_TYPE_LABEL: Record<string, string> = {
+  ENERGY: "Energía",
+  WATER: "Agua",
+  ROADS: "Caminos",
+  RAIL: "Ferrocarril",
+  INTERNET: "Internet",
+  HOUSING: "Vivienda",
+};
+
+/** F5.1: programas reales de Infraestructura, mismo patrón de los 7
+ *  ministerios de la Fase 3 — tocan el catálogo persistente `infrastructures`. */
+const INFRASTRUCTURE_PROGRAM_TYPES = [
+  { type: "RURAL_ELECTRIFICATION_PROGRAM", label: "Electrificación rural" },
+  { type: "BROADBAND_EXPANSION_PROGRAM", label: "Expansión de banda ancha" },
+  { type: "INFRASTRUCTURE_MAINTENANCE_PROGRAM", label: "Mantenimiento acelerado" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -820,6 +837,78 @@ function SocialDevelopmentDecisions({
   );
 }
 
+function InfrastructureDecisions({
+  subDecisions,
+  onChange,
+}: {
+  subDecisions: Record<string, number | boolean>;
+  onChange: (key: string, value: number | boolean) => void;
+}) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const infrastructures = gameState?.infrastructures ?? [];
+  const infrastructurePrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "INFRASTRUCTURE",
+  );
+
+  return (
+    <div className="space-y-5">
+      <SliderControl
+        label="Mantenimiento vs obra nueva"
+        value={(subDecisions.inversionMantenimiento as number) ?? 40}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("inversionMantenimiento", v)}
+        leftLabel="Obra nueva"
+        rightLabel="Mantenimiento"
+      />
+      <SliderControl
+        label="Priorización urbano vs rural"
+        value={(subDecisions.priorizacionUrbanoRural as number) ?? 50}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("priorizacionUrbanoRural", v)}
+        leftLabel="Rural"
+        rightLabel="Urbano"
+      />
+
+      {infrastructures.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por tipo</Label>
+          {infrastructures.map((i) => (
+            <div key={i.type} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{INFRASTRUCTURE_TYPE_LABEL[i.type] ?? i.type}</span>
+              <span className="tabular-nums">
+                Cobertura {i.coveragePercent.toFixed(0)}% · Estado {i.condition.toFixed(0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {INFRASTRUCTURE_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = infrastructurePrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 export function SubDecisions({ ministryKey, subDecisions, onSubDecisionChange }: SubDecisionsProps) {
   const pendingInput = useGameStore((s) => s.pendingInput);
 
@@ -853,6 +942,8 @@ export function SubDecisions({ ministryKey, subDecisions, onSubDecisionChange }:
         return <AgricultureDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
       case "SOCIAL_DEVELOPMENT":
         return <SocialDevelopmentDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
+      case "INFRASTRUCTURE":
+        return <InfrastructureDecisions subDecisions={effectiveSubDecisions} onChange={handleChange} />;
       default:
         return <p className="text-sm text-muted-foreground">Sin decisiones configuradas para este ministerio.</p>;
     }

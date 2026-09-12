@@ -313,6 +313,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       coverageRate: c.coverageRate as number,
       effectivenessRate: c.effectivenessRate as number,
     })),
+    infrastructures: (game.infrastructures ?? []).map((i: Record<string, unknown>) => ({
+      id: i.id as string,
+      type: i.type as "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING",
+      coveragePercent: i.coveragePercent as number,
+      condition: i.condition as number,
+    })),
   };
 }
 
@@ -348,6 +354,7 @@ async function fetchGameData(gameId: string) {
       justiceCaseloads: true,
       agricultureSectors: true,
       socialProgramCoverages: true,
+      infrastructures: true,
     },
   });
 }
@@ -930,6 +937,23 @@ export async function advanceMonth(
         update: {
           coverageRate: coverage.coverageRate,
           effectivenessRate: coverage.effectivenessRate,
+        },
+      });
+    }
+
+    for (const infra of newState.infrastructures ?? []) {
+      await tx.infrastructure.upsert({
+        where: { gameId_type: { gameId, type: infra.type } },
+        create: {
+          id: infra.id.startsWith("infrastructure-") ? undefined : infra.id,
+          gameId,
+          type: infra.type,
+          coveragePercent: infra.coveragePercent,
+          condition: infra.condition,
+        },
+        update: {
+          coveragePercent: infra.coveragePercent,
+          condition: infra.condition,
         },
       });
     }

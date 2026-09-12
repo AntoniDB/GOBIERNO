@@ -58,6 +58,11 @@ import {
   applyElderlyPensionProgram,
   applyWomenEmpowermentProgram,
 } from "./social-development";
+import {
+  applyRuralElectrificationProgram,
+  applyBroadbandExpansionProgram,
+  applyInfrastructureMaintenanceProgram,
+} from "./infrastructure";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -249,6 +254,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Programa de empoderamiento de mujeres",
     baseCost: BALANCE.PROGRAM_WOMEN_EMPOWERMENT_PROGRAM_COST,
     applyEffect: (state) => applyWomenEmpowermentProgram(state),
+  },
+  // F5.1 — Ministerio de Infraestructura
+  RURAL_ELECTRIFICATION_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Electrificación rural",
+    baseCost: BALANCE.PROGRAM_RURAL_ELECTRIFICATION_PROGRAM_COST,
+    applyEffect: (state) => applyRuralElectrificationProgram(state),
+  },
+  BROADBAND_EXPANSION_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Expansión de banda ancha",
+    baseCost: BALANCE.PROGRAM_BROADBAND_EXPANSION_PROGRAM_COST,
+    applyEffect: (state) => applyBroadbandExpansionProgram(state),
+  },
+  INFRASTRUCTURE_MAINTENANCE_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Mantenimiento acelerado",
+    baseCost: BALANCE.PROGRAM_INFRASTRUCTURE_MAINTENANCE_PROGRAM_COST,
+    applyEffect: (state) => applyInfrastructureMaintenanceProgram(state),
   },
 };
 

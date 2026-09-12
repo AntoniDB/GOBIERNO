@@ -16,6 +16,7 @@ const MINISTRY_CFG: Record<string, { name: string; abbr: string; color: string }
   JUSTICE:            { name: "JUSTICIA",          abbr: "JUS", color: "#CC2244" },
   AGRICULTURE:        { name: "AGRICULTURA",       abbr: "AGR", color: "#8844CC" },
   SOCIAL_DEVELOPMENT: { name: "DESARROLLO SOCIAL", abbr: "DES", color: "#FF6600" },
+  INFRASTRUCTURE:     { name: "INFRAESTRUCTURA",   abbr: "INF", color: "#00A8CC" },
 };
 
 export default function MinistryDetailPage() {

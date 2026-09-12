@@ -17,6 +17,7 @@ const MIN_CFG: Record<string, { abbr: string; color: string }> = {
   JUSTICE:            { abbr: "JUS", color: "#CC2244" },
   AGRICULTURE:        { abbr: "AGR", color: "#8844CC" },
   SOCIAL_DEVELOPMENT: { abbr: "DES", color: "#FF6600" },
+  INFRASTRUCTURE:     { abbr: "INF", color: "#00A8CC" },
 };
 
 /* ── Clases sociales ─────────────────────────────────────────────────────────── */

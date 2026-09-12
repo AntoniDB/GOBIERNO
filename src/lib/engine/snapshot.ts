@@ -12,10 +12,11 @@ import {
   calculateGini,
 } from "./indicators";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
-import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
+import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate } from "./security";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
+import { updateInfrastructures, calculateGDPWithInfrastructure } from "./infrastructure";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -56,7 +57,9 @@ export function createMonthSnapshot(
   // educationLevel arriba) y modelo monetario (tasa de interés + Banco
   // Central) en vez del legacy solo-deficit-fiscal.
   const freshSectors = updateEconomicSectors(state);
-  const gdp = calculateGDPWithSectors(state, freshSectors);
+  // F5.1: bono de infraestructura, no el legacy `calculateGDPWithSectors` solo.
+  const freshInfrastructures = updateInfrastructures(state);
+  const gdp = calculateGDPWithInfrastructure(state, freshSectors, freshInfrastructures);
   const inflation = calculateInflationWithMonetaryModel(state);
 
   // ── Aprobación general ─────────────────────────────────────────────────

@@ -1250,6 +1250,101 @@ export const BALANCE = {
   MARGINALIZED_GROUP_PROTEST_BASE_PROB: 0.05,
   MARGINALIZED_GROUP_PROTEST_EFFECTIVENESS_PENALTY: 12,
   MARGINALIZED_GROUP_PROTEST_DURATION_MONTHS: 3,
+
+  // ─── Ministerio de Infraestructura — catalogo (F5.1, Fase 5) ──────────────
+  // Primer ministerio de Fase 2/5: no profundiza uno de los 8 originales,
+  // SIEMBRA uno nuevo (INFRASTRUCTURE, ya en el enum MinistryKey desde el
+  // inicio del proyecto, nunca creado en game-factory). Catalogo de 6 tipos
+  // (ENERGY/WATER/ROADS/RAIL/INTERNET/HOUSING, ya en el enum
+  // InfrastructureType) con coveragePercent y condition. 2 sub-decisiones:
+  // inversionMantenimiento (0=obra nueva, 100=mantenimiento preventivo) y
+  // priorizacionUrbanoRural (0=rural, 100=urbano) — cada tipo tiene una
+  // afinidad urbana/rural propia (INFRASTRUCTURE_URBAN_WEIGHT), asi que
+  // priorizar un extremo maximiza cobertura en los tipos afines y descuida
+  // los opuestos (tension real, no una sola palanca que sube todo).
+  INFRASTRUCTURE_COVERAGE_BASE: 35,
+  INFRASTRUCTURE_COVERAGE_EFFICIENCY_FACTOR: 0.4,
+  /** Bono a coveragePercent por alineacion entre priorizacionUrbanoRural y la afinidad natural del tipo. */
+  INFRASTRUCTURE_COVERAGE_ALIGNMENT_FACTOR: 15,
+  /** Bono a coveragePercent por priorizar obra nueva (inversionMantenimiento baja). */
+  INFRASTRUCTURE_COVERAGE_NEW_CONSTRUCTION_FACTOR: 10,
+
+  INFRASTRUCTURE_CONDITION_BASE: 40,
+  INFRASTRUCTURE_CONDITION_EFFICIENCY_FACTOR: 0.3,
+  /** Bono a condition por priorizar mantenimiento preventivo (inversionMantenimiento alta). */
+  INFRASTRUCTURE_CONDITION_MAINTENANCE_FACTOR: 20,
+
+  /** Afinidad urbana natural de cada tipo (0=rural, 100=urbano) — usada para calcular alignment con priorizacionUrbanoRural. */
+  INFRASTRUCTURE_URBAN_WEIGHT: {
+    ENERGY: 50,
+    WATER: 30,
+    ROADS: 20,
+    RAIL: 80,
+    INTERNET: 70,
+    HOUSING: 60,
+  },
+
+  // BUGFIX aplicado desde el dia 1 (ver EDUCATION_CATALOG_DRIFT_RATE):
+  // coveragePercent/condition CONVERGEN hacia el objetivo de formula en vez
+  // de saltar de golpe, para que el bono de los programas (PASO 4c) no se
+  // borre en el mismo turno cuando PASO 8 recalcula el catalogo.
+  INFRASTRUCTURE_CATALOG_DRIFT_RATE: 0.35,
+
+  // ─── PIB con bono de infraestructura (F5.1) ───────────────────────────────
+  // gdp_final = calculateGDPWithSectors(state) × (1 + INFRA_GDP_BONUS_FACTOR × calidadPonderada)
+  // calidadPonderada = promedio(coveragePercent × condition / 100) de los 6 tipos.
+  INFRASTRUCTURE_GDP_BONUS_FACTOR: 0.15,
+
+  // ─── Programas operativos de Infraestructura (F5.1) ───────────────────────
+  PROGRAM_RURAL_ELECTRIFICATION_PROGRAM_COST: 6_000_000,
+  PROGRAM_BROADBAND_EXPANSION_PROGRAM_COST: 5_500_000,
+  PROGRAM_INFRASTRUCTURE_MAINTENANCE_PROGRAM_COST: 5_000_000,
+
+  RURAL_ELECTRIFICATION_COVERAGE_INCREASE: 0.8,
+  RURAL_ELECTRIFICATION_COVERAGE_MAX: 90,
+  BROADBAND_EXPANSION_COVERAGE_INCREASE: 0.8,
+  BROADBAND_EXPANSION_COVERAGE_MAX: 90,
+  /** INFRASTRUCTURE_MAINTENANCE_PROGRAM sube condition en los 6 tipos. */
+  INFRASTRUCTURE_MAINTENANCE_CONDITION_INCREASE: 0.6,
+  INFRASTRUCTURE_MAINTENANCE_CONDITION_MAX: 90,
+
+  // ─── Recurso cross-ministry: consumo de infrastructure_capacity (F5.1) ────
+  // INFRASTRUCTURE consume infrastructure_capacity (producido por Defensa
+  // desde F3.4, sin consumidor hasta ahora — "espera a Infraestructura
+  // (Fase 5)", cierra ese TODO explicito). Demanda proporcional a la
+  // cobertura total en expansion (mas obra nueva consume mas capacidad).
+  INFRASTRUCTURE_CAPACITY_DEMAND_FACTOR: 0.06,
+
+  // ─── Division regional (F5.1) — lectura, sin reemplazar el agregado nacional ──
+  // calculateRegionalPoverty(region, nationalPovertyRate) combina el
+  // agregado nacional con el perfil propio de la region — no reemplaza
+  // newState.povertyRate (que sigue siendo el agregado nacional que leen
+  // el resto de sistemas), es una capa de LECTURA nueva para UI/analisis.
+  REGIONAL_POVERTY_NATIONAL_WEIGHT: 0.5,
+  REGIONAL_POVERTY_LOCAL_WEIGHT: 0.5,
+
+  // ─── Crisis de Infraestructura (F5.1) ──────────────────────────────────────
+
+  // Crisis 1: Colapso de infraestructura (INFRASTRUCTURE_COLLAPSE) — el tipo
+  // con peor condition sostenida (subinversion cronica) falla. Penaliza
+  // coveragePercent de ese tipo temporalmente + golpe puntual de tesoreria
+  // (reparacion de emergencia), mismo patron que EQUIPMENT_CRISIS.
+  INFRASTRUCTURE_COLLAPSE_CONDITION_THRESHOLD: 25,
+  INFRASTRUCTURE_COLLAPSE_BASE_PROB: 0.05,
+  INFRASTRUCTURE_COLLAPSE_COVERAGE_PENALTY: 15,
+  INFRASTRUCTURE_COLLAPSE_DURATION_MONTHS: 3,
+  INFRASTRUCTURE_COLLAPSE_TREASURY_COST: 7_000_000,
+
+  // Crisis 2: Apagon nacional (BLACKOUT_CRISIS) — ENERGY con condition Y
+  // coverage criticos a la vez. Efecto inmediato (sin duracion, como
+  // BANK_RUN): penaliza productivity de los 3 sectores economicos (un
+  // apagon detiene fabricas, comercio y hasta el campo mecanizado por
+  // igual) — cruza a economic-sectors.ts, mismo criterio que otras crisis
+  // que tocan campos compartidos de otro ministerio directamente.
+  BLACKOUT_CRISIS_CONDITION_THRESHOLD: 20,
+  BLACKOUT_CRISIS_COVERAGE_THRESHOLD: 30,
+  BLACKOUT_CRISIS_BASE_PROB: 0.04,
+  BLACKOUT_CRISIS_PRODUCTIVITY_PENALTY: 8,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

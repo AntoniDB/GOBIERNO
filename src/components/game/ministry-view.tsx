@@ -23,6 +23,7 @@ const MINISTRY_CFG: Record<string, { name: string; abbr: string; color: string; 
   JUSTICE:            { name: "Justicia",            abbr: "JUS", color: "#CC2244", description: "Supervisa jueces y fiscales, prioriza la lucha contra la corrupción y define la dureza del sistema penal." },
   AGRICULTURE:        { name: "Agricultura",         abbr: "AGR", color: "#8844CC", description: "Gestiona subsidios al productor y la inversión en infraestructura rural para garantizar la seguridad alimentaria nacional." },
   SOCIAL_DEVELOPMENT: { name: "Desarrollo Social",   abbr: "DES", color: "#FF6600", description: "Define la focalización de programas sociales y prioriza la atención a niñez, adultos mayores y mujeres en situación de vulnerabilidad." },
+  INFRASTRUCTURE:     { name: "Infraestructura",     abbr: "INF", color: "#00A8CC", description: "Gestiona energía, agua, caminos, ferrocarriles, internet y vivienda, priorizando entre mantenimiento y obra nueva, y entre zonas urbanas y rurales." },
 };
 
 function getEffColor(v: number) {

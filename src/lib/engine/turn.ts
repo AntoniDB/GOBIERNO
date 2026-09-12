@@ -56,12 +56,13 @@ import {
 import { detectNewPendingDecisions } from "./crisis-decisions";
 import { runLegislativeElection } from "./legislative-elections";
 import { updateEducationLevels, calculateAggregateEducationLevel } from "./education";
-import { updateEconomicSectors, calculateGDPWithSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
+import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, calculateAggregateCrimeRate, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads } from "./justice-caseload";
 import { updateAgricultureSectors, calculateFoodSecurityWithTrade } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
+import { updateInfrastructures, calculateGDPWithInfrastructure } from "./infrastructure";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -731,7 +732,11 @@ export function processTurn(
   // GDP/inflación porque ambas leen el catálogo fresco.
   newState.economicSectors = updateEconomicSectors(newState);
   newState.inflation = calculateInflationWithMonetaryModel(newState);
-  newState.gdp = calculateGDPWithSectors(newState);
+  // F5.1: catálogo de infraestructura aporta un bono multiplicativo al PIB
+  // (calidad de energía/agua/caminos/etc.) — se actualiza antes para que
+  // calculateGDPWithInfrastructure lea el catálogo fresco.
+  newState.infrastructures = updateInfrastructures(newState);
+  newState.gdp = calculateGDPWithInfrastructure(newState);
 
   // Esperanza de vida: se calcula a partir de los indicadores ya frescos
   newState.lifeExpectancy = calculateLifeExpectancy(newState);

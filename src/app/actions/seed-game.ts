@@ -24,6 +24,7 @@ import {
   generateJusticeCaseloads,
   generateAgricultureSectors,
   generateSocialProgramCoverages,
+  generateInfrastructures,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -103,13 +104,21 @@ export async function createInitialGame(
   }
 
   // ── Ministerios ───────────────────────────────────────────────────────
+  // Los primeros 8 ministerios mapean 1:1 con los primeros 8 officials
+  // (role MINISTER, indices 0-7 de generateOfficials). F5.1 agrego un 9no
+  // ministerio (INFRASTRUCTURE) — su ministro se agrego AL FINAL del array
+  // de officials (indice 18) para no correr los indices hardcodeados de
+  // JUDGE/PROSECUTOR/GENERAL/MINISTRY_DIRECTOR que siguen (ver comentario
+  // en game-factory.ts:generateOfficials).
   const ministryData = generateMinistries();
+  const lastMinisterOfficialIndex = officials.length - 1;
   for (let i = 0; i < ministryData.length; i++) {
     const m = ministryData[i];
+    const ministerOfficial = i < 8 ? officials[i] : officials[lastMinisterOfficialIndex];
     await prismaClient.ministry.create({
       data: {
         gameId, key: m.key, budgetPercent: m.budgetPercent,
-        ministerOfficialId: officials[i].id,
+        ministerOfficialId: ministerOfficial.id,
         subDecisions: m.subDecisions,
         efficiency: 55, internalCorruption: Math.round(cfg.initialCorruption * 0.8),
       },
@@ -289,6 +298,12 @@ export async function createInitialGame(
   const socialProgramCoverageData = generateSocialProgramCoverages(cfg);
   for (const coverage of socialProgramCoverageData) {
     await prismaClient.socialProgramCoverage.create({ data: { gameId, ...coverage } });
+  }
+
+  // ── Catálogo de infraestructura (F5.1) ────────────────────────────────
+  const infrastructureData = generateInfrastructures(cfg);
+  for (const infra of infrastructureData) {
+    await prismaClient.infrastructure.create({ data: { gameId, ...infra } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

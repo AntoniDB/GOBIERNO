@@ -298,6 +298,22 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 60 + Math.floor(Math.random() * 25),
       reputation: 50 + Math.floor(Math.random() * 30),
     },
+    // F5.1 — noveno ministro (INFRASTRUCTURE), agregado AL FINAL (indice 18)
+    // a proposito: los indices 0-17 de este array estan hardcodeados en
+    // seed-game.ts (JUDGE 8-10, PROSECUTOR 11-13, GENERAL 14, MINISTRY_
+    // DIRECTOR de Salud 15-17) — insertarlo entre los 8 MINISTER originales
+    // los hubiera corrido a todos.
+    {
+      name: nombreAleatorio(26),
+      role: "MINISTER",
+      ideology: { economic: 10, social: 0, authority: -5 },
+      loyalty: 45 + Math.floor(Math.random() * 35),
+      ambition: 15 + Math.floor(Math.random() * 35),
+      wealth: 70000 + Math.floor(Math.random() * 180000),
+      corruption: Math.min(100, Math.max(1, Math.round((4 + Math.floor(Math.random() * 11)) * mult))),
+      skill: 55 + Math.floor(Math.random() * 30),
+      reputation: 40 + Math.floor(Math.random() * 35),
+    },
   ];
 }
 
@@ -309,14 +325,18 @@ export interface MinistryData {
 
 export function generateMinistries(): MinistryData[] {
   return [
-    { key: "HEALTH", budgetPercent: 14, subDecisions: { vacunacion: true, saludMental: false } },
-    { key: "EDUCATION", budgetPercent: 16, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
-    { key: "ECONOMY", budgetPercent: 18, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50 } },
-    { key: "DEFENSE", budgetPercent: 10, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
-    { key: "SECURITY", budgetPercent: 12, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
+    { key: "HEALTH", budgetPercent: 13, subDecisions: { vacunacion: true, saludMental: false } },
+    { key: "EDUCATION", budgetPercent: 15, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
+    { key: "ECONOMY", budgetPercent: 17, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50 } },
+    { key: "DEFENSE", budgetPercent: 9, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
+    { key: "SECURITY", budgetPercent: 11, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
     { key: "JUSTICE", budgetPercent: 8, subDecisions: { juecesContratados: 200, prioridadCorrupcion: 60, durezaPenal: 50 } },
     { key: "AGRICULTURE", budgetPercent: 10, subDecisions: { subsidioPequenoProductor: 70, infraestructuraRural: 40 } },
-    { key: "SOCIAL_DEVELOPMENT", budgetPercent: 12, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
+    { key: "SOCIAL_DEVELOPMENT", budgetPercent: 11, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
+    // F5.1 — noveno ministerio, primero de Fase 2/5. inversionMantenimiento:
+    // 0=obra nueva, 100=mantenimiento preventivo. priorizacionUrbanoRural:
+    // 0=rural, 100=urbano.
+    { key: "INFRASTRUCTURE", budgetPercent: 6, subDecisions: { inversionMantenimiento: 40, priorizacionUrbanoRural: 50 } },
   ];
 }
 
@@ -752,6 +772,35 @@ export function generateSocialProgramCoverages(cfg: PresetConfig): SocialProgram
     { group: "CHILDREN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
     { group: "ELDERLY", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
     { group: "WOMEN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+  ];
+}
+
+// ─── Catálogo de tipos de infraestructura (F5.1) ────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateInfrastructures (infrastructure.ts) segun inversionMantenimiento/
+// priorizacionUrbanoRural y la eficiencia real del ministerio.
+
+export interface InfrastructureSeed {
+  type: "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING";
+  coveragePercent: number;
+  maintenanceCost: number;
+  condition: number;
+}
+
+export function generateInfrastructures(cfg: PresetConfig): InfrastructureSeed[] {
+  // Paises con mas pobreza arrancan con menor cobertura en los 6 tipos,
+  // algo mas marcado en los tipos de mayor costo de despliegue (RAIL, INTERNET).
+  const developmentPenalty = cfg.povertyRate * 0.3;
+
+  const base = (typePenaltyFactor: number): number => Math.max(15, Math.round(45 - developmentPenalty * typePenaltyFactor));
+
+  return [
+    { type: "ENERGY", coveragePercent: base(0.5), maintenanceCost: 2_000_000, condition: 40 },
+    { type: "WATER", coveragePercent: base(0.6), maintenanceCost: 1_500_000, condition: 40 },
+    { type: "ROADS", coveragePercent: base(0.4), maintenanceCost: 1_800_000, condition: 40 },
+    { type: "RAIL", coveragePercent: base(0.9), maintenanceCost: 2_500_000, condition: 35 },
+    { type: "INTERNET", coveragePercent: base(0.8), maintenanceCost: 1_000_000, condition: 45 },
+    { type: "HOUSING", coveragePercent: base(0.7), maintenanceCost: 1_200_000, condition: 40 },
   ];
 }
 

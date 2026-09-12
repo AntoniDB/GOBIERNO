@@ -705,6 +705,125 @@ profundizar al nivel de Salud, decisión pendiente de playtesting) o Fase 5
 
 ---
 
+## Ministerio de Infraestructura — núcleo común (F5.1, sept 2026)
+
+Primera sesión de Fase 5, elegida por Antonio tras el cierre de la Fase 3.
+A diferencia de F3.1-F3.7 (que profundizaban uno de los 8 ministerios
+originales), esta sesión **siembra un ministerio nuevo**:
+`INFRASTRUCTURE` ya estaba en el enum `MinistryKey` desde el esquema
+original del proyecto, pero `generateMinistries()` nunca lo creaba — igual
+que el modelo `Infrastructure` (ENERGY/WATER/ROADS/RAIL/INTERNET/HOUSING),
+que existía en el esquema desde el inicio sin seed ni lógica.
+
+**Antes de programar, se corrigió `PHASE2.md`**, que tenía 2 ítems
+desactualizados por sesiones anteriores: #2 Enfermedades (resuelto en
+Salud-3A/3B) y #7 Inflación completa (resuelto en F3.2) — ambos marcados
+✅ ahora, con referencia a la sesión que los cerró.
+
+**Las 4 piezas** (`src/lib/engine/infrastructure.ts`):
+
+1. **Catálogo — `Infrastructure`** (6 tipos, ya en el enum
+   `InfrastructureType` desde el esquema original):
+   ```
+   coveragePercent_tipo = BASE + EFICIENCIA_FACTOR × ministryImpact
+                               + ALIGNMENT_FACTOR × alignment(tipo, priorizacionUrbanoRural)
+                               + NEW_CONSTRUCTION_FACTOR × (100 − inversionMantenimiento)/100
+   condition_tipo       = BASE + EFICIENCIA_FACTOR × ministryImpact
+                               + MAINTENANCE_FACTOR × inversionMantenimiento/100
+   ```
+   **Tensión real, no una sola palanca que sube todo:** cada tipo tiene una
+   afinidad urbana/rural natural (`INFRASTRUCTURE_URBAN_WEIGHT` — RAIL/
+   INTERNET más urbanos, ROADS/WATER más rurales, ENERGY/HOUSING
+   intermedios) y `alignment()` premia acercar `priorizacionUrbanoRural` a
+   esa afinidad — priorizar un extremo maximiza los tipos afines y
+   descuida los opuestos. `inversionMantenimiento` tensiona coveragePercent
+   (sube con obra nueva) contra condition (sube con mantenimiento
+   preventivo) — otro trade-off real, no un dial que solo suma.
+   `coveragePercent`/`condition` usan DRIFT desde el día 1
+   (`INFRASTRUCTURE_CATALOG_DRIFT_RATE`).
+
+2. **PIB con bono de infraestructura** — `calculateGDPWithInfrastructure`
+   extiende `calculateGDPWithSectors` (Economía, F3.2) con un factor
+   multiplicativo por calidad ponderada del catálogo (`coveragePercent ×
+   condition` promedio de los 6 tipos). Mismo patrón que las extensiones
+   de Fase 3: el legacy sigue calculando la base, esta capa aporta el
+   término que faltaba (PHASE2.md §3: "efectos en economía").
+
+3. **Programas** — `RURAL_ELECTRIFICATION_PROGRAM` (sube coveragePercent
+   de ENERGY), `BROADBAND_EXPANSION_PROGRAM` (sube coveragePercent de
+   INTERNET), `INFRASTRUCTURE_MAINTENANCE_PROGRAM` (sube condition en los
+   6 tipos).
+
+4. **Recursos** — INFRASTRUCTURE **consume** `infrastructure_capacity`
+   (producido por Defensa desde F3.4, sin consumidor hasta ahora — "espera
+   a Infraestructura (Fase 5)", literal en el código de esa sesión — cierra
+   ese TODO explícito). Demanda proporcional a la cobertura total en
+   expansión.
+
+5. **Crisis** — `INFRASTRUCTURE_COLLAPSE` (el tipo con peor condition
+   sostenida falla, penaliza coveragePercent temporalmente + golpe puntual
+   de tesorería, mismo patrón que `EQUIPMENT_CRISIS`) y `BLACKOUT_CRISIS`
+   (ENERGY con condition Y coverage críticos a la vez → penaliza
+   productivity de los 3 sectores económicos por igual, cruzando a
+   `economicSectors` directamente — mismo criterio que otras crisis que
+   tocan campos compartidos de otro ministerio).
+
+**División regional** (PHASE2.md §5, capa de lectura nueva, no reemplaza
+el agregado nacional): `calculateRegionalPoverty`/
+`calculateRegionalPovertyBreakdown` combinan `state.povertyRate` (nacional)
+con el perfil propio de cada región (`povertyRate`/`povertyModifier`,
+sembrados desde Salud-3A pero solo leídos por Salud hasta ahora). Es
+informativo/analítico — `state.povertyRate` sigue siendo el único valor
+que el resto del motor consume, sin cambios de comportamiento.
+
+**Complicación resuelta al sembrar un ministerio nuevo (no una
+profundización):** `generateOfficials()` genera exactamente 8 `MINISTER`
+en los índices 0-7, y varios índices posteriores están hardcodeados en
+`seed-game.ts` (`JUDGE` 8-10, `PROSECUTOR` 11-13, `GENERAL` 14,
+`MINISTRY_DIRECTOR` de Salud 15-17). El noveno ministro se agregó **al
+final** del array (índice 18) en vez de entre los 8 originales,
+precisamente para no correr esos índices — y `seed-game.ts` se ajustó para
+mapear el noveno ministerio a ese último official explícitamente, no por
+índice secuencial. `generateMinistries()` también se rebalanceó
+(`budgetPercent` de los 8 originales bajado 1pt cada uno, INFRASTRUCTURE
+entra con 6%) para mantener la suma en 100.
+
+**Registro de UI:** a diferencia de F3.1-F3.7 (que solo tocaban el
+`case` de `sub-decisions.tsx` para un ministerio ya listado), sembrar un
+ministerio nuevo requirió agregar `INFRASTRUCTURE` a 6 mapas de
+nombre/color/ícono repetidos en otros tantos componentes
+(`budget-slider.tsx`, `negotiation-panel.tsx`, `minister-selector.tsx`,
+`ministry-view.tsx`, `dashboard/page.tsx`, `ministerios/page.tsx`,
+`ministerios/[key]/page.tsx`) — ninguno de esos mapas es generado desde un
+único origen de verdad; quedó así, no se generalizó (mismo criterio de
+alcance mínimo que el resto de la sesión).
+
+**Ajustar:** todas las constantes viven en el bloque "Ministerio de
+Infraestructura — catálogo" de `balance.ts`.
+
+**Limitación conocida, documentada:** `ensureSeedIntegrity` siembra el
+**catálogo** `Infrastructure` (6 filas) para partidas existentes que no lo
+tengan, pero **no crea un `Ministry` row de INFRASTRUCTURE** para esas
+partidas (eso requeriría también un `Official` nuevo y excede el alcance
+de un backfill de catálogo) — mismo criterio que la limitación ya
+documentada en F3.6 sobre `granos_basicos`. Sin ministerio, las fórmulas
+usan su fallback normal (`ministryImpact=25`, sub-decisiones por defecto),
+así que el catálogo sigue siendo coherente, solo menos jugable hasta que
+la partida se recree.
+
+**Fuera de alcance de F5.1** (documentado, no implementado): vista
+`/infraestructura` dedicada (PHASE2.md la sugiere; el catálogo ya se lee
+en el panel de ministerio genérico vía `InfrastructureDecisions`, una
+vista con mapa conceptual de regiones queda para una sesión de pulido);
+`maintenanceCost` del modelo `Infrastructure` es puramente informativo, no
+se descuenta del tesoro por separado (el presupuesto ya se descuenta vía
+`budgetPercent` genérico, igual que los otros 8 ministerios); conectar
+infraestructura a esperanza de vida/salud (PHASE2.md menciona "calidad de
+vida" además de economía) — solo se conectó a PIB, candidato de
+profundización futura.
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

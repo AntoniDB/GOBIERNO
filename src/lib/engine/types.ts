@@ -69,6 +69,7 @@ export interface GameState {
   justiceCaseloads: JusticeCaseloadState[];
   agricultureSectors: AgricultureSectorState[];
   socialProgramCoverages: SocialProgramCoverageState[];
+  infrastructures: InfrastructureState[];
 }
 
 /**
@@ -131,6 +132,15 @@ export interface SocialProgramCoverageState {
   group: "CHILDREN" | "ELDERLY" | "WOMEN";
   coverageRate: number;
   effectivenessRate: number;
+}
+
+export type InfrastructureType = "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING";
+
+export interface InfrastructureState {
+  id: string;
+  type: InfrastructureType;
+  coveragePercent: number;
+  condition: number;
 }
 
 /**

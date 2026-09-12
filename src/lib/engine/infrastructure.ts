@@ -1,0 +1,322 @@
+// ─── Ministerio de Infraestructura — núcleo común (F5.1, Fase 5) ───────────────
+// Primer módulo de Fase 5 (PHASE2.md §3 y §5). A diferencia de F3.1-F3.7 (que
+// profundizaban uno de los 8 ministerios originales), esta sesión SIEMBRA un
+// ministerio nuevo: `INFRASTRUCTURE` ya estaba en el enum `MinistryKey` desde
+// el inicio del proyecto, pero `generateMinistries()` nunca lo creaba.
+//
+// Las 4 piezas del núcleo común:
+//
+//  1. Catálogo propio — Infrastructure (ENERGY/WATER/ROADS/RAIL/INTERNET/
+//     HOUSING, ya en el enum `InfrastructureType` desde el esquema original,
+//     nunca sembrado). `priorizacionUrbanoRural` tensiona los 6 tipos entre
+//     sí: cada uno tiene una afinidad urbana natural
+//     (INFRASTRUCTURE_URBAN_WEIGHT) — alinear la prioridad con esa afinidad
+//     maximiza `coveragePercent` de ese tipo, desalinearla lo penaliza. No
+//     hay una sola palanca que suba los 6 a la vez.
+//  2. Programas — RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM,
+//     INFRASTRUCTURE_MAINTENANCE_PROGRAM.
+//  3. Recursos cross-ministry — INFRASTRUCTURE consume `infrastructure_capacity`
+//     (producido por Defensa desde F3.4, sin consumidor hasta ahora —
+//     "espera a Infraestructura (Fase 5)", cierra ese TODO explícito).
+//  4. Crisis — INFRASTRUCTURE_COLLAPSE, BLACKOUT_CRISIS.
+//
+// Además (PHASE2.md §5, división regional): `calculateRegionalPoverty` lee
+// los campos genéricos de `Region` (ya sembrados desde Salud-3A, hoy solo
+// usados por Salud) para dar una lectura de pobreza por región — capa
+// nueva, NO reemplaza el agregado nacional (`state.povertyRate`), que sigue
+// siendo lo que el resto del motor consume.
+//
+// coveragePercent/condition usan DRIFT desde el día 1 (lección del bugfix
+// de F3.1/F3.2, ver EDUCATION_CATALOG_DRIFT_RATE en balance.ts).
+//
+// Funciones puras. La orquestación por turno vive en turn.ts; los registros
+// (MINISTRY_PROGRAM_PROFILES, MINISTRY_RESOURCE_PROFILES, CRISIS_DETECTORS)
+// importan de aquí en vez de conocer los detalles.
+
+import type {
+  GameState,
+  InfrastructureState,
+  InfrastructureType,
+  MinistryState,
+  RegionState,
+  EconomicSectorState,
+  EventState,
+} from "./types";
+import { BALANCE } from "../balance";
+import { getMinistryImpact } from "./indicators";
+import { calculateGDPWithSectors } from "./economic-sectors";
+import type { CrisisDetector } from "./health-crises";
+
+const TYPES: InfrastructureType[] = ["ENERGY", "WATER", "ROADS", "RAIL", "INTERNET", "HOUSING"];
+
+function findInfrastructureMinistry(state: GameState): MinistryState | undefined {
+  return state.ministries.find((m) => m.key === "INFRASTRUCTURE" || m.key === "infraestructura");
+}
+
+function maintenancePriority(ministry: MinistryState | undefined): number {
+  const raw = ministry?.subDecisions?.inversionMantenimiento;
+  return typeof raw === "number" ? raw : 40; // 40 = valor de siembra por defecto
+}
+
+function urbanPriority(ministry: MinistryState | undefined): number {
+  const raw = ministry?.subDecisions?.priorizacionUrbanoRural;
+  return typeof raw === "number" ? raw : 50;
+}
+
+function findInfra(state: GameState, type: InfrastructureType): InfrastructureState | undefined {
+  return (state.infrastructures ?? []).find((i) => i.type === type);
+}
+
+/** Alineación entre la priorización del jugador y la afinidad urbana/rural natural del tipo: 100 = alineación perfecta, 0 = opuestos totales. */
+function alignment(type: InfrastructureType, priority: number): number {
+  const naturalWeight = BALANCE.INFRASTRUCTURE_URBAN_WEIGHT[type];
+  return 100 - Math.abs(naturalWeight - priority);
+}
+
+/** Penalidad temporal activa sobre un tipo, por colapso de infraestructura este mes. */
+function activeCollapsePenalty(state: GameState, type: InfrastructureType): number {
+  let penalty = 0;
+  for (const ev of state.events) {
+    if (ev.resolvedAt) continue;
+    const fx = ev.effectsApplied as Record<string, unknown>;
+    if (ev.type === "INFRASTRUCTURE_COLLAPSE" && fx.type === type && (fx.remainingMonths as number) > 0) {
+      penalty += (fx.coveragePenalty as number) ?? 0;
+    }
+  }
+  return penalty;
+}
+
+/** Cobertura objetivo de un tipo (0-100): sube con la alineación urbano/rural y con priorizar obra nueva (mantenimiento bajo). */
+export function calculateInfrastructureCoverage(state: GameState, type: InfrastructureType, penalty = 0): number {
+  const ministry = findInfrastructureMinistry(state);
+  const ministryImpact = getMinistryImpact(state, "infraestructura");
+  const align = alignment(type, urbanPriority(ministry)) / 100;
+  const newConstruction = (100 - maintenancePriority(ministry)) / 100;
+
+  const raw =
+    BALANCE.INFRASTRUCTURE_COVERAGE_BASE +
+    BALANCE.INFRASTRUCTURE_COVERAGE_EFFICIENCY_FACTOR * ministryImpact +
+    BALANCE.INFRASTRUCTURE_COVERAGE_ALIGNMENT_FACTOR * align +
+    BALANCE.INFRASTRUCTURE_COVERAGE_NEW_CONSTRUCTION_FACTOR * newConstruction;
+
+  return Math.max(0, Math.min(100, raw - penalty));
+}
+
+/** Estado de conservación objetivo de un tipo (0-100): sube con la eficiencia ministerial y con priorizar mantenimiento preventivo. */
+export function calculateInfrastructureCondition(state: GameState, type: InfrastructureType): number {
+  const ministry = findInfrastructureMinistry(state);
+  const ministryImpact = getMinistryImpact(state, "infraestructura");
+  const maintenance = maintenancePriority(ministry) / 100;
+
+  const raw =
+    BALANCE.INFRASTRUCTURE_CONDITION_BASE +
+    BALANCE.INFRASTRUCTURE_CONDITION_EFFICIENCY_FACTOR * ministryImpact +
+    BALANCE.INFRASTRUCTURE_CONDITION_MAINTENANCE_FACTOR * maintenance;
+
+  return Math.max(0, Math.min(100, raw));
+}
+
+/**
+ * Recalcula el catálogo completo de tipos de infraestructura. coveragePercent/
+ * condition CONVERGEN (drift) hacia el objetivo de fórmula en vez de saltar
+ * de golpe — ver INFRASTRUCTURE_CATALOG_DRIFT_RATE en balance.ts.
+ */
+export function updateInfrastructures(state: GameState): InfrastructureState[] {
+  const existing = new Map((state.infrastructures ?? []).map((i) => [i.type, i]));
+  const rate = BALANCE.INFRASTRUCTURE_CATALOG_DRIFT_RATE;
+
+  return TYPES.map((type) => {
+    const prev = existing.get(type);
+
+    const targetCoverage = calculateInfrastructureCoverage(state, type, activeCollapsePenalty(state, type));
+    const coveragePercent =
+      prev?.coveragePercent === undefined ? targetCoverage : prev.coveragePercent + (targetCoverage - prev.coveragePercent) * rate;
+
+    const targetCondition = calculateInfrastructureCondition(state, type);
+    const condition = prev?.condition === undefined ? targetCondition : prev.condition + (targetCondition - prev.condition) * rate;
+
+    return {
+      id: prev?.id ?? `infrastructure-${type}`,
+      type,
+      coveragePercent: Math.round(coveragePercent * 100) / 100,
+      condition: Math.round(condition * 100) / 100,
+    };
+  });
+}
+
+/** Calidad ponderada del catálogo: promedio de coveragePercent × condition / 100 de los 6 tipos, 0-1. */
+export function calculateWeightedInfrastructureQuality(infrastructures: InfrastructureState[]): number {
+  if (infrastructures.length === 0) return 0;
+  const sum = infrastructures.reduce((acc, i) => acc + (i.coveragePercent / 100) * (i.condition / 100), 0);
+  return sum / infrastructures.length;
+}
+
+/**
+ * PIB con bono de infraestructura: extiende `calculateGDPWithSectors`
+ * (Economía, F3.2) con un factor multiplicativo por calidad de
+ * infraestructura — mismo patrón que las demás extensiones de la Fase 3/5
+ * (el legacy sigue calculando la base, esta capa aporta el término nuevo).
+ */
+export function calculateGDPWithInfrastructure(
+  state: GameState,
+  sectors?: EconomicSectorState[],
+  infrastructures?: InfrastructureState[],
+): number {
+  const baseGDP = calculateGDPWithSectors(state, sectors);
+  const quality = calculateWeightedInfrastructureQuality(infrastructures ?? state.infrastructures ?? []);
+  return baseGDP * (1 + BALANCE.INFRASTRUCTURE_GDP_BONUS_FACTOR * quality);
+}
+
+// ─── Recurso cross-ministry: consumo de infrastructure_capacity ────────────
+
+/** Demanda de `infrastructure_capacity`: proporcional a la cobertura total en expansión (más obra nueva consume más capacidad). */
+export function calculateInfrastructureCapacityDemand(state: GameState): number {
+  const ministry = findInfrastructureMinistry(state);
+  if (!ministry) return 0;
+  const totalCoverage = (state.infrastructures ?? []).reduce((acc, i) => acc + i.coveragePercent, 0);
+  return Math.max(0, totalCoverage * BALANCE.INFRASTRUCTURE_CAPACITY_DEMAND_FACTOR);
+}
+
+// ─── División regional (PHASE2.md §5) — lectura, no reemplaza el agregado nacional ──
+
+/**
+ * Pobreza estimada por región: combina el agregado nacional con el perfil
+ * propio de la región (`povertyRate`/`povertyModifier`, sembrados desde
+ * Salud-3A pero solo leídos por Salud hasta ahora). Es una capa de LECTURA
+ * nueva para UI/análisis — no reemplaza `state.povertyRate` (el agregado
+ * nacional que sigue leyendo el resto del motor).
+ */
+export function calculateRegionalPoverty(region: RegionState, nationalPovertyRate: number): number {
+  const local = region.povertyRate * region.povertyModifier;
+  const raw =
+    BALANCE.REGIONAL_POVERTY_NATIONAL_WEIGHT * nationalPovertyRate + BALANCE.REGIONAL_POVERTY_LOCAL_WEIGHT * local;
+  return Math.max(0, Math.min(100, raw));
+}
+
+/** Desglose de pobreza por región, indexado por id de región. */
+export function calculateRegionalPovertyBreakdown(state: GameState): Record<string, number> {
+  const breakdown: Record<string, number> = {};
+  for (const region of state.regions ?? []) {
+    breakdown[region.id] = Math.round(calculateRegionalPoverty(region, state.povertyRate) * 100) / 100;
+  }
+  return breakdown;
+}
+
+// ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──
+
+/** Electrificación rural: sube coveragePercent de ENERGY hacia un máximo. */
+export function applyRuralElectrificationProgram(state: GameState): void {
+  const infra = findInfra(state, "ENERGY");
+  if (!infra) return;
+  infra.coveragePercent = Math.min(BALANCE.RURAL_ELECTRIFICATION_COVERAGE_MAX, infra.coveragePercent + BALANCE.RURAL_ELECTRIFICATION_COVERAGE_INCREASE);
+}
+
+/** Expansión de banda ancha: sube coveragePercent de INTERNET hacia un máximo. */
+export function applyBroadbandExpansionProgram(state: GameState): void {
+  const infra = findInfra(state, "INTERNET");
+  if (!infra) return;
+  infra.coveragePercent = Math.min(BALANCE.BROADBAND_EXPANSION_COVERAGE_MAX, infra.coveragePercent + BALANCE.BROADBAND_EXPANSION_COVERAGE_INCREASE);
+}
+
+/** Mantenimiento acelerado: sube condition en los 6 tipos hacia un máximo. */
+export function applyInfrastructureMaintenanceProgram(state: GameState): void {
+  for (const infra of state.infrastructures ?? []) {
+    infra.condition = Math.min(BALANCE.INFRASTRUCTURE_MAINTENANCE_CONDITION_MAX, infra.condition + BALANCE.INFRASTRUCTURE_MAINTENANCE_CONDITION_INCREASE);
+  }
+}
+
+// ─── Crisis: INFRASTRUCTURE_COLLAPSE y BLACKOUT_CRISIS ─────────────────────
+
+/**
+ * Colapso de infraestructura: el tipo con peor condition sostenida
+ * (subinversión crónica) falla. Penaliza coveragePercent de ese tipo
+ * temporalmente + golpe puntual de tesorería, mismo patrón que
+ * EQUIPMENT_CRISIS.
+ */
+export function detectInfrastructureCollapse(state: GameState, rng: () => number): EventState[] {
+  const worst = [...(state.infrastructures ?? [])].sort((a, b) => a.condition - b.condition)[0];
+  if (!worst || worst.condition >= BALANCE.INFRASTRUCTURE_COLLAPSE_CONDITION_THRESHOLD) return [];
+  if (rng() >= BALANCE.INFRASTRUCTURE_COLLAPSE_BASE_PROB) return [];
+
+  state.treasury = Math.max(0, state.treasury - BALANCE.INFRASTRUCTURE_COLLAPSE_TREASURY_COST);
+
+  return [{
+    id: `infrastructure-collapse-${state.currentYear}-${state.currentMonth}`,
+    type: "INFRASTRUCTURE_COLLAPSE",
+    severity: Math.round(100 - worst.condition),
+    year: state.currentYear,
+    month: state.currentMonth,
+    description: `Colapso de infraestructura: la red de ${worst.type.toLowerCase()}, deteriorada por años de subinversión, sufre una falla mayor. El gobierno destina fondos de emergencia a la reparación.`,
+    effectsApplied: {
+      type: worst.type,
+      coveragePenalty: BALANCE.INFRASTRUCTURE_COLLAPSE_COVERAGE_PENALTY,
+      durationMonths: BALANCE.INFRASTRUCTURE_COLLAPSE_DURATION_MONTHS,
+      remainingMonths: BALANCE.INFRASTRUCTURE_COLLAPSE_DURATION_MONTHS,
+    },
+    resolvedAt: null,
+  }];
+}
+
+/** Decrementa la duración de colapsos activos; resuelve al llegar a 0. */
+export function applyInfrastructureCollapseEffects(state: GameState): void {
+  const active = state.events.filter((e) => e.type === "INFRASTRUCTURE_COLLAPSE" && !e.resolvedAt);
+  for (const ev of active) {
+    const fx = ev.effectsApplied as Record<string, unknown>;
+    const remaining = (fx.remainingMonths as number) ?? 0;
+    fx.remainingMonths = remaining - 1;
+    if ((fx.remainingMonths as number) <= 0) {
+      ev.resolvedAt = `${state.currentYear}-${state.currentMonth}`;
+    }
+  }
+}
+
+/**
+ * Apagón nacional: ENERGY con condition Y coverage críticos a la vez.
+ * Efecto inmediato (sin duración, como BANK_RUN): penaliza productivity de
+ * los 3 sectores económicos por igual — un apagón detiene fábricas,
+ * comercio y hasta el campo mecanizado. Cruza a economicSectors
+ * directamente, mismo criterio que otras crisis que tocan campos
+ * compartidos de otro ministerio.
+ */
+export function detectBlackoutCrisis(state: GameState, rng: () => number): EventState[] {
+  const energy = findInfra(state, "ENERGY");
+  if (!energy) return [];
+  if (energy.condition >= BALANCE.BLACKOUT_CRISIS_CONDITION_THRESHOLD) return [];
+  if (energy.coveragePercent >= BALANCE.BLACKOUT_CRISIS_COVERAGE_THRESHOLD) return [];
+  if (rng() >= BALANCE.BLACKOUT_CRISIS_BASE_PROB) return [];
+
+  for (const sector of state.economicSectors ?? []) {
+    sector.productivity = Math.max(0, sector.productivity - BALANCE.BLACKOUT_CRISIS_PRODUCTIVITY_PENALTY);
+  }
+
+  return [{
+    id: `blackout-crisis-${state.currentYear}-${state.currentMonth}`,
+    type: "BLACKOUT_CRISIS",
+    severity: Math.round(100 - energy.condition),
+    year: state.currentYear,
+    month: state.currentMonth,
+    description: `Apagón nacional: la red eléctrica, con cobertura y mantenimiento críticos a la vez, colapsa por completo durante varias horas. La actividad económica se detiene en todo el país.`,
+    effectsApplied: { productivityPenalty: BALANCE.BLACKOUT_CRISIS_PRODUCTIVITY_PENALTY },
+    resolvedAt: null,
+  }];
+}
+
+/** Registro para CRISIS_DETECTORS (health-crises.ts). */
+export const INFRASTRUCTURE_CRISIS_DETECTORS: CrisisDetector[] = [
+  {
+    eventType: "INFRASTRUCTURE_COLLAPSE",
+    notificationType: "crisis",
+    notificationTitle: "Colapso de infraestructura",
+    detect: (state, rng) => detectInfrastructureCollapse(state, rng),
+    applyEffects: (state) => {
+      applyInfrastructureCollapseEffects(state);
+      return [];
+    },
+  },
+  {
+    eventType: "BLACKOUT_CRISIS",
+    notificationType: "crisis",
+    notificationTitle: "Apagón nacional",
+    detect: (state, rng) => detectBlackoutCrisis(state, rng),
+  },
+];

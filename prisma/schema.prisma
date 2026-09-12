@@ -133,6 +133,8 @@ enum EventType {
   CROP_BLIGHT
   WELFARE_FRAUD_SCANDAL
   MARGINALIZED_GROUP_PROTEST
+  INFRASTRUCTURE_COLLAPSE
+  BLACKOUT_CRISIS
 }
 
 enum TradeGoodCategory {
@@ -198,6 +200,9 @@ enum ProgramType {
   CHILD_WELFARE_PROGRAM
   ELDERLY_PENSION_PROGRAM
   WOMEN_EMPOWERMENT_PROGRAM
+  RURAL_ELECTRIFICATION_PROGRAM
+  BROADBAND_EXPANSION_PROGRAM
+  INFRASTRUCTURE_MAINTENANCE_PROGRAM
 }
 
 enum ProgramStatus {
@@ -879,6 +884,7 @@ model Infrastructure {
 
   game            Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
+  @@unique([gameId, type])
   @@index([gameId])
 }
 
