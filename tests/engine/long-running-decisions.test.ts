@@ -9,6 +9,7 @@ import {
   buildUniversityInput,
   buildMilitaryBaseInput,
   buildCommunityCenterInput,
+  buildCourthouseInput,
 } from "@/lib/engine/long-running-decisions";
 import { BALANCE } from "@/lib/balance";
 
@@ -365,7 +366,36 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
     });
   });
 
-  it("los 5 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
+  describe("COURTHOUSE_CONSTRUCTION", () => {
+    it("reduce accessModifier de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6 })] });
+      const completed = [crearLrd({ type: "COURTHOUSE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBeCloseTo(0.6 - BALANCE.JUSTICE_COURTHOUSE_ACCESS_REDUCTION, 5);
+    });
+
+    it("nunca baja de 0", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.05 })] });
+      const completed = [crearLrd({ type: "COURTHOUSE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBeGreaterThanOrEqual(0);
+    });
+
+    it("region inexistente no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "COURTHOUSE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "no-existe" } })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildCourthouseInput arma el payload correcto", () => {
+      const input = buildCourthouseInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("COURTHOUSE_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.JUSTICE_COURTHOUSE_DURATION);
+      expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  it("los 6 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
     const state = crearEstadoBase({
       regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6, infrastructureLevel: 40, povertyModifier: 1.2 })],
       resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 500 }],

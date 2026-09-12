@@ -275,6 +275,57 @@ export function detectImpunityScandal(state: GameState, rng: () => number): Even
   }];
 }
 
+// ─── Justicia Capa A — regional (Fase 4, sept 2026) ─────────────────────────
+// Justicia no tiene un "aggregate scalar" propio como crimeRate/education
+// Level/povertyRate que envolver (confirmado: JusticeCaseload solo lo lee
+// este mismo módulo, ningún otro sistema lo consume) — mismo caso que
+// Defensa (F4.9), que usó un término aditivo sobre coupRisk en vez de un
+// wrapper multiplicativo. Aquí el hook real es regimeMetrics.judicial
+// Independence: campo delta-acumulante (calculateRegimeMetrics SUMA
+// deltas, no recalcula desde cero — mismo patrón ya usado por
+// applyDrugPolicyRegimePressure/applyCulturalInvestmentRegimePressure),
+// así que es seguro tocarlo directo.
+
+/**
+ * Presión mensual sobre la independencia judicial por dificultad de acceso
+ * estatal regional promedio (accessModifier ponderado por población, mismo
+ * campo que ya leen Seguridad F4.5 y Defensa F4.9): territorio mal
+ * conectado tiene peor acceso a la justicia — juzgados lejanos, procesos
+ * que no avanzan — lo que erosiona la independencia judicial efectiva más
+ * allá de lo que el catálogo de casos por sí solo captura. Solo penaliza
+ * (nunca bonifica) — mismo espíritu asimétrico que
+ * calculateRegionalDefenseCoupRiskModifier. Acotado a
+ * JUSTICE_REGIONAL_ACCESS_CAP.
+ */
+export function calculateRegionalJusticeAccessPressure(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length === 0) return 0;
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedAccess = regions.reduce(
+    (acc, r) => acc + (r.accessModifier ?? 0.5) * (r.populationPercent / totalPop),
+    0
+  );
+  const excess = Math.max(0, weightedAccess - 0.5);
+  if (excess === 0) return 0;
+  return Math.max(-BALANCE.JUSTICE_REGIONAL_ACCESS_CAP, -excess * BALANCE.JUSTICE_REGIONAL_ACCESS_FACTOR);
+}
+
+/**
+ * Aplica la presión regional a regimeMetrics.judicialIndependence — se
+ * llama DESPUÉS de regenerateRegimeMetrics en turn.ts (mismo orden que
+ * applyDrugPolicyRegimePressure/applyCulturalInvestmentRegimePressure:
+ * lee el régimen YA regenerado de este turno, para que la regeneración
+ * del PRÓXIMO turno no la trate como "sin cambios" y la cancele).
+ */
+export function applyRegionalJusticeAccessPressure(state: GameState): void {
+  const pressure = calculateRegionalJusticeAccessPressure(state);
+  if (pressure === 0) return;
+  state.regimeMetrics.judicialIndependence = Math.max(
+    0,
+    Math.min(100, state.regimeMetrics.judicialIndependence + pressure)
+  );
+}
+
 /** Registro para CRISIS_DETECTORS (health-crises.ts). */
 export const JUSTICE_CRISIS_DETECTORS: CrisisDetector[] = [
   {

@@ -220,6 +220,17 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     if (!region) return;
     region.povertyModifier = Math.max(0, region.povertyModifier - BALANCE.SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION);
   },
+
+  COURTHOUSE_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    // Mismo campo que SECURITY_POLICE_ACADEMY_CONSTRUCTION/DEFENSE_MILITARY_
+    // BASE_CONSTRUCTION (accessModifier) — refuerza tambien esas 2 Capas A,
+    // ademas de la nueva de Justicia (calculateRegionalJusticeAccessPressure).
+    region.accessModifier = Math.max(0, region.accessModifier - BALANCE.JUSTICE_COURTHOUSE_ACCESS_REDUCTION);
+  },
 };
 
 /**
@@ -382,6 +393,27 @@ export function buildCommunityCenterInput(
     name: `Construcción de centro comunitario — ${regionName}`,
     totalMonths: BALANCE.SOCIAL_COMMUNITY_CENTER_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.SOCIAL_COMMUNITY_CENTER_COST, population),
+    parameters: { regionId },
+  };
+}
+
+/** Construye la configuracion de LRD de juzgado (Justicia). */
+export function buildCourthouseInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "COURTHOUSE_CONSTRUCTION",
+    name: `Construcción de juzgado — ${regionName}`,
+    totalMonths: BALANCE.JUSTICE_COURTHOUSE_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.JUSTICE_COURTHOUSE_COST, population),
     parameters: { regionId },
   };
 }

@@ -57,7 +57,7 @@ import { updateEducationLevels } from "./education";
 import { updateEconomicSectors, calculateInflationWithMonetaryModel } from "./economic-sectors";
 import { updateSecurityCategories, applyDrugPolicyRegimePressure } from "./security";
 import { updateDefenseBranches } from "./defense";
-import { updateJusticeCaseloads } from "./justice-caseload";
+import { updateJusticeCaseloads, applyRegionalJusticeAccessPressure } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
 import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
@@ -936,6 +936,9 @@ export function processTurn(
   // mismo criterio de orden que la línea anterior (después de
   // regenerateRegimeMetrics, para que no se cancele el mismo turno).
   applyCulturalInvestmentRegimePressure(newState);
+  // Fase 4 (Justicia Capa A): presión mensual de acceso estatal regional
+  // sobre independencia judicial — mismo criterio de orden.
+  applyRegionalJusticeAccessPressure(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 11: Disparar eventos aleatorios

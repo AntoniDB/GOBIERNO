@@ -1705,6 +1705,68 @@ Defensa, Desarrollo Social) tienen su primera ronda de profundización.
 Quedan 2 ministerios de Fase 3 sin tocar por Fase 4: Justicia y
 Agricultura.
 
+**Antonio pidió seguir con Justicia y luego Agricultura** — los 2
+ministerios de Fase 3 que Fase 4 no había tocado.
+
+## Fase 4 — Justicia (6to ministerio): F4.12 + F4.13 + LRD (sept 2026)
+
+### F4.12 — directores nominales
+
+Mismo patrón mecánico que los 5 anteriores. 3 `MINISTRY_DIRECTOR` para
+`JUSTICE`, especialidades calcadas de las 3 categorías de
+`JusticeCaseloadState` (F3.5): `justicia_corrupcion`, `justicia_penal`,
+`justicia_civil`. `officials[39..41]`.
+
+### F4.13 — presión regional sobre independencia judicial
+
+**Diferencia estructural, mismo caso que Defensa (F4.9):** Justicia no
+tiene un "aggregate scalar" propio como `crimeRate`/`educationLevel`/
+`povertyRate` — confirmado por grep: `JusticeCaseload` solo lo lee su
+propio módulo, ningún otro sistema del motor lo consume. Su indicador
+real hacia el resto del motor es `regimeMetrics.judicialIndependence`
+— un campo **delta-acumulante** (`calculateRegimeMetrics` SUMA deltas, no
+recalcula desde cero), así que es seguro tocarlo directo, igual que
+`applyDrugPolicyRegimePressure`/`applyCulturalInvestmentRegimePressure`.
+
+`applyRegionalJusticeAccessPressure` resta independencia judicial según
+la dificultad de acceso estatal regional promedio —
+**`accessModifier`, el mismo campo genérico que ya leen Seguridad (F4.5)
+y Defensa (F4.9)** — territorio mal conectado tiene peor acceso a la
+justicia (juzgados lejanos, procesos que no avanzan). Asimétrico a
+propósito: solo penaliza, nunca bonifica, mismo espíritu que
+`calculateRegionalDefenseCoupRiskModifier`. Vive en `justice-caseload.ts`
+(no en `infrastructure.ts`) — mismo criterio que
+`applyDrugPolicyRegimePressure` en `security.ts`: los "appliers" de
+presión sobre `regimeMetrics` viven en el módulo dueño del ministerio, no
+centralizados. Se llama en `turn.ts` DESPUÉS de `regenerateRegimeMetrics`,
+mismo orden que las 2 presiones anteriores.
+
+🐛 Corregido antes de comitear: la primera versión producía `-0` en vez de
+`0` cuando el acceso promedio era neutro o mejor que neutro
+(`-Math.max(0, x) * factor` con `x=0` da `-0` en JS) — cosmético
+(`-0 === 0` es `true`), pero rompía `toBe(0)` en los tests (`Object.is`
+distingue `-0` de `0`). Corregido devolviendo `0` explícito cuando
+`excess === 0`, antes de multiplicar.
+
+### LRD propia — `COURTHOUSE_CONSTRUCTION`
+
+Mismo campo que `SECURITY_POLICE_ACADEMY_CONSTRUCTION`/
+`DEFENSE_MILITARY_BASE_CONSTRUCTION` (`accessModifier`) — refuerza
+simultáneamente las Capas A de Seguridad, Defensa **y** la nueva de
+Justicia. Un juzgado nuevo en una región remota es, en términos de este
+modelo, la misma clase de inversión en presencia estatal que una comisaría
+o una base militar — solo con una magnitud propia calibrada
+(`JUSTICE_COURTHOUSE_ACCESS_REDUCTION`).
+
+**Verificación combinada (F4.12+F4.13+LRD):** 15 tests nuevos (3 en
+`game-factory.test.ts`, 8 en `justice-caseload.test.ts`, 4 en
+`long-running-decisions.test.ts`; 801 tests totales, antes 786). `npx
+tsc`: 139 (mismo baseline). `npx eslint`: sin ninguna advertencia nueva.
+`scripts/simulate.ts` re-corrido: 0 anomalías en los 3 presets.
+
+Con esto, **6 de los 7 ministerios de Fase 3** tienen su primera ronda de
+profundización de Fase 4. Queda Agricultura.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)

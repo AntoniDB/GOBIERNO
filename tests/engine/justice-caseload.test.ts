@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, JusticeCaseloadState, JudicialCaseState } from "@/lib/engine/types";
+import type { GameState, MinistryState, JusticeCaseloadState, JudicialCaseState, RegionState } from "@/lib/engine/types";
 import {
   calculateCaseloadBacklog,
   calculateCaseloadConviction,
@@ -11,6 +11,8 @@ import {
   detectJudicialBacklogCrisis,
   applyJudicialBacklogCrisisEffects,
   detectImpunityScandal,
+  calculateRegionalJusticeAccessPressure,
+  applyRegionalJusticeAccessPressure,
 } from "@/lib/engine/justice-caseload";
 import { BALANCE } from "@/lib/balance";
 import { createRNG } from "@/lib/rng";
@@ -346,5 +348,89 @@ describe("detectImpunityScandal", () => {
       }
     }
     expect(ev).not.toBeNull();
+  });
+});
+
+function crearRegionJusticia(overrides?: Partial<RegionState>): RegionState {
+  return {
+    id: "region-1",
+    name: "Región de Prueba",
+    type: "RURAL",
+    populationPercent: 50,
+    povertyRate: 30,
+    infrastructureLevel: 40,
+    accessModifier: 0.5,
+    povertyModifier: 1.0,
+    healthCoverage: { primary: { facilities: 1, beds: 50, operationalCost: 100_000 }, secondary: { facilities: 0, beds: 0, operationalCost: 0 }, tertiary: { facilities: 0, beds: 0, operationalCost: 0 } },
+    ...overrides,
+  };
+}
+
+describe("Justicia Capa A — presión regional sobre independencia judicial (Fase 4)", () => {
+  describe("calculateRegionalJusticeAccessPressure", () => {
+    it("acceso promedio neutro (0.5) no penaliza", () => {
+      const state = crearEstadoBase({
+        regions: [
+          crearRegionJusticia({ id: "r1", populationPercent: 50, accessModifier: 0.5 }),
+          crearRegionJusticia({ id: "r2", populationPercent: 50, accessModifier: 0.5 }),
+        ],
+      });
+      expect(calculateRegionalJusticeAccessPressure(state)).toBe(0);
+    });
+
+    it("mal acceso promedio (accessModifier alto) penaliza (negativo)", () => {
+      const state = crearEstadoBase({
+        regions: [crearRegionJusticia({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+      });
+      expect(calculateRegionalJusticeAccessPressure(state)).toBeLessThan(0);
+    });
+
+    it("buen acceso promedio (accessModifier bajo) NUNCA bonifica — asimetrico a proposito", () => {
+      const state = crearEstadoBase({
+        regions: [crearRegionJusticia({ id: "r1", populationPercent: 100, accessModifier: 0.1 })],
+      });
+      expect(calculateRegionalJusticeAccessPressure(state)).toBe(0);
+    });
+
+    it("sin regiones, no hay presion", () => {
+      const state = crearEstadoBase({ regions: [] });
+      expect(calculateRegionalJusticeAccessPressure(state)).toBe(0);
+    });
+
+    it("acotado a -JUSTICE_REGIONAL_ACCESS_CAP", () => {
+      const state = crearEstadoBase({
+        regions: [crearRegionJusticia({ id: "r1", populationPercent: 100, accessModifier: 1.0 })],
+      });
+      expect(calculateRegionalJusticeAccessPressure(state)).toBeGreaterThanOrEqual(-BALANCE.JUSTICE_REGIONAL_ACCESS_CAP);
+    });
+  });
+
+  describe("applyRegionalJusticeAccessPressure", () => {
+    it("resta la presion de regimeMetrics.judicialIndependence", () => {
+      const state = crearEstadoBase({
+        regimeMetrics: { powerConcentration: 30, pressFreedom: 70, judicialIndependence: 60, politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60 },
+        regions: [crearRegionJusticia({ id: "r1", populationPercent: 100, accessModifier: 0.9 })],
+      });
+      applyRegionalJusticeAccessPressure(state);
+      expect(state.regimeMetrics.judicialIndependence).toBeLessThan(60);
+    });
+
+    it("sin regiones, no modifica judicialIndependence", () => {
+      const state = crearEstadoBase({
+        regimeMetrics: { powerConcentration: 30, pressFreedom: 70, judicialIndependence: 60, politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60 },
+        regions: [],
+      });
+      applyRegionalJusticeAccessPressure(state);
+      expect(state.regimeMetrics.judicialIndependence).toBe(60);
+    });
+
+    it("nunca baja de 0", () => {
+      const state = crearEstadoBase({
+        regimeMetrics: { powerConcentration: 30, pressFreedom: 70, judicialIndependence: 2, politicalPluralism: 70, civilLiberties: 70, transparency: 50, militarySubordination: 60 },
+        regions: [crearRegionJusticia({ id: "r1", populationPercent: 100, accessModifier: 1.0 })],
+      });
+      applyRegionalJusticeAccessPressure(state);
+      expect(state.regimeMetrics.judicialIndependence).toBeGreaterThanOrEqual(0);
+    });
   });
 });

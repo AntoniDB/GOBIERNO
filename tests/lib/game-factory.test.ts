@@ -4,15 +4,16 @@ import { generateOfficials } from "@/lib/game-factory";
 // Nota de alcance: game-factory.ts no tenia suite de tests antes de esta
 // sesion (F4.2) — no se agrega retroactivamente una cobertura completa del
 // archivo aqui, seria un scope-creep no pedido. Este archivo cubre
-// puntualmente lo que F4.2/F4.4/F4.6/F4.8/F4.10 agregaron (los
-// MINISTRY_DIRECTOR de Economia, Seguridad, Educacion, Defensa y
-// Desarrollo Social), porque un error de indice ahi rompe silenciosamente
-// el vinculo ministryId que hace seed-game.ts (ese archivo es
-// `@ts-nocheck` y llama a Prisma, no es testeable directo sin DB).
+// puntualmente lo que F4.2/F4.4/F4.6/F4.8/F4.10/F4.12 agregaron (los
+// MINISTRY_DIRECTOR de Economia, Seguridad, Educacion, Defensa,
+// Desarrollo Social y Justicia), porque un error de indice ahi rompe
+// silenciosamente el vinculo ministryId que hace seed-game.ts (ese
+// archivo es `@ts-nocheck` y llama a Prisma, no es testeable directo sin
+// DB).
 describe("generateOfficials — directores del Ministerio de Economía (F4.2)", () => {
-  it("agrega exactamente 39 officials en total (36 previos + 3 directores nuevos)", () => {
+  it("agrega exactamente 42 officials en total (39 previos + 3 directores nuevos)", () => {
     const officials = generateOfficials(10);
-    expect(officials).toHaveLength(39);
+    expect(officials).toHaveLength(42);
   });
 
   it("indices 24-26 son MINISTRY_DIRECTOR con especialidad de economía", () => {
@@ -143,5 +144,29 @@ describe("generateOfficials — directores del Ministerio de Desarrollo Social (
     const bajo = generateOfficials(1);
     const alto = generateOfficials(90);
     expect(alto[36].corruption).toBeGreaterThan(bajo[36].corruption);
+  });
+});
+
+describe("generateOfficials — directores del Ministerio de Justicia (F4.12)", () => {
+  it("indices 39-41 son MINISTRY_DIRECTOR con especialidad de justicia", () => {
+    const officials = generateOfficials(10);
+    const especialidadesEsperadas = ["justicia_corrupcion", "justicia_penal", "justicia_civil"];
+    for (let i = 0; i < 3; i++) {
+      const director = officials[39 + i];
+      expect(director.role).toBe("MINISTRY_DIRECTOR");
+      expect(director.specialty).toBe(especialidadesEsperadas[i]);
+    }
+  });
+
+  it("no altera los indices de Desarrollo Social (36-38) ni los previos", () => {
+    const officials = generateOfficials(10);
+    expect(officials[36].specialty).toBe("desarrollo_ninez");
+    expect(officials[38].specialty).toBe("desarrollo_mujeres");
+  });
+
+  it("corrupcion de los directores de Justicia escala con baseCorruption", () => {
+    const bajo = generateOfficials(1);
+    const alto = generateOfficials(90);
+    expect(alto[39].corruption).toBeGreaterThan(bajo[39].corruption);
   });
 });

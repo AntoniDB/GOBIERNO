@@ -1615,6 +1615,21 @@ export const BALANCE = {
   // (PIB/crimen/educacion). Siempre >= 0 (dispersion alta nunca ayuda).
   REGIONAL_POVERTY_DISPERSION_FACTOR: 8,
   REGIONAL_POVERTY_DISPERSION_CAP: 5,
+
+  // ─── Justicia Capa A — regional (F4.13, Fase 4, sept 2026) ─────────────────
+  // calculateRegionalJusticeAccessPressure (justice-caseload.ts) resta
+  // independencia judicial segun la dificultad de acceso estatal regional
+  // promedio (accessModifier, mismo campo que Seguridad/Defensa). Aditivo
+  // en PUNTOS sobre regimeMetrics.judicialIndependence (campo delta-
+  // acumulante, 0-100) — mismo criterio de unidades que
+  // REGIONAL_DEFENSE_ACCESS_FACTOR/CAP. Solo penaliza, nunca bonifica.
+  JUSTICE_REGIONAL_ACCESS_FACTOR: 10,
+  JUSTICE_REGIONAL_ACCESS_CAP: 5,
+
+  /** Justicia: juzgado — reduce accessModifier de una región elegida (LRD propia, F4.13). */
+  JUSTICE_COURTHOUSE_COST: 4_500_000,
+  JUSTICE_COURTHOUSE_DURATION: 15,
+  JUSTICE_COURTHOUSE_ACCESS_REDUCTION: 0.15,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

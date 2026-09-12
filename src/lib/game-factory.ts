@@ -541,6 +541,45 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 55 + Math.floor(Math.random() * 25),
       reputation: 50 + Math.floor(Math.random() * 30),
     },
+    // F4.12 — Directores del Ministerio de Justicia (Capa B, mismo patron
+    // que los 5 anteriores). Especialidades calcadas de las 3 categorias de
+    // JusticeCaseloadState (F3.5). Agregados AL FINAL (indices 39-41).
+    {
+      name: nombreAleatorio(85),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_corrupcion",
+      ideology: { economic: 0, social: 20, authority: 10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(86),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_penal",
+      ideology: { economic: 10, social: -10, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(87),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_civil",
+      ideology: { economic: -5, social: 15, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 
