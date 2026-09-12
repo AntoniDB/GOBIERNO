@@ -1130,6 +1130,81 @@ ningún ítem pendiente sin decisión tomada.
 
 ---
 
+## Simulación multi-turno + Fase 4 (sept 2026)
+
+Con `PHASE2.md` cerrado, Antonio no podía jugar una partida real (sin PC) para
+decidir entre Fase 4 y más contenido — se acordó vía `AskUserQuestion` una
+simulación automática en memoria (`scripts/simulate.ts`) como proxy de
+integración. 0 anomalías en ~8 corridas de 36 meses sobre 3 presets;
+confirmó que la caída de indicadores bajo un jugador 100% pasivo (corrupción
+de funcionarios crece sin intervención → `calculateMinistryEfficiency`
+decae → cascada) es diseño intencional, no un bug. De paso se eliminó un
+`console.log` de debug en `economy.ts:calculateExpenses` que imprimía en
+cada turno de cada partida real en producción (leftover ajeno a esta racha).
+
+Hallazgo investigado a fondo: `post_conflicto` + dificultad `dificil`
+disparaba `golpe_estado` en el turno 0-1 en 5 de 6 corridas *pasivas*. Se
+verificó con un turno 1 **activo** (`DEFENSE` al 35% + nuevo organismo
+`INTELLIGENCE`) que la supervivencia sube a 14/15 — confirma que es un modo
+difícil que castiga la pasividad y premia actuar de inmediato, no un
+desbalance que haga la combinación imposible de ganar. No se tocó el balance.
+
+Con esto resuelto, Antonio delegó la siguiente decisión ("Decide tu") — se
+arrancó la **Fase 4** (única fase del plan original sin tocar), empezando
+por Economía, el ministerio de mayor impacto sistémico según el propio plan
+(su eficiencia mueve desempleo → pobreza → crimen → aprobación).
+
+### F4.1 — Economía Capa A: dispersión regional del PIB
+
+A diferencia de `calculateRegionalPovertyBreakdown` (F5.1, puramente
+informativa, sin ningún call site en `turn.ts`/`snapshot.ts`),
+esta capa SÍ entra a un indicador real: `calculateGDPWithRegions`
+(`geopolitics.ts`) extiende la cadena de PIB
+(`calculateGDPWithSectors→WithInfrastructure→WithGeopolitics`) con una
+penalización cuando la infraestructura está muy concentrada en pocas
+regiones — capacidad productiva ociosa en las regiones rezagadas que el
+agregado de sectores (`economic-sectors.ts`) no puede ver porque promedia
+todo el país.
+
+- `calculateRegionalGDPShare(region, weightedNationalInfra)` /
+  `calculateRegionalGDPBreakdown(state)` (`infrastructure.ts`): participación
+  económica relativa de cada región (cuota poblacional × infraestructura
+  relativa al promedio nacional ponderado) — solo informativo por región,
+  mismo espíritu que el desglose de pobreza de F5.1.
+- `calculateRegionalDispersionPenalty(state)` (`infrastructure.ts`):
+  desviación estándar de `infrastructureLevel` entre regiones (ponderada por
+  población) convertida en una penalización acotada a
+  `±REGIONAL_GDP_DISPERSION_CAP` (0.05, es decir máximo ±5% del PIB) — no
+  domina el cálculo, mismo espíritu que el bono/penalidad de inversión
+  extranjera de geopolítica.
+- `calculateGDPWithRegions(state, ...)` (`geopolitics.ts`, **no**
+  `infrastructure.ts`): nuevo final de la cadena de PIB. Vive en
+  geopolitics.ts para evitar un import circular
+  (`geopolitics.ts` ya importa de `infrastructure.ts` para
+  `calculateGDPWithInfrastructure`, así que `infrastructure.ts` no puede
+  importar de vuelta `calculateGDPWithGeopolitics`).
+- Los 2 call sites de PIB (`turn.ts` PASO de indicadores, `snapshot.ts`)
+  se reescribieron para usar `calculateGDPWithRegions` en vez de
+  `calculateGDPWithGeopolitics` directamente — mismo patrón de "un solo call
+  site por función" de toda la cadena.
+- Por qué vive en `infrastructure.ts` y no en `economic-sectors.ts`: este
+  archivo ya es el dueño de la sección "División regional" desde F5.1 —
+  `Region` es una entidad genérica compartida entre ministerios (decisión
+  F1.4 de no generalizarla por ministerio), así que toda lectura regional
+  vive junta independientemente de qué indicador afecte.
+
+**Verificación:** 13 tests nuevos (`infrastructure.test.ts` +
+`geopolitics.test.ts`; 682 tests totales, antes 669). `npx tsc` se mantiene
+en 140 errores (mismo baseline). `npx eslint` sin advertencias nuevas.
+`scripts/simulate.ts` re-corrido tras el cambio: sigue en 0 anomalías.
+
+**Pendiente de Fase 4 (Economía):** Capa B (directores nominales, como los
+3 de Salud), LRD propios, comercio exterior — quedan para el siguiente
+incremento. Tras Economía, candidatos naturales por impacto sistémico:
+Seguridad, Educación (según el propio plan original).
+
+---
+
 ## Como profundizar un ministerio (Fase 1, sept 2026)
 
 Antes de F1, los sistemas de Salud-3A/3B (programas, LRD, crisis) estaban

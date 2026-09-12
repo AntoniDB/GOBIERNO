@@ -1508,6 +1508,14 @@ export const BALANCE = {
   // más bajo (mejor calidad demográfica), la suma.
   DEMOGRAPHICS_LE_BASELINE_WEIGHTED_DEATH_RATE: 12,
   DEMOGRAPHICS_LE_FACTOR: 0.08,
+
+  // ─── Economía Capa A — regional (Fase 4, sept 2026) ────────────────────────
+  // calculateRegionalDispersionPenalty (infrastructure.ts) penaliza el PIB
+  // cuando la infraestructura esta muy concentrada en pocas regiones. Acotado
+  // para no dominar el calculo del PIB (mismo espiritu que
+  // GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME).
+  REGIONAL_GDP_DISPERSION_FACTOR: 0.4,
+  REGIONAL_GDP_DISPERSION_CAP: 0.05,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

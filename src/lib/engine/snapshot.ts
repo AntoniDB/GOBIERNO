@@ -16,7 +16,7 @@ import { updateSecurityCategories, calculateAggregateCrimeRate } from "./securit
 import { updateAgricultureSectors } from "./agriculture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures } from "./infrastructure";
-import { calculateGDPWithGeopolitics } from "./geopolitics";
+import { calculateGDPWithRegions } from "./geopolitics";
 import { calculateUnemploymentWithLabor } from "./labor";
 import { calculateFoodSecurityWithEnvironment } from "./environment";
 
@@ -63,10 +63,12 @@ export function createMonthSnapshot(
   const freshSectors = updateEconomicSectors(state);
   // F5.1: bono de infraestructura, no el legacy `calculateGDPWithSectors` solo.
   const freshInfrastructures = updateInfrastructures(state);
-  // F5.2: bono/penalidad de inversion extranjera por regimen, no el legacy
-  // `calculateGDPWithInfrastructure` solo. regimeType se recalcula adentro
-  // (no se reutiliza el de mas abajo para no reordenar esta funcion).
-  const gdp = calculateGDPWithGeopolitics(state, freshSectors, freshInfrastructures);
+  // F5.2/Fase 4: bono/penalidad de inversion extranjera por regimen +
+  // penalizacion por dispersion regional de infraestructura (Economía Capa A),
+  // no el legacy `calculateGDPWithInfrastructure` solo. regimeType se
+  // recalcula adentro (no se reutiliza el de mas abajo para no reordenar
+  // esta funcion).
+  const gdp = calculateGDPWithRegions(state, freshSectors, freshInfrastructures);
   const inflation = calculateInflationWithMonetaryModel(state);
 
   // ── Aprobación general ─────────────────────────────────────────────────

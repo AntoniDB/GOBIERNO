@@ -41,7 +41,7 @@ import type { GameState, TurnInput, MinistryState, OfficialState } from "../src/
 
 // ── Construcción del estado inicial (misma composición que seed-game.ts) ────
 
-function buildInitialState(preset: PresetKey, difficulty: Difficulty, seed: string): GameState {
+export function buildInitialState(preset: PresetKey, difficulty: Difficulty, seed: string): GameState {
   const cfg = getPresetConfig(preset, difficulty);
 
   const partyData = generateParties();

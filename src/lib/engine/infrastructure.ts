@@ -202,6 +202,73 @@ export function calculateRegionalPovertyBreakdown(state: GameState): Record<stri
   return breakdown;
 }
 
+// ─── Economía Capa A — regional (Fase 4, sept 2026) ─────────────────────────
+// A diferencia de `calculateRegionalPovertyBreakdown` (puramente informativa,
+// sin call site en turn.ts/snapshot.ts todavía), esta capa SÍ afecta un
+// indicador real: `calculateGDPWithRegions` (geopolitics.ts, para evitar el
+// import circular infrastructure.ts↔geopolitics.ts) la usa para penalizar
+// el PIB nacional cuando la infraestructura está muy concentrada en pocas
+// regiones — capacidad productiva ociosa en las regiones rezagadas que el
+// agregado de sectores (economic-sectors.ts) no puede ver porque promedia
+// todo el país. Vive aquí (no en economic-sectors.ts) porque este archivo ya
+// es el dueño de "División regional" desde F5.1 — Region es una entidad
+// genérica compartida, no propia de un ministerio (decisión F1.4).
+
+/**
+ * Participación económica relativa de una región: su cuota poblacional
+ * ajustada por su infraestructura relativa al promedio nacional ponderado
+ * — una región mejor conectada que el promedio produce más que su sola
+ * cuota poblacional sugeriría (y viceversa). Solo informativo por región;
+ * lo que efectivamente entra a `state.gdp` es el agregado de
+ * `calculateRegionalDispersionPenalty`.
+ */
+export function calculateRegionalGDPShare(region: RegionState, weightedNationalInfra: number): number {
+  if (weightedNationalInfra <= 0) return region.populationPercent;
+  const relativeInfra = region.infrastructureLevel / weightedNationalInfra;
+  return region.populationPercent * relativeInfra;
+}
+
+/** Desglose de participación económica por región, indexado por id de región. */
+export function calculateRegionalGDPBreakdown(state: GameState): Record<string, number> {
+  const regions = state.regions ?? [];
+  if (regions.length === 0) return {};
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const weightedNationalInfra = regions.reduce(
+    (acc, r) => acc + r.infrastructureLevel * (r.populationPercent / totalPop),
+    0
+  );
+  const breakdown: Record<string, number> = {};
+  for (const region of regions) {
+    breakdown[region.id] = Math.round(calculateRegionalGDPShare(region, weightedNationalInfra) * 100) / 100;
+  }
+  return breakdown;
+}
+
+/**
+ * Penalización/bono agregado al PIB por dispersión regional de
+ * infraestructura: a mayor desviación estándar ponderada por población
+ * entre regiones, mayor la penalización (regiones muy desiguales
+ * desperdician capacidad productiva). Acotado a
+ * ±REGIONAL_GDP_DISPERSION_CAP para no dominar el cálculo del PIB — mismo
+ * espíritu que el bono/penalidad de inversión extranjera de geopolitics.ts.
+ */
+export function calculateRegionalDispersionPenalty(state: GameState): number {
+  const regions = state.regions ?? [];
+  if (regions.length < 2) return 0;
+  const totalPop = regions.reduce((acc, r) => acc + r.populationPercent, 0) || 100;
+  const mean = regions.reduce((acc, r) => acc + r.infrastructureLevel * (r.populationPercent / totalPop), 0);
+  const variance = regions.reduce(
+    (acc, r) => acc + (r.populationPercent / totalPop) * Math.pow(r.infrastructureLevel - mean, 2),
+    0
+  );
+  const stdDev = Math.sqrt(variance);
+  // stdDev de infraestructura (0-100) rara vez supera ~30 en la práctica —
+  // se normaliza dividiendo entre 50 para que el factor quede en un rango
+  // manejable antes de aplicar REGIONAL_GDP_DISPERSION_FACTOR.
+  const raw = -(stdDev / 50) * BALANCE.REGIONAL_GDP_DISPERSION_FACTOR;
+  return Math.max(-BALANCE.REGIONAL_GDP_DISPERSION_CAP, Math.min(BALANCE.REGIONAL_GDP_DISPERSION_CAP, raw));
+}
+
 // ─── Programas: RURAL_ELECTRIFICATION_PROGRAM, BROADBAND_EXPANSION_PROGRAM, INFRASTRUCTURE_MAINTENANCE_PROGRAM ──
 
 /** Electrificación rural: sube coveragePercent de ENERGY hacia un máximo. */

@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState, MinistryState } from "@/lib/engine/types";
+import type { GameState, RegimeMetricsState, CountryState, EconomicSectorState, MinistryState, RegionState } from "@/lib/engine/types";
 import {
   calculateRegimeType,
   calculateSanctionsMultiplier,
   calculateForeignInvestmentFactor,
   calculateGDPWithGeopolitics,
+  calculateGDPWithRegions,
   updateCountries,
   calculateHostileShare,
   detectDiplomaticIsolation,
@@ -167,6 +168,56 @@ describe("calculateGDPWithInfrastructure / calculateGDPWithGeopolitics", () => {
   it("nunca es negativo", () => {
     const state = crearEstadoBase({ economicSectors: [] });
     expect(calculateGDPWithGeopolitics(state, undefined, undefined, "Estado fallido")).toBeGreaterThanOrEqual(0);
+  });
+});
+
+function crearRegionGeo(overrides?: Partial<RegionState>): RegionState {
+  return {
+    id: "region-1",
+    name: "Test Region",
+    type: "URBAN",
+    populationPercent: 50,
+    povertyRate: 20,
+    infrastructureLevel: 50,
+    accessModifier: 0.3,
+    povertyModifier: 1.0,
+    healthCoverage: { primary: { facilities: 5, beds: 200, operationalCost: 500_000 }, secondary: { facilities: 2, beds: 100, operationalCost: 300_000 }, tertiary: { facilities: 1, beds: 50, operationalCost: 700_000 } },
+    ...overrides,
+  };
+}
+
+describe("calculateGDPWithRegions (Fase 4, Economía Capa A)", () => {
+  it("extiende calculateGDPWithGeopolitics — regiones parejas no cambian el resultado", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegionGeo({ id: "r1", infrastructureLevel: 50 }), crearRegionGeo({ id: "r2", infrastructureLevel: 50 })],
+    });
+    const base = calculateGDPWithGeopolitics(state, undefined, undefined, "Democracia plena");
+    const conRegiones = calculateGDPWithRegions(state, undefined, undefined, "Democracia plena");
+    expect(conRegiones).toBeCloseTo(base, 0);
+  });
+
+  it("regiones muy dispares en infraestructura reducen el PIB frente al agregado sin regiones", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegionGeo({ id: "r1", infrastructureLevel: 95 }), crearRegionGeo({ id: "r2", infrastructureLevel: 5 })],
+    });
+    const base = calculateGDPWithGeopolitics(state, undefined, undefined, "Democracia plena");
+    const conRegiones = calculateGDPWithRegions(state, undefined, undefined, "Democracia plena");
+    expect(conRegiones).toBeLessThan(base);
+  });
+
+  it("sin regiones sembradas, se comporta igual que calculateGDPWithGeopolitics", () => {
+    const state = crearEstadoBase({ regions: [] });
+    const base = calculateGDPWithGeopolitics(state, undefined, undefined, "Democracia plena");
+    const conRegiones = calculateGDPWithRegions(state, undefined, undefined, "Democracia plena");
+    expect(conRegiones).toBe(base);
+  });
+
+  it("nunca es negativo", () => {
+    const state = crearEstadoBase({
+      economicSectors: [],
+      regions: [crearRegionGeo({ id: "r1", infrastructureLevel: 100 }), crearRegionGeo({ id: "r2", infrastructureLevel: 0 })],
+    });
+    expect(calculateGDPWithRegions(state, undefined, undefined, "Estado fallido")).toBeGreaterThanOrEqual(0);
   });
 });
 

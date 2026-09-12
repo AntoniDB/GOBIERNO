@@ -65,7 +65,7 @@ import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } fro
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages, calculatePovertyWithSocialPrograms } from "./social-development";
 import { updateInfrastructures } from "./infrastructure";
-import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithGeopolitics, updateCountries } from "./geopolitics";
+import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithRegions, updateCountries } from "./geopolitics";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -741,14 +741,16 @@ export function processTurn(
   newState.inflation = calculateInflationWithMonetaryModel(newState);
   // F5.1: catálogo de infraestructura aporta un bono multiplicativo al PIB
   // (calidad de energía/agua/caminos/etc.) — se actualiza antes para que
-  // calculateGDPWithGeopolitics (que encadena calculateGDPWithInfrastructure)
+  // calculateGDPWithRegions (que encadena calculateGDPWithInfrastructure)
   // lea el catálogo fresco.
   newState.infrastructures = updateInfrastructures(newState);
   // F5.2: régimen politico calculado una vez y reutilizado para el PIB
   // (inversion extranjera), sanctionsMultiplier (comercio exterior,
   // trade.ts en PASO 5c) y la evolucion de relaciones con paises vecinos.
   const currentRegimeType = calculateRegimeType(newState);
-  newState.gdp = calculateGDPWithGeopolitics(newState, undefined, undefined, currentRegimeType);
+  // Fase 4 (Economía Capa A): penalización por dispersión regional de
+  // infraestructura, encima de la cadena PIB existente (ver geopolitics.ts).
+  newState.gdp = calculateGDPWithRegions(newState, undefined, undefined, currentRegimeType);
   // sanctionsMultiplier queda listo para el PASO 5c (trade.ts) del PRÓXIMO
   // turno — este turno ya calculó su comercio exterior con el valor de
   // regimen del turno anterior. Deliberado, no un bug de orden: aplicar el

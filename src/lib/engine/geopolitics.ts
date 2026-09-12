@@ -39,7 +39,7 @@ import { calculateGeneralApproval } from "./approval";
 import { getMinistryImpact } from "./indicators";
 import { calculateAggregateCrimeRate } from "./security";
 import { updateSecurityCategories } from "./security";
-import { calculateGDPWithInfrastructure } from "./infrastructure";
+import { calculateGDPWithInfrastructure, calculateRegionalDispersionPenalty } from "./infrastructure";
 import type { EconomicSectorState, InfrastructureState } from "./types";
 import type { CrisisDetector } from "./health-crises";
 
@@ -83,6 +83,25 @@ export function calculateGDPWithGeopolitics(
   const baseGDP = calculateGDPWithInfrastructure(state, sectors, infrastructures);
   const investmentFactor = calculateForeignInvestmentFactor(regimeType ?? calculateRegimeType(state));
   return Math.max(0, baseGDP * (1 + investmentFactor));
+}
+
+/**
+ * PIB con dispersión regional (Fase 4, Economía Capa A): extiende
+ * `calculateGDPWithGeopolitics` con la penalización de
+ * `calculateRegionalDispersionPenalty` (infrastructure.ts). Vive aquí y no
+ * en infrastructure.ts para evitar un import circular (geopolitics.ts ya
+ * importa de infrastructure.ts para `calculateGDPWithInfrastructure`) — es
+ * el nuevo final de la cadena que usa turn.ts/snapshot.ts.
+ */
+export function calculateGDPWithRegions(
+  state: GameState,
+  sectors?: EconomicSectorState[],
+  infrastructures?: InfrastructureState[],
+  regimeType?: string,
+): number {
+  const baseGDP = calculateGDPWithGeopolitics(state, sectors, infrastructures, regimeType);
+  const penalty = calculateRegionalDispersionPenalty(state);
+  return Math.max(0, baseGDP * (1 + penalty));
 }
 
 const RELATION_ORDER: CountryState["relationStatus"][] = ["HOSTILE", "NEUTRAL", "ALLY"];

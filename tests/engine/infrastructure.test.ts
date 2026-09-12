@@ -9,6 +9,9 @@ import {
   calculateInfrastructureCapacityDemand,
   calculateRegionalPoverty,
   calculateRegionalPovertyBreakdown,
+  calculateRegionalGDPShare,
+  calculateRegionalGDPBreakdown,
+  calculateRegionalDispersionPenalty,
   applyRuralElectrificationProgram,
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
@@ -283,6 +286,81 @@ describe("calculateRegionalPoverty / calculateRegionalPovertyBreakdown", () => {
     const state = crearEstadoBase({ povertyRate: 25 });
     calculateRegionalPovertyBreakdown(state);
     expect(state.povertyRate).toBe(25);
+  });
+});
+
+describe("Economía Capa A — dispersión regional del PIB (Fase 4)", () => {
+  it("calculateRegionalGDPShare: mas infraestructura relativa al promedio sube la participacion", () => {
+    const regionMejor = crearRegion({ populationPercent: 50, infrastructureLevel: 80 });
+    const regionPeor = crearRegion({ populationPercent: 50, infrastructureLevel: 20 });
+    // Promedio nacional ponderado = 50 en ambos casos (referencia neutral)
+    expect(calculateRegionalGDPShare(regionMejor, 50)).toBeGreaterThan(regionMejor.populationPercent);
+    expect(calculateRegionalGDPShare(regionPeor, 50)).toBeLessThan(regionPeor.populationPercent);
+  });
+
+  it("calculateRegionalGDPShare: sin promedio nacional (0), devuelve la cuota poblacional tal cual", () => {
+    const region = crearRegion({ populationPercent: 35 });
+    expect(calculateRegionalGDPShare(region, 0)).toBe(35);
+  });
+
+  it("calculateRegionalGDPBreakdown devuelve un valor por cada region, indexado por id", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegion({ id: "r1", infrastructureLevel: 70 }), crearRegion({ id: "r2", infrastructureLevel: 30 })],
+    });
+    const breakdown = calculateRegionalGDPBreakdown(state);
+    expect(Object.keys(breakdown).sort()).toEqual(["r1", "r2"]);
+  });
+
+  it("calculateRegionalGDPBreakdown: sin regiones, devuelve objeto vacio", () => {
+    const state = crearEstadoBase({ regions: [] });
+    expect(calculateRegionalGDPBreakdown(state)).toEqual({});
+  });
+
+  it("calculateRegionalDispersionPenalty: regiones parejas (misma infraestructura) no penalizan", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, infrastructureLevel: 50 }),
+        crearRegion({ id: "r2", populationPercent: 50, infrastructureLevel: 50 }),
+      ],
+    });
+    expect(calculateRegionalDispersionPenalty(state)).toBeCloseTo(0, 5);
+  });
+
+  it("calculateRegionalDispersionPenalty: regiones muy dispares penalizan (negativo)", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, infrastructureLevel: 90 }),
+        crearRegion({ id: "r2", populationPercent: 50, infrastructureLevel: 10 }),
+      ],
+    });
+    const penalty = calculateRegionalDispersionPenalty(state);
+    expect(penalty).toBeLessThan(0);
+  });
+
+  it("calculateRegionalDispersionPenalty: acotado a ±REGIONAL_GDP_DISPERSION_CAP", () => {
+    const state = crearEstadoBase({
+      regions: [
+        crearRegion({ id: "r1", populationPercent: 50, infrastructureLevel: 100 }),
+        crearRegion({ id: "r2", populationPercent: 50, infrastructureLevel: 0 }),
+      ],
+    });
+    const penalty = calculateRegionalDispersionPenalty(state);
+    expect(penalty).toBeGreaterThanOrEqual(-BALANCE.REGIONAL_GDP_DISPERSION_CAP);
+  });
+
+  it("calculateRegionalDispersionPenalty: con menos de 2 regiones, no penaliza", () => {
+    const state = crearEstadoBase({ regions: [crearRegion({ id: "r1" })] });
+    expect(calculateRegionalDispersionPenalty(state)).toBe(0);
+  });
+
+  it("no reemplaza el agregado nacional (state.gdp no se modifica por estas funciones puras)", () => {
+    const state = crearEstadoBase({
+      gdp: 1_000_000,
+      regions: [crearRegion({ id: "r1", infrastructureLevel: 90 }), crearRegion({ id: "r2", infrastructureLevel: 10 })],
+    });
+    calculateRegionalGDPBreakdown(state);
+    calculateRegionalDispersionPenalty(state);
+    expect(state.gdp).toBe(1_000_000);
   });
 });
 
