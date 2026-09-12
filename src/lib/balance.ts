@@ -1571,6 +1571,35 @@ export const BALANCE = {
   // no infle el PIB sin limite.
   TREATY_ALLIANCE_GDP_BONUS_PER_TREATY: 0.03,
   TREATY_ALLIANCE_GDP_BONUS_CAP: 0.1,
+
+  // ─── LRD propios de Fase 4 (sept 2026) ──────────────────────────────────────
+  // Mismo patrón que HOSPITAL_CONSTRUCTION/MEDICAL_RESEARCH (Salud-3A Capa D):
+  // registro genérico en LRD_EFFECT_HANDLERS (long-running-decisions.ts), sin
+  // tocar turn.ts. Los 4 tocan campos DIRECTAMENTE mutables (resourceStocks,
+  // Region.accessModifier/infrastructureLevel) — nunca un campo de catálogo
+  // que ya usa el patrón drift (EconomicSector.productivity, SecurityCategory.
+  // clearanceRate, etc.), que un recompute de PASO 8 borraría el mismo turno
+  // (mismo bug que el bugfix de F3.1/F3.2 — lección aplicada desde el diseño).
+
+  /** Economía: parque industrial — inyección directa al stock de industrial_output. */
+  ECONOMY_INDUSTRIAL_PARK_COST: 5_000_000,
+  ECONOMY_INDUSTRIAL_PARK_DURATION: 18,
+  ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST: 3000,
+
+  /** Seguridad: academia de policía — reduce accessModifier de una región elegida. */
+  SECURITY_POLICE_ACADEMY_COST: 4_000_000,
+  SECURITY_POLICE_ACADEMY_DURATION: 15,
+  SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION: 0.15,
+
+  /** Educación: universidad — sube infrastructureLevel de una región elegida. */
+  EDUCATION_UNIVERSITY_COST: 6_000_000,
+  EDUCATION_UNIVERSITY_DURATION: 24,
+  EDUCATION_UNIVERSITY_INFRA_BOOST: 15,
+
+  /** Defensa: base militar — reduce accessModifier de una región elegida (proyección de fuerza hacia territorio remoto). */
+  DEFENSE_MILITARY_BASE_COST: 5_000_000,
+  DEFENSE_MILITARY_BASE_DURATION: 18,
+  DEFENSE_MILITARY_BASE_ACCESS_REDUCTION: 0.15,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;

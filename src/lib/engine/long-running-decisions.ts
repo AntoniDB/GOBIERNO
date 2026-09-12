@@ -167,6 +167,51 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
       }
     }
   },
+
+  // ─── LRD propios de Fase 4 (sept 2026) ────────────────────────────────────
+  // Los 4 tocan campos DIRECTAMENTE mutables (resourceStocks, Region.access
+  // Modifier/infrastructureLevel) — nunca un campo de catalogo que ya usa el
+  // patron drift (EconomicSector.productivity, SecurityCategory.clearance
+  // Rate, etc.), que un recompute de PASO 8 borraria el mismo turno (mismo
+  // bug que el bugfix de F3.1/F3.2 — leccion aplicada desde el diseño, ver
+  // BALANCE.md).
+
+  ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION: (_lrd, state) => {
+    const stock = (state.resourceStocks ?? []).find((s) => s.resourceType === "industrial_output");
+    if (stock) {
+      stock.quantity += BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST;
+    } else {
+      state.resourceStocks.push({
+        id: `resource-stock-industrial_output-${state.currentYear}-${state.currentMonth}`,
+        resourceType: "industrial_output",
+        quantity: BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST,
+      });
+    }
+  },
+
+  SECURITY_POLICE_ACADEMY_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    region.accessModifier = Math.max(0, region.accessModifier - BALANCE.SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION);
+  },
+
+  EDUCATION_UNIVERSITY_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.EDUCATION_UNIVERSITY_INFRA_BOOST);
+  },
+
+  DEFENSE_MILITARY_BASE_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    region.accessModifier = Math.max(0, region.accessModifier - BALANCE.DEFENSE_MILITARY_BASE_ACCESS_REDUCTION);
+  },
 };
 
 /**
@@ -227,5 +272,87 @@ export function buildMedicalResearchInput(
     totalMonths: BALANCE.MEDICAL_RESEARCH_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.MEDICAL_RESEARCH_COST, population),
     parameters: { diseaseIds },
+  };
+}
+
+// ─── LRD propios de Fase 4 (sept 2026) ──────────────────────────────────────
+
+/** Construye la configuracion de LRD de parque industrial (Economía). */
+export function buildIndustrialParkInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION",
+    name: "Construcción de parque industrial",
+    totalMonths: BALANCE.ECONOMY_INDUSTRIAL_PARK_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.ECONOMY_INDUSTRIAL_PARK_COST, population),
+    parameters: {},
+  };
+}
+
+/** Construye la configuracion de LRD de academia de policía (Seguridad). */
+export function buildPoliceAcademyInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION",
+    name: `Construcción academia de policía — ${regionName}`,
+    totalMonths: BALANCE.SECURITY_POLICE_ACADEMY_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.SECURITY_POLICE_ACADEMY_COST, population),
+    parameters: { regionId },
+  };
+}
+
+/** Construye la configuracion de LRD de universidad (Educación). */
+export function buildUniversityInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "EDUCATION_UNIVERSITY_CONSTRUCTION",
+    name: `Construcción de universidad — ${regionName}`,
+    totalMonths: BALANCE.EDUCATION_UNIVERSITY_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.EDUCATION_UNIVERSITY_COST, population),
+    parameters: { regionId },
+  };
+}
+
+/** Construye la configuracion de LRD de base militar (Defensa). */
+export function buildMilitaryBaseInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "DEFENSE_MILITARY_BASE_CONSTRUCTION",
+    name: `Construcción de base militar — ${regionName}`,
+    totalMonths: BALANCE.DEFENSE_MILITARY_BASE_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.DEFENSE_MILITARY_BASE_COST, population),
+    parameters: { regionId },
   };
 }

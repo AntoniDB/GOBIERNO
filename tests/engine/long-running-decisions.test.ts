@@ -1,10 +1,15 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, TurnInput, LongRunningDecisionState } from "@/lib/engine/types";
+import type { GameState, TurnInput, LongRunningDecisionState, RegionState } from "@/lib/engine/types";
 import {
   advanceDecisions,
   createNewDecisions,
   applyDecisionEffects,
+  buildIndustrialParkInput,
+  buildPoliceAcademyInput,
+  buildUniversityInput,
+  buildMilitaryBaseInput,
 } from "@/lib/engine/long-running-decisions";
+import { BALANCE } from "@/lib/balance";
 
 function crearEstadoBase(
   overrides?: Partial<GameState>,
@@ -196,6 +201,149 @@ describe("applyDecisionEffects", () => {
     ];
     // No deberia lanzar errores para tipos desconocidos
     expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+  });
+});
+
+function crearRegionLrd(overrides?: Partial<RegionState>): RegionState {
+  return {
+    id: "region-1",
+    name: "Región de Prueba",
+    type: "RURAL",
+    populationPercent: 20,
+    povertyRate: 30,
+    infrastructureLevel: 40,
+    accessModifier: 0.5,
+    povertyModifier: 1.0,
+    healthCoverage: { primary: { facilities: 1, beds: 50, operationalCost: 100_000 }, secondary: { facilities: 0, beds: 0, operationalCost: 0 }, tertiary: { facilities: 0, beds: 0, operationalCost: 0 } },
+    ...overrides,
+  };
+}
+
+describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () => {
+  describe("ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION", () => {
+    it("agrega ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST al stock existente de industrial_output", () => {
+      const state = crearEstadoBase({
+        resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 1000 }],
+      });
+      const completed = [crearLrd({ type: "ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION", status: "COMPLETED" })];
+      applyDecisionEffects(completed, state);
+      const stock = state.resourceStocks.find((s) => s.resourceType === "industrial_output")!;
+      expect(stock.quantity).toBe(1000 + BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST);
+    });
+
+    it("crea el stock si todavia no existe (partida sin industrial_output previo)", () => {
+      const state = crearEstadoBase({ resourceStocks: [] });
+      const completed = [crearLrd({ type: "ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION", status: "COMPLETED" })];
+      applyDecisionEffects(completed, state);
+      const stock = state.resourceStocks.find((s) => s.resourceType === "industrial_output");
+      expect(stock?.quantity).toBe(BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST);
+    });
+
+    it("buildIndustrialParkInput arma el payload correcto", () => {
+      const input = buildIndustrialParkInput(50_000_000);
+      expect(input.type).toBe("ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.ECONOMY_INDUSTRIAL_PARK_DURATION);
+    });
+  });
+
+  describe("SECURITY_POLICE_ACADEMY_CONSTRUCTION", () => {
+    it("reduce accessModifier de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6 })] });
+      const completed = [
+        crearLrd({ type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBeCloseTo(0.6 - BALANCE.SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION, 5);
+    });
+
+    it("nunca baja de 0", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.05 })] });
+      const completed = [
+        crearLrd({ type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBeGreaterThanOrEqual(0);
+    });
+
+    it("sin regionId en parameters, no hace nada", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6 })] });
+      const completed = [crearLrd({ type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBe(0.6);
+    });
+
+    it("buildPoliceAcademyInput arma el payload correcto", () => {
+      const input = buildPoliceAcademyInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("SECURITY_POLICE_ACADEMY_CONSTRUCTION");
+      expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  describe("EDUCATION_UNIVERSITY_CONSTRUCTION", () => {
+    it("sube infrastructureLevel de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 40 })] });
+      const completed = [
+        crearLrd({ type: "EDUCATION_UNIVERSITY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.EDUCATION_UNIVERSITY_INFRA_BOOST);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 95 })] });
+      const completed = [
+        crearLrd({ type: "EDUCATION_UNIVERSITY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBeLessThanOrEqual(100);
+    });
+
+    it("buildUniversityInput arma el payload correcto", () => {
+      const input = buildUniversityInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("EDUCATION_UNIVERSITY_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.EDUCATION_UNIVERSITY_DURATION);
+    });
+  });
+
+  describe("DEFENSE_MILITARY_BASE_CONSTRUCTION", () => {
+    it("reduce accessModifier de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.7 })] });
+      const completed = [
+        crearLrd({ type: "DEFENSE_MILITARY_BASE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].accessModifier).toBeCloseTo(0.7 - BALANCE.DEFENSE_MILITARY_BASE_ACCESS_REDUCTION, 5);
+    });
+
+    it("region inexistente no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [
+        crearLrd({ type: "DEFENSE_MILITARY_BASE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "no-existe" } }),
+      ];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildMilitaryBaseInput arma el payload correcto", () => {
+      const input = buildMilitaryBaseInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("DEFENSE_MILITARY_BASE_CONSTRUCTION");
+      expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  it("los 4 tipos nuevos no interfieren entre si dentro del mismo lote de completados", () => {
+    const state = crearEstadoBase({
+      regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6, infrastructureLevel: 40 })],
+      resourceStocks: [{ id: "rs-1", resourceType: "industrial_output", quantity: 500 }],
+    });
+    const completed = [
+      crearLrd({ id: "l1", type: "ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION", status: "COMPLETED" }),
+      crearLrd({ id: "l2", type: "SECURITY_POLICE_ACADEMY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      crearLrd({ id: "l3", type: "EDUCATION_UNIVERSITY_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+    ];
+    applyDecisionEffects(completed, state);
+    expect(state.resourceStocks.find((s) => s.resourceType === "industrial_output")!.quantity).toBe(500 + BALANCE.ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST);
+    expect(state.regions[0].accessModifier).toBeCloseTo(0.6 - BALANCE.SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION, 5);
+    expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.EDUCATION_UNIVERSITY_INFRA_BOOST);
   });
 });
 

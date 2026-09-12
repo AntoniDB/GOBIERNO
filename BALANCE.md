@@ -1565,6 +1565,78 @@ de alianza firmada, pero `TurnNotification.type` no incluye ese valor
 (`"event" | "warning" | "info" | "law" | "case" | "crisis"`) — cambiado a
 `"info"`.
 
+**Antonio eligió continuar Fase 4 con LRD propios** (frente a la
+alternativa de sumar un 5to ministerio) tras preguntarle explícitamente
+cuál de los dos caminos pendientes prefería.
+
+## LRD propios de Fase 4 — Economía, Seguridad, Educación, Defensa (sept 2026)
+
+Mismo patrón que `HOSPITAL_CONSTRUCTION`/`MEDICAL_RESEARCH` (Salud-3A Capa
+D): una entrada nueva en `LRD_EFFECT_HANDLERS` (registro genérico,
+generalizado desde F1.2 — "añadir una LRD nueva es añadir una entrada
+aquí, no reescribir `applyDecisionEffects` ni tocar `turn.ts`"). Los 4
+nuevos tipos **no tocaron `turn.ts` en absoluto** — la ventaja real de que
+F1.2 ya existiera.
+
+**Decisión de diseño central, aplicada desde el arranque (no descubierta a
+mitad de camino):** los 4 tocan campos DIRECTAMENTE mutables
+(`resourceStocks`, `Region.accessModifier`/`infrastructureLevel`) —
+**ninguno toca un campo de catálogo que ya usa el patrón drift**
+(`EconomicSector.productivity`, `SecurityCategory.clearanceRate`,
+`EducationLevel.qualityIndex`, `DefenseBranch.readiness`). Un efecto de
+completación que sumara directo a esos campos se borraría el mismo turno
+siguiente cuando `updateEconomicSectors`/`updateSecurityCategories`/etc.
+recomputa el catálogo desde la fórmula — **exactamente el bug de
+F3.1/F3.2** (programas persistentes que eran no-ops reales). Al usar
+campos de `Region`/`resourceStocks` (directamente mutables, nunca
+recomputados desde cero) el efecto es genuinamente permanente.
+
+1. **`ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION`** — sin parámetro de región
+   (nacional): al completarse, inyecta
+   `ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST` (3000) directo al stock de
+   `industrial_output` (crea el registro de stock si la partida no tenía
+   uno todavía). Alimenta tanto el bono de eficiencia por excedente
+   (`calculateResourceEfficiency`) como el excedente exportable de F4.3.
+2. **`SECURITY_POLICE_ACADEMY_CONSTRUCTION`** — parámetro `regionId`:
+   reduce `accessModifier` de esa región en
+   `SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION` (0.15), clamp a `[0, 1]`.
+   Alimenta directamente la Capa A de Seguridad (F4.5).
+3. **`EDUCATION_UNIVERSITY_CONSTRUCTION`** — parámetro `regionId`: sube
+   `infrastructureLevel` de esa región en
+   `EDUCATION_UNIVERSITY_INFRA_BOOST` (15), clamp a `[0, 100]`. Alimenta
+   directamente la Capa A de Educación (F4.7) — y de paso la de Economía
+   (F4.1), que lee el mismo campo.
+4. **`DEFENSE_MILITARY_BASE_CONSTRUCTION`** — parámetro `regionId`: reduce
+   `accessModifier` de esa región en
+   `DEFENSE_MILITARY_BASE_ACCESS_REDUCTION` (0.15), clamp a `[0, 1]`.
+   Mismo campo que la academia de policía (deliberado: ambos representan
+   "proyección de presencia estatal hacia territorio remoto", con
+   magnitudes calibradas independientemente) — alimenta directamente la
+   Capa A de Defensa (F4.9) y, de paso, la de Seguridad (F4.5).
+
+Cada tipo tiene su `buildXInput(regionId?, regionName?, population?)` —
+mismo patrón que `buildHospitalConstructionInput`/
+`buildMedicalResearchInput`, para uso futuro desde una UI (ninguna de esta
+sesión) o desde `scripts/simulate.ts`/tests.
+
+**Verificación:** ciclo completo (crear → NO avanza en el turno de
+creación, mismo comportamiento documentado en `turn.ts` desde antes de
+esta sesión → avanza → completa → aplica efecto → clamp) verificado con
+un script exploratorio vía `processTurn` real, no solo la función aislada
+— confirmó que `Región Capital (accessModifier=0.1) - 0.15` clampa
+correctamente a `0`, no a negativo. 14 tests nuevos en
+`long-running-decisions.test.ts` (769 tests totales, antes 755). `npx
+tsc`: 139 (mismo baseline). `npx eslint`: **sin ninguna advertencia** en
+`long-running-decisions.ts`/`balance.ts`. `scripts/simulate.ts` re-corrido:
+0 anomalías (el script no propone LRDs, igual que no propone tratados —
+mismo criterio, no se le agregó soporte).
+
+Con esto, los 4 ministerios de Fase 4 (Economía, Seguridad, Educación,
+Defensa) tienen sus 3 capas: directores (B), regional (A) y LRD propia.
+Economía además tiene comercio exterior (C). Sin fecha: elegir un 5to
+ministerio de Fase 3 (Justicia/Agricultura/Desarrollo Social) para el
+mismo tratamiento.
+
 ---
 
 ## Como profundizar un ministerio (Fase 1, sept 2026)
