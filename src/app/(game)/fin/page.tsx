@@ -117,7 +117,7 @@ export default function FinPage() {
           }}
         >
           <p style={{ fontSize: 13, fontWeight: 600, color: "#444", lineHeight: 1.7 }}>
-            {gameOver.description}
+            {gameOver.description ?? "La partida ha finalizado."}
           </p>
         </div>
 
@@ -125,8 +125,8 @@ export default function FinPage() {
         <div style={{ display: "grid", gridTemplateColumns: "repeat(2,1fr)", gap: 14, marginBottom: 18 }}>
           <StatCard label="TIEMPO EN EL PODER" value={yearsInPower} ffm={FFM} />
           <StatCard label="RÉGIMEN FINAL"       value={gameOver.regimeType?.toUpperCase() ?? "—"} ffm={FFM} />
-          <StatCard label="APROBACIÓN FINAL"    value={`${gameOver.approval.toFixed(1)}%`} ffm={FFM} color={gameOver.approval > 50 ? "#00C87E" : "#FF2090"} />
-          <StatCard label="PIB FINAL"           value={`${(gameOver.gdp / 1e9).toFixed(1)}B AKN`} ffm={FFM} color="#00C2B8" />
+          <StatCard label="APROBACIÓN FINAL"    value={`${(gameOver.approval ?? gameOver.finalApproval ?? 0).toFixed(1)}%`} ffm={FFM} color={(gameOver.approval ?? gameOver.finalApproval ?? 0) > 50 ? "#00C87E" : "#FF2090"} />
+          <StatCard label="PIB FINAL"           value={`${((gameOver.gdp ?? 0) / 1e9).toFixed(1)}B AKN`} ffm={FFM} color="#00C2B8" />
 
           {gameOver.reason === "perdida_electoral" && gameOver.votePercent !== undefined && (
             <div

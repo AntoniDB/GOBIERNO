@@ -29,7 +29,7 @@
 
 ---
 
-## 3. Componente IndicatorCards muerto
+## 3. Componente IndicatorCards muerto — ✅ RESUELTO
 
 **Estado:** Eliminado en `77bad4e`. El componente `src/components/game/indicator-cards.tsx` existía pero nunca fue importado ni renderizado en el dashboard. El dashboard usa sus propias tarjetas inline (`MiniIndicatorCard`, `IndicatorCard`). Si en el futuro se decide unificar la UI de indicadores, este componente puede resucitarse desde el historial de git.
 
@@ -89,17 +89,198 @@ son tipos faltantes en `src/lib/engine/types.ts` desde antes de esta sesión.
   interfaz (duplicado de `mediaCoverages`/`mediaPolls` tras el cierre de
   `TurnOutput`, línea ~397) — syntax error real que `npx eslint types.ts`
   detectaba pero `tsc`/`next build` toleraba silenciosamente. Eliminadas.
-- ⚠️ **Sin resolver, encontrado pero NO corregido en F0.1** (fuera de su
-  alcance): `src/app/(game)/fin/page.tsx:120` usa `gameOver.description`,
-  pero el tipo `GameOverResult` no declara ese campo. Es el único error que
-  `npm run build` sigue reportando tras F0.1.
+- ✅ Corregido en la auditoría de documentación (sept 2026, ver #6): el error
+  de `fin/page.tsx:120` (`gameOver.description`) era la punta de un gap
+  mucho más grande en `GameOverResult` — resuelto de raíz.
 
-**Por qué nadie lo notó:** `npx vitest run` (usado como verificación de cada
-sesión) transpila cada test file con esbuild sin type-check de programa
-completo — nunca ejecuta `tsc` sobre `src/app/**`. `next dev` es más
-permisivo que `next build`. Ninguna sesión documentada corrió `npm run build`
-antes de esta.
+**Por qué nadie lo notó originalmente:** `npx vitest run` (usado como
+verificación de cada sesión) transpila cada test file con esbuild sin
+type-check de programa completo — nunca ejecuta `tsc` sobre `src/app/**`.
+`next dev` es más permisivo que `next build`. Cada sesión desde F0.1 rastreó
+el CONTEO de errores de `tsc --noEmit` como regla de "no aumentar el
+baseline", pero nadie investigó QUÉ eran esos errores hasta la auditoría de
+documentación de sept 2026 (#6/#7/#8) — el conteo por sí solo escondía que
+la mayoría no eran del mismo tipo de bug ni estaban en el mismo lugar.
+
+**Estado actual (post-auditoría, sept 2026):** `npm run build` sigue sin
+compilar — ya no en `fin/page.tsx` (resuelto), ahora se detiene en
+`app/actions/advisor.ts:173` (ver #7). El baseline de `tsc --noEmit` bajó de
+139 a 101 (ver #6/#7/#8 para el desglose completo). Seguir rastreando este
+número en cada fase; **101 es el nuevo baseline**, no 139.
 
 **Recomendación:** correr `npm run build` (no solo `vitest run`) antes de
-cerrar cualquier sesión futura, y revisar si hay más discrepancias de tipos
-acumuladas en `src/app/**` — esta puede no ser la única.
+cerrar cualquier sesión futura. Los errores restantes ya están catalogados
+por causa raíz en #7 y #8 — no hace falta re-investigar desde cero.
+
+---
+
+## 6. `GameOverResult`/`TurnInput`/`DiseaseStateInput` — tipos incompletos o sin declarar — ✅ RESUELTO (auditoría de documentación, sept 2026)
+
+**Descripción:** encontrado al auditar si el proyecto está bien documentado
+(a pedido de Antonio) — nadie había desglosado nunca los 139 errores de
+`tsc --noEmit` por causa raíz, solo se verificaba que el conteo no subiera.
+
+- `GameOverResult` solo declaraba `finalApproval`/`totalTurns` (el fallback
+  de `app/actions/turn.ts` al recargar una partida ya `FINISHED`), pero
+  `game-over.ts` (la detección real de fin de partida, las 6 condiciones)
+  siempre construye `description`/`regimeType`/`approval`/`corruption`/
+  `treasury`/`gdp`, y `perdida_electoral` además `votePercent`/
+  `perClassVotes` — ninguno de esos 8 campos estaba declarado. Esto rompía
+  la compilación de `game-over.ts` Y de `fin/page.tsx` (que los lee) — el
+  error original de KNOWN_ISSUES #5. **Hallazgo adicional:** como
+  `approval`/`gdp` pasaron a ser opcionales (la forma fallback no los
+  produce), `fin/page.tsx` tenía un bug latente real: `gameOver.approval
+  .toFixed(1)` habría explotado en runtime al recargar una partida ya
+  terminada. Corregido con fallbacks (`?? gameOver.finalApproval ?? 0`).
+- `TurnInput` no declaraba `investigations`/`voteBuyingPartyIds`, usados por
+  `turn.ts`, `justicia/page.tsx` y `lib/ai/prompts/advisor.ts` desde antes
+  de esta auditoría.
+- `types.ts` no compilaba **consigo mismo**: `GameState.diseases`/
+  `diseasePrevalences` referencian `DiseaseStateInput`/
+  `DiseasePrevalenceStateInput`, dos interfaces que nunca se declararon en
+  ningún archivo. Reconstruidas contra el mapeo real de Prisma en
+  `app/actions/game.ts`/`turn.ts`.
+- `GameOverConfig` (usado solo en `game-over.ts`) tampoco estaba declarado.
+- Efecto colateral de declarar `DiseaseStateInput` correctamente: un filtro
+  en `health-crises.ts` que antes recibía `any` implícito (por el tipo
+  faltante) empezó a fallar con un tipo ahora más estricto — corregido
+  ajustando la anotación del callback, sin cambiar la lógica.
+- `MinistryState`/`OfficialState` ganaron campos nuevos en sesiones
+  anteriores (`producedResources`/`consumedResources`/`healthBudgetSplit`
+  en `MinistryState`; `specialty` en `OfficialState`, F4.2) que
+  `app/actions/advisor.ts`, `app/actions/ai.ts` y
+  `src/lib/engine/candidates.ts` nunca propagaron a sus propios mappers/
+  builders de esos tipos — corregidos con el mismo mapeo que ya usa
+  `app/actions/game.ts`.
+
+**Archivos:** `src/lib/engine/types.ts` (interfaces nuevas/corregidas),
+`src/app/(game)/fin/page.tsx`, `src/app/actions/{advisor,ai}.ts`,
+`src/lib/engine/{candidates,health-crises}.ts`.
+
+**Verificación:** `tsc --noEmit` bajó de 139 a 101 errores. `npx vitest run`
+850/850 sin cambios (ninguno de estos gaps afectaba la ejecución real, solo
+el type-check de programa completo). `eslint` sin advertencias nuevas
+(confirmado con `git stash`).
+
+---
+
+## 7. `advisor.ts`/`ai.ts` construyen un `GameState` incompleto — ⚠️ PENDIENTE, catalogado (sept 2026)
+
+**Descripción:** `loadGameStateWithSnapshot` (`advisor.ts`) y su
+equivalente en `ai.ts` declaran devolver `Promise<GameState | null>`, pero
+el objeto que construyen solo tiene los ~20 campos que existían cuando se
+escribieron — les faltan `programs`, `resourceStocks`, `regions`,
+`diseases`, `diseasePrevalences`, `countries`, `treaties`,
+`populationSegments` y ~15 más (todo lo agregado en Fase 3-5). Es el error
+que hoy detiene `npm run build` (`advisor.ts:173`/`ai.ts:77`).
+
+**Por qué no se corrigió en la auditoría de sept 2026:** a diferencia de
+#6 (agregar un campo faltante a una interfaz), esto requiere una decisión
+de diseño real: ¿completar el literal con ~22 defaults razonables
+(mecánico pero tedioso, riesgo de valores mal elegidos para IA), o crear un
+tipo `AdvisorContext`/`Partial<GameState>` dedicado a lo que
+`buildAdvisorPrompt` realmente lee (más correcto, pero requiere auditar
+qué campos usa el prompt)? Ninguna opción es una línea de código — se deja
+para una sesión dedicada.
+
+**Impacto real:** bajo. El asesor de IA (`consultAdvisor`) sigue
+funcionando en runtime (JS no aplica los tipos), y `npx vitest run` no lo
+ejercita end-to-end. El único costo es que `npm run build` no compila.
+
+**Archivos:** `src/app/actions/advisor.ts:173`, `src/app/actions/ai.ts:77`,
+más `advisor.ts:196` (cast de `RegimeMetricsState` desde JSON de Prisma —
+misma familia de fricción "JSON de Prisma vs interfaz tipada" que los 2
+errores de `src/lib/seed-integrity.ts:132,261`, no investigados a fondo en
+esta auditoría por ser de bajo impacto: `seed-integrity.ts` sigue
+funcionando en runtime, solo falla el type-check).
+
+---
+
+## 8. Fixtures de tests desactualizados frente a `MinistryState`/`OfficialState` — ⚠️ PENDIENTE, catalogado (sept 2026)
+
+**Descripción:** ~95 de los 101 errores restantes de `tsc --noEmit` están
+en **archivos de test** (`tests/engine/*.test.ts`, `tests/ai/*.test.ts` —
+24 archivos, `game-over.test.ts` con 17 es el peor caso), todos con la
+MISMA causa raíz que #6 pero en fixtures de test en vez de código de
+producción: los helpers `crearMinisterio()`/`crearOficial()` (con distintos
+nombres según el archivo) se escribieron antes de que `MinistryState`
+ganara `producedResources`/`consumedResources`/`healthBudgetSplit` y
+`OfficialState` ganara `specialty` (F4.2), y nunca se actualizaron.
+
+**Por qué no se corrigió en esta auditoría:** son ~24 archivos con sus
+propios helpers de fixture (no un registro central) — una corrección real
+requeriría tocar cada uno y confirmar que ninguno ya declaraba esos campos
+con otro nombre. Mecánico pero grande; **no afecta la ejecución de los
+tests** (`npx vitest run` transpila cada archivo con esbuild sin
+type-check de programa completo, ver #5) — los 850 tests pasan igual.
+Buen candidato para una sesión de limpieza dedicada, no para intercalar
+con feature work.
+
+**Cómo verificar el progreso futuro:** `DATABASE_URL="postgresql://x" npx
+tsc --noEmit -p tsconfig.json 2>&1 | grep "error TS" | sed -E 's/\(.*//' |
+sort | uniq -c | sort -rn` — agrupa el conteo por archivo, así queda claro
+qué helper de fixture falta actualizar en cada uno.
+
+---
+
+## 9. `@ts-nocheck` en la capa de persistencia — decisión de diseño, ahora documentada (encontrado en auditoría, sept 2026)
+
+**Descripción:** `src/app/actions/{game,turn,decisions,seed-game}.ts` y
+`prisma/seed.ts` (5 archivos) llevan `// @ts-nocheck` desde antes de esta
+sesión, cada uno con su propio comentario explicando por qué: *"Capa de
+persistencia: mapeo entre tipos planos del motor y Prisma 7. Los tipos
+estrictos de JSON/enums de Prisma 7 son incompatibles con objetos planos"*.
+**No es un descuido** — es una decisión de diseño deliberada y ya
+auto-documentada inline, pero invisible en cualquier doc de nivel proyecto
+hasta ahora (ni `AGENTS.md` ni este archivo la mencionaban). El motor
+(`src/lib/engine/*`) sí está completamente tipado.
+
+**Por qué importa documentarlo:** el conteo de `tsc --noEmit` (101, ver
+#5/#6/#7/#8) **no incluye ningún error de estos 5 archivos** — están
+completamente fuera del type-check. `advisor.ts`/`ai.ts` (mismo directorio,
+también mapean Prisma → tipos planos) deliberadamente NO tienen
+`@ts-nocheck` y sí drift real detectado (#7) — la ausencia de `@ts-nocheck`
+ahí parece ser un olvido de aplicar el mismo criterio, no una decisión de
+mantenerlos estrictos a propósito (no hay comentario que lo diga). No se
+resolvió en esta auditoría (retirar `@ts-nocheck` de 5 archivos centrales
+probablemente destaparía una cantidad grande de errores nuevos, del mismo
+tipo que #6-#8 pero nunca antes contados).
+
+**Acción tomada:** ninguna en el código — se agregó una referencia en
+`AGENTS.md` (sección "Documentos complementarios") señalando que la capa
+`app/actions/*.ts` de persistencia usa `@ts-nocheck` deliberadamente y por
+qué, para que la próxima sesión no lo confunda con deuda técnica al
+encontrarlo.
+
+---
+
+## 10. `react-hooks/static-components` — componentes definidos dentro del render — ⚠️ PENDIENTE, catalogado (sept 2026)
+
+**Descripción:** `npx eslint .` (corrida completa del repo, nunca antes
+ejecutada como parte de la rutina de verificación — cada fase solo compara
+los archivos tocados contra un baseline de `git stash`, nunca el repo
+entero) reporta 19 errores de `react-hooks/static-components` en
+`src/app/(game)/reportes/page.tsx` y `src/components/game/media-card.tsx`:
+componentes de React definidos **dentro** del cuerpo de otro componente
+(recreados en cada render, lo que puede causar remonts innecesarios o
+pérdida de estado local de esos sub-componentes). Patrón real de bug de
+performance/correctness, no solo estilo — los `Bar`/`StatCell` de las
+páginas nuevas de esta sesión (`relaciones-exteriores`, `infraestructura`)
+se definieron a propósito a nivel de módulo, evitando este problema.
+
+**Por qué no se corrigió en esta auditoría:** son 2 archivos preexistentes
+no relacionados con el trabajo de esta sesión; la corrección (mover los
+componentes internos a nivel de módulo) es mecánica pero requiere revisar
+qué props necesitan en cada caso — se cataloga para una sesión de limpieza
+dedicada en vez de mezclarla con esta auditoría.
+
+**Hallazgo relacionado:** la corrida completa de `eslint .` también reveló
+71 errores preexistentes de `no-explicit-any` (concentrados en
+`app/actions/game.ts`, `lib/engine/programs.ts` y
+`tests/engine/health-crises.test.ts`) y 5 de `ban-ts-comment` (los mismos 5
+archivos de `@ts-nocheck` del ítem #9) — ninguno nuevo de esta sesión
+(confirmado: son los mismos 3 archivos de siempre, no archivos tocados en
+ninguna fase reciente). **Recomendación:** agregar `npx eslint .`
+(repo completo, no solo archivos tocados) a la rutina de cierre de fase,
+al menos ocasionalmente — el diff-contra-`git-stash` por archivo nunca iba
+a detectar esto porque ningún phase tocó estos 3 archivos.

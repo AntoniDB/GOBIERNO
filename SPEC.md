@@ -406,6 +406,11 @@ Eventos emergentes (no scripteados — se disparan por umbrales con probabilidad
 
 ## 5. Módulos de fase 2 (solo esquema, stubs documentados)
 
+> **Estado real (sept 2026):** los 8 módulos de esta lista ya tienen lógica completa, no solo
+> esquema — ver `PHASE2.md` para el detalle de cómo se resolvió cada uno y `BALANCE.md` para las
+> fórmulas. Esta sección se conserva tal cual porque documenta el alcance ORIGINAL que motivó el
+> esquema — no se reescribe para no perder el rastro de qué era "fase 2" cuando se diseñó.
+
 Estos módulos deben existir en el modelo de datos pero su lógica puede quedar como TODO documentado:
 
 - Geopolítica (países vecinos, tratados, conflictos)

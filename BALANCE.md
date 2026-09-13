@@ -2415,3 +2415,77 @@ Verificación: `npx vitest run` (850/850 sin cambios), `tsc --noEmit`
 mismo error preexistente de siempre. Script exploratorio corriendo las
 mismas funciones que consume la página contra los 4 presets reales
 confirmó los datos (incluyendo el hallazgo de los 4 tipos de región).
+
+---
+
+## Auditoría de documentación del proyecto (sept 2026)
+
+A pedido de Antonio: "haz un análisis de todo el proyecto y verifica si
+está documentado, tanto en el repo como en Monnote". Primer paso, antes de
+tocar nada más: `AGENTS.md` actualizado (versión real del stack, pointers
+a `BALANCE.md`/`PHASE2.md`/`KNOWN_ISSUES.md`/Monnote, nota sobre
+`@ts-nocheck` en la capa de persistencia) — ver el propio `AGENTS.md`.
+
+**Hallazgo principal — el baseline de `tsc --noEmit` nunca se había
+desglosado por causa raíz.** Cada fase de esta racha (desde F0.1) verificó
+que el conteo de errores no subiera (139 desde hace muchas sesiones), pero
+nadie investigó QUÉ eran hasta ahora. Desglose por archivo reveló ~5 causas
+raíz distintas, documentadas en detalle en `KNOWN_ISSUES.md` #6-#10:
+
+- **Resuelto (#6):** `GameOverResult` le faltaban 8 campos (`description`,
+  `regimeType`, `approval`, `corruption`, `treasury`, `gdp`, `votePercent`,
+  `perClassVotes`) que `game-over.ts` siempre produce — la interfaz solo
+  declaraba los 2 campos del camino de fallback (`turn.ts`, partida ya
+  `FINISHED`). Esto además destapó un bug latente real en `fin/page.tsx`
+  (`gameOver.approval.toFixed(1)` habría explotado con `undefined` en ese
+  camino de fallback) — corregido con fallbacks defensivos.
+- **Resuelto (#6):** `TurnInput` no declaraba `investigations`/
+  `voteBuyingPartyIds`, usados por `turn.ts`/`justicia/page.tsx`/
+  `lib/ai/prompts/advisor.ts`.
+- **Resuelto (#6):** `types.ts` no compilaba consigo mismo —
+  `DiseaseStateInput`/`DiseasePrevalenceStateInput` se usaban en la propia
+  declaración de `GameState` y en 2 archivos más, sin existir nunca.
+  Reconstruidas contra el mapeo real de Prisma. También `GameOverConfig`
+  (solo usado en `game-over.ts`).
+- **Resuelto (#6):** `MinistryState`/`OfficialState` ganaron campos en
+  sesiones previas (`producedResources`/`consumedResources`/
+  `healthBudgetSplit`; `specialty` de F4.2) que `advisor.ts`/`ai.ts`/
+  `candidates.ts` nunca propagaron a sus propios mappers.
+- **Catalogado, no resuelto (#7):** `advisor.ts`/`ai.ts` construyen un
+  `GameState` incompleto (faltan ~22 campos agregados en Fase 3-5) —
+  requiere una decisión de diseño (completar el literal vs. un tipo
+  `AdvisorContext` dedicado), se deja para sesión aparte.
+- **Catalogado, no resuelto (#8):** ~95 errores en fixtures de ~24
+  archivos de test, misma causa raíz que #6 pero en helpers de test nunca
+  actualizados. No afecta la ejecución real de los tests (`vitest`
+  transpila sin type-check completo).
+- **Documentado, no era un bug (#9):** 5 archivos de la capa de
+  persistencia usan `@ts-nocheck` a propósito (Prisma 7 JSON/enums vs.
+  tipos planos del motor) — decisión de diseño ya auto-documentada inline,
+  pero invisible a nivel de documentación del proyecto hasta ahora.
+- **Catalogado, no resuelto (#10):** `npx eslint .` (repo completo, nunca
+  antes corrido — la rutina de cada fase solo compara archivos tocados
+  contra un baseline de `git stash`) reveló 19 errores reales de
+  `react-hooks/static-components` (componentes definidos dentro del
+  render, en `reportes/page.tsx`/`media-card.tsx`) más 71 `no-explicit-any`
+  preexistentes, ninguno de esta sesión.
+
+**Resultado:** `tsc --noEmit` bajó de **139 a 101** — este es el nuevo
+baseline a rastrear en fases futuras, no 139. `npm run build` ya no falla
+en `fin/page.tsx` (resuelto), ahora se detiene en `advisor.ts:173`
+(catalogado en #7, con causa raíz identificada, no arreglo mecánico).
+
+**Hallazgo en Monnote:** 8 fases (F3.3, F3.4, F3.5, F3.5-bis, F3.6, F3.7,
+F5.1, F5.2, F5.3 — 9 tarjetas) tenían un duplicado: una tarjeta "stub"
+corta (150-290 caracteres, creada al planificar la fase) y una tarjeta
+detallada (2300-3650 caracteres, creada al cerrarla), ambas en
+"Completado". Las 9 tarjetas stub se archivaron (reversible, no
+eliminación permanente) — se conservan las 8 detalladas + `KNOWN_ISSUES.md`
+#1 (que ya cubre el contenido de F3.5-bis con más detalle que su propia
+tarjeta). El resto del board (61→52 tarjetas activas en Completado, 2 en
+Por hacer, 0 en En progreso) refleja con precisión el trabajo real.
+
+Verificación: `npx vitest run` (850/850 sin cambios en todo el proceso),
+`eslint` en cada archivo tocado sin advertencias nuevas (confirmado con
+`git stash`), `npm run build` avanza más lejos que antes (nuevo punto de
+falla real, no el mismo de siempre).

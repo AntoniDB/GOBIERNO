@@ -18,6 +18,37 @@ export interface Ideology {
   authority: number;
 }
 
+/**
+ * Enfermedad individual del catálogo (Salud-3A). `GameState.diseases` la usa
+ * desde que existe el campo, pero la interfaz nunca se declaró aquí —
+ * `types.ts` no compilaba consigo mismo (`Cannot find name 'DiseaseStateInput'`
+ * en la propia declaración de `GameState`), y `programs.ts`/
+ * `disease-prevalences-panel.tsx` la importaban sin que existiera. Shape
+ * reconstruido contra el mapeo real en `app/actions/game.ts`/`turn.ts`
+ * (hidratación desde Prisma) — análisis de auditoría de documentación, sept
+ * 2026, no relacionado con ninguna fase en curso.
+ */
+export interface DiseaseStateInput {
+  id: string;
+  name: string;
+  category: string;
+  contagionRate: number;
+  mortalityRate: number;
+  prevalence: number;
+  prevalenceBase: number;
+  hasVaccine: boolean;
+  preventionSensitivity: number;
+  monthlyCostPerPatient: number;
+  classAffinity: Record<string, number>;
+}
+
+/** Prevalencia actual de una enfermedad (Salud-3A) — distinto del historial `MonthSnapshotData.diseasePrevalences`. Mismo hallazgo/reconstrucción que `DiseaseStateInput`. */
+export interface DiseasePrevalenceStateInput {
+  id: string;
+  diseaseId: string;
+  currentPrevalence: number;
+}
+
 export interface GameState {
   countryName: string;
   currentYear: number;
@@ -498,6 +529,20 @@ export interface TurnInput {
   budgetAdjustments?: Record<string, number>;
   subDecisionChanges?: Record<string, Record<string, number | boolean>>;
   proposedLaws?: string[];
+  /**
+   * officialId de funcionarios a investigar este turno (abre casos
+   * judiciales — PASO 1f de turn.ts). Usado por `justicia/page.tsx` y por
+   * `turn.ts` desde antes de esta auditoría, pero nunca declarado aquí —
+   * reconstruido contra ambos usos, sept 2026.
+   */
+  investigations?: string[];
+  /**
+   * partyId de partidos a los que se les compran votos este turno (afecta
+   * `comprarVotos` en `turn.ts`, penaliza métricas de régimen). Usado por
+   * `lib/ai/prompts/advisor.ts`/`turn.ts` desde antes de esta auditoría,
+   * nunca declarado aquí — reconstruido contra el uso, sept 2026.
+   */
+  voteBuyingPartyIds?: string[];
   newOrganisms?: Record<string, { name: string; monthlyBudget: number; headOfficialId?: string }>;
   mediaActions?: Record<string, string>;
   appointments?: Record<string, string>;
@@ -542,8 +587,35 @@ export interface TurnOutput {
   autoProposedLaws: string[];
 }
 
+/**
+ * Resultado de fin de partida. Dos formas distintas lo construyen y ninguna
+ * produce todos los campos a la vez — la interfaz solo declaraba
+ * `finalApproval`/`totalTurns` (el fallback de `app/actions/turn.ts` al
+ * recargar una partida ya `FINISHED`), pero `game-over.ts` (la detección
+ * real de fin de partida, todas las condiciones) siempre construye
+ * `description`/`regimeType`/`approval`/`corruption`/`treasury`/`gdp`, y
+ * `perdida_electoral` además `votePercent`/`perClassVotes` — ninguno de esos
+ * 8 campos estaba declarado, rompiendo la compilación de `game-over.ts` y de
+ * `fin/page.tsx` (que los lee). Reconstruido contra ambos productores —
+ * análisis de auditoría de documentación, sept 2026.
+ */
+/** Configuración de umbrales de fin de partida — usada solo por `game-over.ts` (import sin exportar, no compilaba). */
+export interface GameOverConfig {
+  electionIntervalYears: number;
+  termLimit: number;
+  consecutiveLowApprovalMonths: number;
+}
+
 export interface GameOverResult {
   reason: string;
-  finalApproval: number;
-  totalTurns: number;
+  description?: string;
+  regimeType?: string;
+  approval?: number;
+  corruption?: number;
+  treasury?: number;
+  gdp?: number;
+  votePercent?: number;
+  perClassVotes?: Record<string, number>;
+  finalApproval?: number;
+  totalTurns?: number;
 }

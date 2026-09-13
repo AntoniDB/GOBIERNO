@@ -5,7 +5,7 @@
 // Cada función de detección recibe GameState + rng y devuelve EventState[].
 // La orquestación está en turn.ts PASO 11c.
 
-import type { GameState, EventState, RegionState, TurnNotification } from "./types";
+import type { GameState, EventState, RegionState, TurnNotification, DiseaseStateInput } from "./types";
 import type { DiseaseState } from "./diseases";
 import { calculateNationalSaturationMortality } from "./indicators";
 import { isMedicationShortage, calculateImportCoverage } from "./trade";
@@ -47,7 +47,7 @@ export function detectDiseaseOutbreak(
   const events: EventState[] = [];
 
   const transmissibles = (state.diseases ?? []).filter(
-    (d: Record<string, unknown>) => d.category === "TRANSMISSIBLE",
+    (d: DiseaseStateInput) => d.category === "TRANSMISSIBLE",
   ) as unknown as DiseaseState[];
 
   if (transmissibles.length === 0) return events;
@@ -142,8 +142,9 @@ export function applyOutbreakEffects(
     // El multiplicador se aplica en calculateDiseaseMortality via
     // shortageMultipliers; aqui solo se registra el efecto activo.
 
-    fx.remainingMonths = remaining - 1;
-    if (fx.remainingMonths <= 0) {
+    const remainingAfter = remaining - 1;
+    fx.remainingMonths = remainingAfter;
+    if (remainingAfter <= 0) {
       outbreak.resolvedAt = `${state.currentYear}-${state.currentMonth}`;
     }
   }
