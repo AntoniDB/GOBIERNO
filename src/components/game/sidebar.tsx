@@ -14,6 +14,7 @@ import {
   Shield,
   BarChart3,
   Globe,
+  Network,
   LogOut,
 } from "lucide-react";
 
@@ -31,6 +32,7 @@ const navItems: NavItem[] = [
   { label: "Justicia", icon: Scale, href: "/justicia" },
   { label: "Población", icon: Users, href: "/poblacion" },
   { label: "Relaciones Exteriores", icon: Globe, href: "/relaciones-exteriores" },
+  { label: "Infraestructura", icon: Network, href: "/infraestructura" },
   { label: "Medios", icon: Radio, href: "/medios" },
   { label: "Régimen", icon: Shield, href: "/regimen" },
   { label: "Reportes", icon: BarChart3, href: "/reportes" },

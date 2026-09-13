@@ -2368,3 +2368,50 @@ período).
 **Balance final de la racha de 2das LRD:** Justicia, Economía, Seguridad
 y Defensa ya tienen LRD regional + nacional. Educación, Desarrollo Social
 y Agricultura siguen con solo 1 (regional) cada uno.
+
+---
+
+## Contenido nuevo — Vista `/infraestructura` (sept 2026)
+
+Segunda pieza de UI dedicada de la sesión (tras `/relaciones-exteriores`),
+misma convención brutalista inline-style. Cierra el pendiente de "vista
+`/infraestructura` dedicada" mencionado desde F5.1/F5.3.
+
+3 secciones:
+1. **Catálogo nacional** — los 6 tipos de `Infrastructure` (Energía, Agua,
+   Carreteras, Ferrocarril, Internet, Vivienda) con `coveragePercent`/
+   `condition`, más `calculateWeightedInfrastructureQuality` y el bono al
+   PIB que aporta (`INFRASTRUCTURE_GDP_BONUS_FACTOR`).
+2. **"División regional · efecto por ministerio"** — la razón de ser de
+   la vista: los 7 efectos Capa A de Fase 4 (uno por ministerio) que hoy
+   solo se reflejan de forma agregada e invisible dentro de PIB/crimen/
+   educación/riesgo de golpe/pobreza/seguridad alimentaria/independencia
+   judicial. Se muestran con signo y magnitud real, consumiendo
+   directamente las funciones puras ya existentes y testeadas
+   (`calculateRegionalDispersionPenalty`, `calculateRegionalAccessCrime
+   Penalty`, `calculateRegionalEducationInfrastructureBonus`,
+   `calculateRegionalDefenseCoupRiskModifier`,
+   `calculateRegionalPovertyDispersionPenalty`,
+   `calculateRegionalFoodSecurityBonus`,
+   `calculateRegionalJusticeAccessPressure`) — sin agregar lógica nueva.
+3. **Tarjeta por región** — los 3 campos genéricos de `Region`
+   (`infrastructureLevel`/`accessModifier`/`povertyModifier`) más 2
+   lecturas derivadas de solo lectura (`calculateRegionalPovertyBreakdown`,
+   `calculateRegionalGDPBreakdown`).
+
+**Hallazgo durante la construcción, corregido antes de cerrar:** un script
+exploratorio contra los 4 presets reales reveló que `Region.type` tiene
+**4** valores (`CAPITAL`, `URBAN`, `COASTAL`, `RURAL`), no solo
+`URBAN`/`RURAL` como asumía el primer borrador de `REGION_TYPE_CFG` (el
+único consumidor previo del campo, `calculateRegionalFoodSecurityBonus`
+de Agricultura, solo necesitaba distinguir `RURAL` del resto, así que
+nunca hizo falta enumerar los 4). Corregido antes del commit.
+
+Sin lógica pura nueva — la vista es puramente de lectura/composición de
+funciones ya existentes, así que no hicieron falta tests nuevos.
+
+Verificación: `npx vitest run` (850/850 sin cambios), `tsc --noEmit`
+(139, sin cambio), `eslint` limpio, `npm run build` se detiene en el
+mismo error preexistente de siempre. Script exploratorio corriendo las
+mismas funciones que consume la página contra los 4 presets reales
+confirmó los datos (incluyendo el hallazgo de los 4 tipos de región).
