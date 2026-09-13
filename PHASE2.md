@@ -18,14 +18,15 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   quedan HOSTILE bajo un regimen autoritario. `Treaty` (tipo `ALLIANCE`):
   el jugador propone via `TurnInput.proposeTreaties` con un pais en ALLY,
   da un bono al PIB proporcional a `economicPower` mientras siga activo,
-  se rompe automaticamente si la relacion se degrada. Ver `BALANCE.md`
-  § "Geopolitica (F5.2)" y § "Tratados — ALLIANCE" para el detalle completo.
+  se rompe automaticamente si la relacion se degrada. 3 tipos de tratado
+  implementados (`TREATY_TYPE_PROFILES`, registro generico): `ALLIANCE`
+  (solo ALLY, bono al PIB), `COMMERCIAL` (ALLY o NEUTRAL, bono al PIB menor)
+  y `NON_AGGRESSION` (NEUTRAL u HOSTILE, sin bono al PIB — mitiga el riesgo
+  de `DIPLOMATIC_ISOLATION`, permanente una vez firmado). Vista dedicada
+  `/relaciones-exteriores` con las 3 propuestas por pais. Ver `BALANCE.md`
+  § "Geopolitica (F5.2)", § "Tratados — ALLIANCE" y § "Otros tipos de
+  tratado" para el detalle completo.
 - **Pendiente** (fuera de alcance, documentado en BALANCE.md):
-  - Otros tipos de tratado (pacto de no agresion, tratado comercial) — el
-    `type` es generico, agregar uno nuevo no requiere tocar `TreatyState`
-  - Nueva vista `/relaciones-exteriores` en `src/app/(game)/` (Treaty se
-    opera solo via TurnInput, sin UI dedicada, mismo criterio que otras
-    sub-decisiones de esta sesion)
   - Ingresos/egresos de comercio exterior en `economy.ts:calculateIncome`
     (el efecto hoy es via `sanctionsMultiplier` en `trade.ts` + el bono de
     tratados al PIB, no un ingreso/egreso directo de tesoro)

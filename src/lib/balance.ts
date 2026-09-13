@@ -1572,6 +1572,20 @@ export const BALANCE = {
   TREATY_ALLIANCE_GDP_BONUS_PER_TREATY: 0.03,
   TREATY_ALLIANCE_GDP_BONUS_CAP: 0.1,
 
+  // ─── Otros tipos de tratado (contenido nuevo, sept 2026) ────────────────────
+  // COMMERCIAL: mismo mecanismo que ALLIANCE (bono al PIB proporcional a
+  // economicPower) pero elegible tambien con NEUTRAL (un tratado comercial
+  // no requiere ser aliado militar) — bono menor por tratado que ALLIANCE,
+  // ya que es mas facil de conseguir.
+  TREATY_COMMERCIAL_GDP_BONUS_PER_TREATY: 0.02,
+  TREATY_COMMERCIAL_GDP_BONUS_CAP: 0.08,
+
+  // NON_AGGRESSION: sin bono al PIB — su efecto es mitigar el riesgo de
+  // DIPLOMATIC_ISOLATION (calculateEffectiveHostileShare, geopolitics.ts):
+  // un pais HOSTILE con un pacto de no agresion activo no cuenta hacia el
+  // share de paises hostiles que dispara la crisis. Permanente una vez
+  // firmado (no se rompe si la relacion mejora o empeora despues).
+
   // ─── LRD propios de Fase 4 (sept 2026) ──────────────────────────────────────
   // Mismo patrón que HOSPITAL_CONSTRUCTION/MEDICAL_RESEARCH (Salud-3A Capa D):
   // registro genérico en LRD_EFFECT_HANDLERS (long-running-decisions.ts), sin

@@ -551,8 +551,9 @@ export function processTurn(
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 1i: Propuestas de tratado (contenido nuevo, sept 2026)
-  // Solo prosperan las propuestas a paises en relationStatus=ALLY sin
-  // tratado activo ya — ver geopolitics.ts:processTreatyProposals.
+  // Solo prosperan las propuestas cuya relacion es elegible para ese tipo
+  // (ALLIANCE/COMMERCIAL/NON_AGGRESSION) sin tratado activo ya del mismo
+  // tipo — ver geopolitics.ts:processTreatyProposals/isEligibleForTreaty.
   // ═══════════════════════════════════════════════════════════════════════
   if (input.proposeTreaties && input.proposeTreaties.length > 0) {
     const newTreaties = processTreatyProposals(
@@ -564,10 +565,20 @@ export function processTurn(
       newState.treaties = [...(newState.treaties ?? []), ...newTreaties];
       for (const treaty of newTreaties) {
         const country = newState.countries.find((c) => c.id === treaty.countryId);
+        const label = treaty.type === "COMMERCIAL"
+          ? "Tratado comercial firmado"
+          : treaty.type === "NON_AGGRESSION"
+            ? "Pacto de no agresión firmado"
+            : "Alianza firmada";
+        const verbo = treaty.type === "COMMERCIAL"
+          ? "un tratado comercial con"
+          : treaty.type === "NON_AGGRESSION"
+            ? "un pacto de no agresión con"
+            : "una alianza con";
         allNotifications.push({
           type: "info",
-          title: "Alianza firmada",
-          description: `Se ha formalizado una alianza con ${country?.name ?? "un país aliado"}.`,
+          title: label,
+          description: `Se ha formalizado ${verbo} ${country?.name ?? "otro país"}.`,
         });
       }
     }

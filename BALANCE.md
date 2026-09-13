@@ -2179,3 +2179,58 @@ detiene en el mismo error preexistente de siempre. Script exploratorio vía
 `processTurn` real confirmó el flujo completo: `judicialIndependence` pasó
 de 45 a 62.5 tras los 20 meses (incluye el bono +8 más drift ambiental
 normal del resto del período, sin ser sobrescrito).
+
+---
+
+## Contenido nuevo — Otros tipos de tratado: COMMERCIAL y NON_AGGRESSION (sept 2026)
+
+Cierra el pendiente documentado desde la sesión de `/relaciones-exteriores`:
+"otros tipos de tratado (no agresión, comercial) quedan para una sesión
+futura".
+
+**Refactor primero (mismo espíritu que F1 con los ministerios):**
+`TREATY_TYPE_PROFILES` en `geopolitics.ts` — registro tipado, mismo patrón
+que `MINISTRY_RESOURCE_PROFILES`/`LRD_EFFECT_HANDLERS`. `isEligibleForTreaty`/
+`updateTreaties`/`calculateTreatyGDPBonus` son agnósticos al tipo concreto;
+`isEligibleForAlliance` queda como wrapper deprecado (`isEligibleForTreaty(
+ALLIANCE_TYPE, ...)`) por compatibilidad con el código y tests ya existentes.
+
+**COMMERCIAL** — elegible con `ALLY` o `NEUTRAL` (un tratado comercial no
+exige alianza militar). Mismo mecanismo de bono al PIB que `ALLIANCE`
+(proporcional a `economicPower`), pero con constantes propias
+(`TREATY_COMMERCIAL_GDP_BONUS_PER_TREATY`=0.02, cap 0.08 — menores que
+ALLIANCE porque es más fácil de conseguir). Se rompe automáticamente si la
+relación cae a `HOSTILE`.
+
+**NON_AGGRESSION** — elegible con `NEUTRAL` o `HOSTILE` (pensado para
+des-escalar tensión, no para reforzar una relación ya buena — no tiene
+sentido narrativo proponerlo con un `ALLY`). Sin bono al PIB. Su efecto es
+mitigar `DIPLOMATIC_ISOLATION`: nueva función `calculateEffectiveHostileShare`
+(wrapper de `calculateHostileShare`) excluye del cómputo a los países
+`HOSTILE` que tienen un pacto activo — la relación real sigue derivando
+normal en `updateCountries`, solo se suaviza el efecto sobre la crisis.
+`breaksIfIneligible: false` — permanente una vez firmado, no se rompe
+aunque la relación después mejore o empeore.
+
+**Cambio de forma:** `TurnInput.proposeTreaties` pasó de `string[]`
+(countryId, tipo implícito ALLIANCE) a `{countryId, type}[]` — actualizado
+en `types.ts`, `turn.ts` (PASO 1i, con notificación/label por tipo),
+`game-store.ts` (`proposeTreaty(countryId, type)`, dedup por par) y la
+vista `/relaciones-exteriores` (hasta 3 botones de propuesta por país,
+solo se muestran los tipos para los que el país es elegible).
+
+**Cap independiente por tipo:** `calculateTreatyGDPBonus` suma el bono por
+tipo y acota CADA tipo a su propio cap antes de sumar los totales —
+aliarse con todos los vecinos no debe consumir el margen disponible para
+tratados comerciales, y viceversa (verificado con un test que confirma que
+sumar ambos supera el cap de cualquiera de los dos por separado).
+
+Verificación: `npx vitest run` (823→838, 15 tests nuevos, todos verdes),
+`tsc --noEmit` (139, sin cambio), `eslint` sin warnings nuevos (los 5 de
+`turn.ts` son preexistentes, confirmado con `git stash`), `npm run build`
+se detiene en el mismo error preexistente de siempre. Script exploratorio
+vía `processTurn` real: firmó COMMERCIAL + NON_AGGRESSION en el mismo
+turno, confirmó las notificaciones correctas, un bono de PIB no-cero, y
+`hostileShare` efectivo cayendo de 0.20 a 0.00 tras el pacto (el crudo se
+mantuvo en 0.20 — la relación real no cambió, solo el efecto sobre la
+crisis).

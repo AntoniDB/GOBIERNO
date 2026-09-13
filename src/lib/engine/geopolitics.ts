@@ -104,57 +104,111 @@ export function calculateGDPWithRegions(
   return Math.max(0, baseGDP * (1 + penalty));
 }
 
-// ─── Tratados — ALLIANCE (contenido nuevo, sept 2026) ───────────────────────
-// Resuelve el gap documentado desde F5.2: "Country/Treaty se modelan como
-// mecánica automática... sin panel de decisiones propio todavía. Treaty
-// sigue sin usar". Primer tipo implementado de un `type` genérico (mismo
-// patrón que ProgramType/TradeGoodCategory) — otros tipos (pacto de no
-// agresión, tratado comercial) quedan para una sesión futura.
+// ─── Tratados — ALLIANCE / COMMERCIAL / NON_AGGRESSION (contenido nuevo) ────
+// F5.2 introdujo Country/Treaty sin panel de decisiones propio. La sesión de
+// "vista /relaciones-exteriores" agregó el primer tipo (ALLIANCE) y dejó
+// documentado "otros tipos de tratado (no agresión, comercial) quedan para
+// una sesión futura" — esta sesión cierra ese pendiente.
 //
-// Reglas: solo se puede proponer ALLIANCE con un país en relationStatus
-// ALLY (no tiene sentido narrativo formalizar una alianza con un país
-// hostil o neutral). Una vez firmado, da un bono al PIB proporcional al
-// economicPower del país mientras el tratado siga activo. Se rompe SOLO
-// automáticamente si el país deja de estar en ALLY — no hay disolución
-// manual del jugador (mismo espíritu que otros mecanismos automáticos de
-// esta sesión, ej. calculateLoyaltyCoupRiskModifier).
+// Registro `TREATY_TYPE_PROFILES` (mismo patrón que MINISTRY_RESOURCE_
+// PROFILES/LRD_EFFECT_HANDLERS): cada tipo declara con qué relaciones es
+// elegible, su bono al PIB (si aplica) y si se rompe automáticamente cuando
+// la relación deja de ser elegible. Añadir un tipo nuevo es añadir una
+// entrada aquí — `isEligibleForTreaty`/`updateTreaties`/
+// `calculateTreatyGDPBonus` son agnósticos al tipo concreto.
+//
+//  - ALLIANCE: solo con ALLY. Bono al PIB proporcional a economicPower. Se
+//    rompe si el país deja de estar en ALLY (no hay disolución manual).
+//  - COMMERCIAL: con ALLY o NEUTRAL (un tratado comercial no exige alianza
+//    militar). Bono al PIB menor por tratado que ALLIANCE — más fácil de
+//    conseguir. Se rompe si la relación cae a HOSTILE.
+//  - NON_AGGRESSION: con NEUTRAL o HOSTILE (pensado para des-escalar, no
+//    para reforzar una relación ya buena). Sin bono al PIB — su efecto es
+//    mitigar el riesgo de DIPLOMATIC_ISOLATION: un país HOSTILE con un pacto
+//    activo no cuenta hacia `calculateEffectiveHostileShare`. Permanente una
+//    vez firmado (`breaksIfIneligible: false`) — un pacto de paz no se
+//    anula solo porque la relación después mejora a ALLY.
 
-const ALLIANCE_TYPE = "ALLIANCE";
+export const ALLIANCE_TYPE = "ALLIANCE";
+export const COMMERCIAL_TYPE = "COMMERCIAL";
+export const NON_AGGRESSION_TYPE = "NON_AGGRESSION";
 
-/** Un país es elegible para una nueva ALIANZA si está en ALLY y no tiene ya una activa. */
+interface TreatyTypeProfile {
+  eligibleRelations: CountryState["relationStatus"][];
+  gdpBonusPerTreaty: number;
+  gdpBonusCap: number;
+  /** false = permanente una vez firmado, nunca se rompe automáticamente. */
+  breaksIfIneligible: boolean;
+}
+
+const TREATY_TYPE_PROFILES: Record<string, TreatyTypeProfile> = {
+  [ALLIANCE_TYPE]: {
+    eligibleRelations: ["ALLY"],
+    gdpBonusPerTreaty: BALANCE.TREATY_ALLIANCE_GDP_BONUS_PER_TREATY,
+    gdpBonusCap: BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP,
+    breaksIfIneligible: true,
+  },
+  [COMMERCIAL_TYPE]: {
+    eligibleRelations: ["ALLY", "NEUTRAL"],
+    gdpBonusPerTreaty: BALANCE.TREATY_COMMERCIAL_GDP_BONUS_PER_TREATY,
+    gdpBonusCap: BALANCE.TREATY_COMMERCIAL_GDP_BONUS_CAP,
+    breaksIfIneligible: true,
+  },
+  [NON_AGGRESSION_TYPE]: {
+    eligibleRelations: ["NEUTRAL", "HOSTILE"],
+    gdpBonusPerTreaty: 0,
+    gdpBonusCap: 0,
+    breaksIfIneligible: false,
+  },
+};
+
+/** Un país es elegible para un tipo de tratado si su relación está en el set del tipo y no tiene ya uno activo del mismo tipo. */
+export function isEligibleForTreaty(
+  type: string,
+  countryId: string,
+  countries: CountryState[],
+  treaties: TreatyState[],
+): boolean {
+  const profile = TREATY_TYPE_PROFILES[type];
+  if (!profile) return false;
+  const country = countries.find((c) => c.id === countryId);
+  if (!country || !profile.eligibleRelations.includes(country.relationStatus)) return false;
+  const yaActivo = treaties.some((t) => t.countryId === countryId && t.type === type && t.isActive);
+  return !yaActivo;
+}
+
+/** @deprecated usar `isEligibleForTreaty(ALLIANCE_TYPE, ...)` — se mantiene por compatibilidad con el código/tests existentes. */
 export function isEligibleForAlliance(
   countryId: string,
   countries: CountryState[],
   treaties: TreatyState[],
 ): boolean {
-  const country = countries.find((c) => c.id === countryId);
-  if (!country || country.relationStatus !== "ALLY") return false;
-  const yaAliado = treaties.some((t) => t.countryId === countryId && t.type === ALLIANCE_TYPE && t.isActive);
-  return !yaAliado;
+  return isEligibleForTreaty(ALLIANCE_TYPE, countryId, countries, treaties);
 }
 
 /**
- * Procesa las propuestas de tratado del jugador (PASO 1 de turn.ts, igual
+ * Procesa las propuestas de tratado del jugador (PASO 1i de turn.ts, igual
  * que budgetAdjustments/newOrganisms): crea un TreatyState ACTIVE por cada
- * countryId elegible. Propuestas a países no elegibles se ignoran
+ * (countryId, type) elegible. Propuestas no elegibles (relación incorrecta,
+ * tipo desconocido, ya hay uno activo del mismo tipo) se ignoran
  * silenciosamente (mismo criterio que otras validaciones de input en
  * turn.ts, ej. clamps de budgetPercent).
  */
 export function processTreatyProposals(
   state: GameState,
-  countryIds: string[],
+  proposals: { countryId: string; type: string }[],
   generateId: (index: number) => string,
 ): TreatyState[] {
   const countries = state.countries ?? [];
   const existing = state.treaties ?? [];
   const newTreaties: TreatyState[] = [];
   let index = 0;
-  for (const countryId of countryIds) {
-    if (!isEligibleForAlliance(countryId, countries, [...existing, ...newTreaties])) continue;
+  for (const { countryId, type } of proposals) {
+    if (!isEligibleForTreaty(type, countryId, countries, [...existing, ...newTreaties])) continue;
     newTreaties.push({
       id: generateId(index++),
       countryId,
-      type: ALLIANCE_TYPE,
+      type,
       isActive: true,
       // Mismo patron que ActiveLawState.activatedAt / MinistryProgramState.deactivatedAt
       // (programs.ts) — timestamp real, no year/month del juego.
@@ -165,38 +219,48 @@ export function processTreatyProposals(
 }
 
 /**
- * Rompe automáticamente los tratados ACTIVE cuyo país ya no está en ALLY —
- * se llama DESPUÉS de `updateCountries` (mismo orden que
- * `applyDrugPolicyRegimePressure`/`applyCulturalInvestmentRegimePressure`:
- * el efecto lee el estado YA actualizado del turno, no el del turno
- * anterior).
+ * Rompe automáticamente los tratados ACTIVE cuya relación ya no es elegible
+ * para su tipo (`breaksIfIneligible: true`) — se llama DESPUÉS de
+ * `updateCountries` (mismo orden que `applyDrugPolicyRegimePressure`/
+ * `applyCulturalInvestmentRegimePressure`: el efecto lee el estado YA
+ * actualizado del turno, no el del turno anterior). Los tipos con
+ * `breaksIfIneligible: false` (NON_AGGRESSION) nunca se tocan aquí.
  */
 export function updateTreaties(state: GameState, countries: CountryState[]): TreatyState[] {
   return (state.treaties ?? []).map((treaty) => {
-    if (!treaty.isActive || treaty.type !== ALLIANCE_TYPE) return treaty;
+    if (!treaty.isActive) return treaty;
+    const profile = TREATY_TYPE_PROFILES[treaty.type];
+    if (!profile || !profile.breaksIfIneligible) return treaty;
     const country = countries.find((c) => c.id === treaty.countryId);
-    if (!country || country.relationStatus !== "ALLY") return { ...treaty, isActive: false };
+    if (!country || !profile.eligibleRelations.includes(country.relationStatus)) return { ...treaty, isActive: false };
     return treaty;
   });
 }
 
 /**
- * Bono al PIB por tratados ALLIANCE activos: suma
- * `(economicPower/100) × TREATY_ALLIANCE_GDP_BONUS_PER_TREATY` por cada
- * tratado, acotado a `TREATY_ALLIANCE_GDP_BONUS_CAP` para que aliarse con
- * todos los vecinos no infle el PIB sin límite.
+ * Bono al PIB por tratados activos, sumado por tipo: para cada tipo con
+ * `gdpBonusPerTreaty > 0` (ALLIANCE, COMMERCIAL — NON_AGGRESSION no aporta),
+ * suma `(economicPower/100) × gdpBonusPerTreaty` por tratado activo de ese
+ * tipo, acotado al `gdpBonusCap` DE ESE TIPO (no un cap global — aliarse con
+ * todos los vecinos no debe consumir el margen disponible para tratados
+ * comerciales, y viceversa).
  */
 export function calculateTreatyGDPBonus(state: GameState): number {
   const countries = state.countries ?? [];
   const treaties = state.treaties ?? [];
-  let raw = 0;
-  for (const treaty of treaties) {
-    if (!treaty.isActive || treaty.type !== ALLIANCE_TYPE) continue;
-    const country = countries.find((c) => c.id === treaty.countryId);
-    if (!country) continue;
-    raw += (country.economicPower / 100) * BALANCE.TREATY_ALLIANCE_GDP_BONUS_PER_TREATY;
+  let total = 0;
+  for (const [type, profile] of Object.entries(TREATY_TYPE_PROFILES)) {
+    if (profile.gdpBonusPerTreaty === 0) continue;
+    let raw = 0;
+    for (const treaty of treaties) {
+      if (!treaty.isActive || treaty.type !== type) continue;
+      const country = countries.find((c) => c.id === treaty.countryId);
+      if (!country) continue;
+      raw += (country.economicPower / 100) * profile.gdpBonusPerTreaty;
+    }
+    total += Math.min(profile.gdpBonusCap, raw);
   }
-  return Math.min(BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP, raw);
+  return total;
 }
 
 /**
@@ -270,6 +334,25 @@ export function calculateHostileShare(countries: CountryState[]): number {
   return countries.filter((c) => c.relationStatus === "HOSTILE").length / countries.length;
 }
 
+/**
+ * Igual que `calculateHostileShare`, pero excluye a los países HOSTILE que
+ * tienen un tratado NON_AGGRESSION activo (contenido nuevo, sept 2026) —
+ * un pacto de no agresión firmado mitiga el riesgo de aislamiento
+ * diplomático sin cambiar el `relationStatus` real del país (la relación
+ * sigue derivando normalmente en `updateCountries`, esto solo suaviza el
+ * efecto sobre la crisis).
+ */
+export function calculateEffectiveHostileShare(state: GameState): number {
+  const countries = state.countries ?? [];
+  if (countries.length === 0) return 0;
+  const treaties = state.treaties ?? [];
+  const pacificado = new Set(
+    treaties.filter((t) => t.isActive && t.type === NON_AGGRESSION_TYPE).map((t) => t.countryId)
+  );
+  const hostiles = countries.filter((c) => c.relationStatus === "HOSTILE" && !pacificado.has(c.id)).length;
+  return hostiles / countries.length;
+}
+
 // ─── Crisis: DIPLOMATIC_ISOLATION ───────────────────────────────────────────
 
 /**
@@ -283,7 +366,7 @@ export function detectDiplomaticIsolation(state: GameState, rng: () => number): 
   const regimeType = calculateRegimeType(state);
   if (regimeType !== "Autoritarismo electoral" && regimeType !== "Dictadura" && regimeType !== "Estado fallido") return [];
 
-  const hostileShare = calculateHostileShare(state.countries ?? []);
+  const hostileShare = calculateEffectiveHostileShare(state);
   if (hostileShare < BALANCE.DIPLOMATIC_ISOLATION_HOSTILE_SHARE_THRESHOLD) return [];
 
   if (rng() >= BALANCE.DIPLOMATIC_ISOLATION_BASE_PROB) return [];

@@ -5,7 +5,10 @@ import {
   calculateSanctionsMultiplier,
   calculateForeignInvestmentFactor,
   calculateTreatyGDPBonus,
-  isEligibleForAlliance,
+  isEligibleForTreaty,
+  ALLIANCE_TYPE,
+  COMMERCIAL_TYPE,
+  NON_AGGRESSION_TYPE,
 } from "@/lib/engine/geopolitics";
 import { BALANCE } from "@/lib/balance";
 
@@ -17,6 +20,15 @@ const RELATION_CFG: Record<string, { name: string; color: string }> = {
   NEUTRAL: { name: "NEUTRAL", color: "#E08800" },
   HOSTILE: { name: "HOSTIL",  color: "#FF2090" },
 };
+
+// Los 3 tipos de tratado implementados (geopolitics.ts:TREATY_TYPE_PROFILES).
+// Orden de despliegue: el mas exigente (ALLIANCE) primero.
+const TREATY_TYPE_CFG: Record<string, { label: string; short: string; action: string; color: string }> = {
+  [ALLIANCE_TYPE]:       { label: "Alianza",              short: "ALIANZA",     action: "PROPONER ALIANZA",        color: "#00C87E" },
+  [COMMERCIAL_TYPE]:     { label: "Tratado Comercial",     short: "COMERCIAL",   action: "PROPONER TRATADO COMERCIAL", color: "#2468CC" },
+  [NON_AGGRESSION_TYPE]: { label: "Pacto de No Agresión",  short: "NO AGRESIÓN", action: "PROPONER PACTO DE NO AGRESIÓN", color: "#E08800" },
+};
+const TREATY_TYPES = Object.keys(TREATY_TYPE_CFG);
 
 function Bar({ value, color }: { value: number; color: string }) {
   return (
@@ -124,7 +136,9 @@ export default function RelacionesExterioresPage() {
         <p style={{ fontSize: 10, color: "#777", fontWeight: 600, lineHeight: 1.5, marginBottom: 12 }}>
           El tipo de régimen determina cómo te trata el mundo: sanciones comerciales,
           apetito de inversión extranjera, y hacia dónde derivan tus relaciones con
-          países vecinos. Los tratados de alianza firmados suman un bono directo al PIB.
+          países vecinos. Los tratados de alianza y comerciales suman un bono
+          directo al PIB; los pactos de no agresión reducen el riesgo de
+          aislamiento diplomático sin afectar el PIB.
         </p>
 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10 }}>
@@ -170,8 +184,6 @@ export default function RelacionesExterioresPage() {
       {countries.map((country) => {
         const cfg = RELATION_CFG[country.relationStatus] ?? { name: country.relationStatus, color: "#888" };
         const activeTreaties = treaties.filter((t) => t.countryId === country.id && t.isActive);
-        const alreadyProposedThisTurn = pendingProposals.includes(country.id);
-        const eligible = isEligibleForAlliance(country.id, countries, treaties) && !alreadyProposedThisTurn;
 
         return (
           <div
@@ -263,52 +275,68 @@ export default function RelacionesExterioresPage() {
                       marginRight: 6,
                     }}
                   >
-                    TRATADO: {t.type === "ALLIANCE" ? "ALIANZA" : t.type}
+                    TRATADO: {TREATY_TYPE_CFG[t.type]?.short ?? t.type}
                   </span>
                 ))}
               </div>
             )}
 
-            {/* Accion: proponer alianza */}
-            <div style={{ display: "flex", justifyContent: "flex-end" }}>
-              {activeTreaties.some((t) => t.type === "ALLIANCE") ? (
-                <span style={{ fontSize: 9, color: "#888", fontFamily: FFM, fontStyle: "italic" }}>
-                  Alianza vigente
-                </span>
-              ) : alreadyProposedThisTurn ? (
-                <span
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    color: "#0A0A0A",
-                    background: "#E08800",
-                    letterSpacing: 1,
-                    padding: "6px 12px",
-                    fontFamily: FF,
-                  }}
-                >
-                  PROPUESTA PENDIENTE — se firma al avanzar el mes
-                </span>
-              ) : (
-                <button
-                  onClick={() => proposeTreaty(country.id)}
-                  disabled={!eligible}
-                  style={{
-                    fontSize: 9,
-                    fontWeight: 800,
-                    color: "#FFFFFF",
-                    background: eligible ? "#2468CC" : "#AAA",
-                    letterSpacing: 1,
-                    padding: "8px 14px",
-                    fontFamily: FF,
-                    border: "2px solid #0A0A0A",
-                    cursor: eligible ? "pointer" : "not-allowed",
-                  }}
-                  title={eligible ? "" : "Solo se puede proponer una alianza a un país en relación ALIADO"}
-                >
-                  PROPONER ALIANZA
-                </button>
-              )}
+            {/* Acciones: proponer cada tipo de tratado elegible */}
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 }}>
+              {TREATY_TYPES.map((type) => {
+                const typeCfg = TREATY_TYPE_CFG[type];
+                const isActive = activeTreaties.some((t) => t.type === type);
+                const alreadyProposedThisTurn = pendingProposals.some((p) => p.countryId === country.id && p.type === type);
+                const eligible = !isActive && !alreadyProposedThisTurn && isEligibleForTreaty(type, country.id, countries, treaties);
+
+                if (isActive) {
+                  return (
+                    <span key={type} style={{ fontSize: 9, color: "#888", fontFamily: FFM, fontStyle: "italic" }}>
+                      {typeCfg.label} vigente
+                    </span>
+                  );
+                }
+                if (alreadyProposedThisTurn) {
+                  return (
+                    <span
+                      key={type}
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        color: "#0A0A0A",
+                        background: "#E08800",
+                        letterSpacing: 1,
+                        padding: "6px 10px",
+                        fontFamily: FF,
+                      }}
+                    >
+                      {typeCfg.short} PENDIENTE
+                    </span>
+                  );
+                }
+                // No mostrar el boton si el pais ni siquiera es elegible (relacion incorrecta) —
+                // evita saturar la tarjeta con botones deshabilitados sin utilidad.
+                if (!eligible) return null;
+                return (
+                  <button
+                    key={type}
+                    onClick={() => proposeTreaty(country.id, type)}
+                    style={{
+                      fontSize: 9,
+                      fontWeight: 800,
+                      color: "#FFFFFF",
+                      background: typeCfg.color,
+                      letterSpacing: 1,
+                      padding: "8px 12px",
+                      fontFamily: FF,
+                      border: "2px solid #0A0A0A",
+                      cursor: "pointer",
+                    }}
+                  >
+                    {typeCfg.action}
+                  </button>
+                );
+              })}
             </div>
           </div>
         );
@@ -324,12 +352,16 @@ export default function RelacionesExterioresPage() {
         }}
       >
         <p style={{ fontSize: 10, color: "#888", fontWeight: 600, lineHeight: 1.5 }}>
-          Las alianzas solo pueden proponerse con países en relación ALIADO y se rompen
-          automáticamente si esa relación se deteriora — no hay disolución manual. Las
-          relaciones con países vecinos derivan un escalón por mes (probabilidad{" "}
-          {(BALANCE.GEOPOLITICS_RELATION_SHIFT_PROB * 100).toFixed(0)}%) hacia el estado
-          que implica tu régimen actual: cuanto más autoritario, más países se vuelven
-          hostiles.
+          <strong>Alianza:</strong> solo con países ALIADOS; se rompe si la relación
+          deja de ser ALIADO. <strong>Tratado comercial:</strong> con ALIADOS o
+          NEUTRALES; se rompe si la relación cae a HOSTIL. <strong>Pacto de no
+          agresión:</strong> con NEUTRALES u HOSTILES; una vez firmado es
+          permanente y no bonifica el PIB, pero un país HOSTIL bajo el pacto deja
+          de contar para el riesgo de aislamiento diplomático. Ninguno tiene
+          disolución manual. Las relaciones con países vecinos derivan un escalón
+          por mes (probabilidad {(BALANCE.GEOPOLITICS_RELATION_SHIFT_PROB * 100).toFixed(0)}%)
+          hacia el estado que implica tu régimen actual: cuanto más autoritario,
+          más países se vuelven hostiles.
         </p>
       </div>
     </div>

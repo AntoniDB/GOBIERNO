@@ -9,11 +9,16 @@ import {
   calculateGDPWithTreaties,
   updateCountries,
   calculateHostileShare,
+  calculateEffectiveHostileShare,
   detectDiplomaticIsolation,
   isEligibleForAlliance,
+  isEligibleForTreaty,
   processTreatyProposals,
   updateTreaties,
   calculateTreatyGDPBonus,
+  ALLIANCE_TYPE,
+  COMMERCIAL_TYPE,
+  NON_AGGRESSION_TYPE,
 } from "@/lib/engine/geopolitics";
 import { createRNG } from "@/lib/rng";
 
@@ -301,6 +306,37 @@ describe("calculateHostileShare", () => {
   });
 });
 
+describe("calculateEffectiveHostileShare (contenido nuevo, NON_AGGRESSION)", () => {
+  it("un pais HOSTILE sin pacto de no agresion cuenta normal", () => {
+    const countries = crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "NEUTRAL" }]);
+    const state = crearEstadoBase({ countries, treaties: [] });
+    expect(calculateEffectiveHostileShare(state)).toBeCloseTo(0.5, 2);
+  });
+
+  it("un pais HOSTILE con pacto de no agresion activo no cuenta", () => {
+    const countries = crearPaises([{ relationStatus: "HOSTILE" }, { relationStatus: "NEUTRAL" }]);
+    const state = crearEstadoBase({
+      countries,
+      treaties: [{ id: "t1", countryId: "c1", type: NON_AGGRESSION_TYPE, isActive: true, signedAt: "2024-01-01T00:00:00.000Z" }],
+    });
+    expect(calculateEffectiveHostileShare(state)).toBe(0);
+  });
+
+  it("un pacto de no agresion INACTIVO no protege", () => {
+    // crearPaises([{ relationStatus: "HOSTILE" }]) da c1=HOSTILE, c2=NEUTRAL (default) — 1/2.
+    const countries = crearPaises([{ relationStatus: "HOSTILE" }]);
+    const state = crearEstadoBase({
+      countries,
+      treaties: [{ id: "t1", countryId: "c1", type: NON_AGGRESSION_TYPE, isActive: false, signedAt: "2024-01-01T00:00:00.000Z" }],
+    });
+    expect(calculateEffectiveHostileShare(state)).toBeCloseTo(0.5, 2);
+  });
+
+  it("sin paises devuelve 0", () => {
+    expect(calculateEffectiveHostileShare(crearEstadoBase({ countries: [], treaties: [] }))).toBe(0);
+  });
+});
+
 describe("detectDiplomaticIsolation", () => {
   it("no dispara con regimen democratico, aunque haya paises hostiles", () => {
     const state = crearEstadoBase({
@@ -389,10 +425,38 @@ describe("Tratados — ALLIANCE (contenido nuevo)", () => {
     });
   });
 
+  describe("isEligibleForTreaty — COMMERCIAL/NON_AGGRESSION (contenido nuevo)", () => {
+    it("COMMERCIAL es elegible con ALLY y con NEUTRAL", () => {
+      expect(isEligibleForTreaty(COMMERCIAL_TYPE, "c1", crearPaises([{ relationStatus: "ALLY" }]), [])).toBe(true);
+      expect(isEligibleForTreaty(COMMERCIAL_TYPE, "c1", crearPaises([{ relationStatus: "NEUTRAL" }]), [])).toBe(true);
+    });
+
+    it("COMMERCIAL no es elegible con HOSTILE", () => {
+      expect(isEligibleForTreaty(COMMERCIAL_TYPE, "c1", crearPaises([{ relationStatus: "HOSTILE" }]), [])).toBe(false);
+    });
+
+    it("NON_AGGRESSION es elegible con NEUTRAL y con HOSTILE, no con ALLY", () => {
+      expect(isEligibleForTreaty(NON_AGGRESSION_TYPE, "c1", crearPaises([{ relationStatus: "NEUTRAL" }]), [])).toBe(true);
+      expect(isEligibleForTreaty(NON_AGGRESSION_TYPE, "c1", crearPaises([{ relationStatus: "HOSTILE" }]), [])).toBe(true);
+      expect(isEligibleForTreaty(NON_AGGRESSION_TYPE, "c1", crearPaises([{ relationStatus: "ALLY" }]), [])).toBe(false);
+    });
+
+    it("un tipo desconocido nunca es elegible", () => {
+      expect(isEligibleForTreaty("TIPO_INEXISTENTE", "c1", crearPaises([{ relationStatus: "ALLY" }]), [])).toBe(false);
+    });
+
+    it("no elegible si ya hay uno activo del mismo tipo, pero si de otro tipo distinto", () => {
+      const countries = crearPaises([{ relationStatus: "ALLY" }]);
+      const treaties: TreatyState[] = [{ id: "t1", countryId: "c1", type: COMMERCIAL_TYPE, isActive: true, signedAt: "2024-01-01T00:00:00.000Z" }];
+      expect(isEligibleForTreaty(COMMERCIAL_TYPE, "c1", countries, treaties)).toBe(false);
+      expect(isEligibleForTreaty(ALLIANCE_TYPE, "c1", countries, treaties)).toBe(true);
+    });
+  });
+
   describe("processTreatyProposals", () => {
     it("crea un tratado por cada pais elegible", () => {
       const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }, { relationStatus: "ALLY" }]), treaties: [] });
-      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: ALLIANCE_TYPE }, { countryId: "c2", type: ALLIANCE_TYPE }], (i) => `treaty-${i}`);
       expect(result).toHaveLength(2);
       expect(result[0].type).toBe("ALLIANCE");
       expect(result[0].isActive).toBe(true);
@@ -400,21 +464,34 @@ describe("Tratados — ALLIANCE (contenido nuevo)", () => {
 
     it("ignora silenciosamente propuestas a paises no elegibles", () => {
       const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }, { relationStatus: "HOSTILE" }]), treaties: [] });
-      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: ALLIANCE_TYPE }, { countryId: "c2", type: ALLIANCE_TYPE }], (i) => `treaty-${i}`);
       expect(result).toHaveLength(1);
       expect(result[0].countryId).toBe("c1");
     });
 
     it("no duplica un tratado con el mismo pais propuesto dos veces en la misma lista", () => {
       const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }]), treaties: [] });
-      const result = processTreatyProposals(state, ["c1", "c1"], (i) => `treaty-${i}`);
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: ALLIANCE_TYPE }, { countryId: "c1", type: ALLIANCE_TYPE }], (i) => `treaty-${i}`);
       expect(result).toHaveLength(1);
     });
 
     it("no crea nada si no hay propuestas elegibles", () => {
       const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "NEUTRAL" }, { relationStatus: "HOSTILE" }]), treaties: [] });
-      const result = processTreatyProposals(state, ["c1", "c2"], (i) => `treaty-${i}`);
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: ALLIANCE_TYPE }, { countryId: "c2", type: ALLIANCE_TYPE }], (i) => `treaty-${i}`);
       expect(result).toHaveLength(0);
+    });
+
+    it("ignora un tipo de tratado desconocido", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }]), treaties: [] });
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: "TIPO_INEXISTENTE" }], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(0);
+    });
+
+    it("un mismo pais puede recibir 2 tipos de tratado distintos en el mismo lote", () => {
+      const state = crearEstadoBase({ countries: crearPaises([{ relationStatus: "ALLY" }]), treaties: [] });
+      const result = processTreatyProposals(state, [{ countryId: "c1", type: ALLIANCE_TYPE }, { countryId: "c1", type: COMMERCIAL_TYPE }], (i) => `treaty-${i}`);
+      expect(result).toHaveLength(2);
+      expect(result.map((t) => t.type).sort()).toEqual([ALLIANCE_TYPE, COMMERCIAL_TYPE].sort());
     });
   });
 
@@ -446,6 +523,18 @@ describe("Tratados — ALLIANCE (contenido nuevo)", () => {
       const result = updateTreaties(state, countries);
       expect(result[0].isActive).toBe(true);
     });
+
+    it("rompe un COMMERCIAL si el pais cae a HOSTILE, pero no si sigue en NEUTRAL", () => {
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1", type: COMMERCIAL_TYPE })] });
+      expect(updateTreaties(state, crearPaises([{ relationStatus: "HOSTILE" }]))[0].isActive).toBe(false);
+      expect(updateTreaties(state, crearPaises([{ relationStatus: "NEUTRAL" }]))[0].isActive).toBe(true);
+    });
+
+    it("un NON_AGGRESSION nunca se rompe automaticamente, mejore o empeore la relacion", () => {
+      const state = crearEstadoBase({ treaties: [crearTratado({ countryId: "c1", type: NON_AGGRESSION_TYPE })] });
+      expect(updateTreaties(state, crearPaises([{ relationStatus: "ALLY" }]))[0].isActive).toBe(true);
+      expect(updateTreaties(state, crearPaises([{ relationStatus: "HOSTILE" }]))[0].isActive).toBe(true);
+    });
   });
 
   describe("calculateTreatyGDPBonus", () => {
@@ -472,6 +561,24 @@ describe("Tratados — ALLIANCE (contenido nuevo)", () => {
       const treaties = countries.map((c, i) => crearTratado({ id: `t${i}`, countryId: c.id }));
       const state = crearEstadoBase({ countries, treaties });
       expect(calculateTreatyGDPBonus(state)).toBe(BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP);
+    });
+
+    it("NON_AGGRESSION no aporta ningun bono al PIB", () => {
+      const countries = crearPaises([{ relationStatus: "HOSTILE", economicPower: 90 }]);
+      const state = crearEstadoBase({ countries, treaties: [crearTratado({ countryId: "c1", type: NON_AGGRESSION_TYPE })] });
+      expect(calculateTreatyGDPBonus(state)).toBe(0);
+    });
+
+    it("el cap de ALLIANCE y el de COMMERCIAL son independientes — sumar ambos supera el cap de cualquiera de los dos", async () => {
+      const { BALANCE } = await import("@/lib/balance");
+      const countries = Array.from({ length: 10 }, (_, i) => ({ id: `c${i}`, name: `Pais${i}`, relationStatus: "ALLY" as const, militaryPower: 50, economicPower: 90, isNeighbor: true }));
+      const allianceTreaties = countries.map((c, i) => crearTratado({ id: `ta${i}`, countryId: c.id, type: ALLIANCE_TYPE }));
+      const commercialTreaties = countries.map((c, i) => crearTratado({ id: `tc${i}`, countryId: c.id, type: COMMERCIAL_TYPE }));
+      const state = crearEstadoBase({ countries, treaties: [...allianceTreaties, ...commercialTreaties] });
+      expect(calculateTreatyGDPBonus(state)).toBeCloseTo(
+        BALANCE.TREATY_ALLIANCE_GDP_BONUS_CAP + BALANCE.TREATY_COMMERCIAL_GDP_BONUS_CAP,
+        5,
+      );
     });
   });
 

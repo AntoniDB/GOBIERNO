@@ -38,7 +38,7 @@ export interface GameStore {
   startProgram: (type: string, parameters?: Record<string, unknown>, monthlyCost?: number) => void;
   cancelProgram: (programId: string) => void;
   updateTradeFlowTarget: (tradeFlowId: string, targetVolume: number) => void;
-  proposeTreaty: (countryId: string) => void;
+  proposeTreaty: (countryId: string, type: string) => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -304,18 +304,19 @@ export const useGameStore = create<GameStore>((set, get) => ({
     }));
   },
 
-  // Contenido nuevo (sept 2026): propone un tratado ALLIANCE con un país.
-  // Se acumula en pendingInput.proposeTreaties y se procesa recien al
-  // avanzar el mes (processTreatyProposals, geopolitics.ts) — evita
-  // duplicados si ya se propuso el mismo pais este turno.
-  proposeTreaty: (countryId: string) => {
+  // Contenido nuevo (sept 2026): propone un tratado (ALLIANCE/COMMERCIAL/
+  // NON_AGGRESSION) con un país. Se acumula en pendingInput.proposeTreaties
+  // y se procesa recien al avanzar el mes (processTreatyProposals,
+  // geopolitics.ts) — el dedup es por par (countryId, type), asi un mismo
+  // pais puede recibir propuestas de 2 tipos distintos en el mismo turno.
+  proposeTreaty: (countryId: string, type: string) => {
     set((prev) => {
       const already = prev.pendingInput.proposeTreaties ?? [];
-      if (already.includes(countryId)) return prev;
+      if (already.some((p) => p.countryId === countryId && p.type === type)) return prev;
       return {
         pendingInput: {
           ...prev.pendingInput,
-          proposeTreaties: [...already, countryId],
+          proposeTreaties: [...already, { countryId, type }],
         },
       };
     });
