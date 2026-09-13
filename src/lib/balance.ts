@@ -1619,6 +1619,21 @@ export const BALANCE = {
   SECURITY_POLICE_ACADEMY_DURATION: 15,
   SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION: 0.15,
 
+  // ─── Seguridad — 2da LRD, nacional (2da ronda de profundización, sept 2026) ─
+  // A diferencia de la academia de policía (regional), esta LRD no toma
+  // parametros de región — mismo espíritu que ECONOMY_INDUSTRIAL_PARK_
+  // CONSTRUCTION/MEDICAL_RESEARCH/JUSTICE_JUDICIAL_REFORM (las otras 3 LRD
+  // nacionales del juego). Reforma penitenciaria: inyección directa al
+  // stock de `prison_capacity` (mismo mecanismo que ECONOMY_INDUSTRIAL_PARK_
+  // CONSTRUCTION con industrial_output) — el stock ya se produce mes a mes
+  // via calculatePrisonCapacityProduction (security.ts) y lo consume
+  // Justicia (F3.5); el boost es adicional al flujo normal. 30 puntos es
+  // significativo frente a PRISON_RIOT_CAPACITY_STOCK_THRESHOLD (20): puede
+  // sacar de una vez al pais del umbral de motin carcelario.
+  SECURITY_PRISON_REFORM_COST: 5_000_000,
+  SECURITY_PRISON_REFORM_DURATION: 18,
+  SECURITY_PRISON_REFORM_CAPACITY_BOOST: 30,
+
   /** Educación: universidad — sube infrastructureLevel de una región elegida. */
   EDUCATION_UNIVERSITY_COST: 6_000_000,
   EDUCATION_UNIVERSITY_DURATION: 24,

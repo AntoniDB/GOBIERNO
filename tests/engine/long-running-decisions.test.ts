@@ -7,6 +7,7 @@ import {
   buildIndustrialParkInput,
   buildFreeTradeZoneInput,
   buildPoliceAcademyInput,
+  buildPrisonReformInput,
   buildUniversityInput,
   buildMilitaryBaseInput,
   buildCommunityCenterInput,
@@ -316,6 +317,39 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
       const input = buildPoliceAcademyInput("r1", "Región de Prueba", 50_000_000);
       expect(input.type).toBe("SECURITY_POLICE_ACADEMY_CONSTRUCTION");
       expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  describe("SECURITY_PRISON_REFORM (2da LRD de Seguridad, nacional)", () => {
+    it("agrega SECURITY_PRISON_REFORM_CAPACITY_BOOST al stock existente de prison_capacity", () => {
+      const state = crearEstadoBase({
+        resourceStocks: [{ id: "rs-1", resourceType: "prison_capacity", quantity: 10 }],
+      });
+      const completed = [crearLrd({ type: "SECURITY_PRISON_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      const stock = state.resourceStocks.find((s) => s.resourceType === "prison_capacity")!;
+      expect(stock.quantity).toBe(10 + BALANCE.SECURITY_PRISON_REFORM_CAPACITY_BOOST);
+    });
+
+    it("crea el stock si todavia no existe (partida sin prison_capacity previo)", () => {
+      const state = crearEstadoBase({ resourceStocks: [] });
+      const completed = [crearLrd({ type: "SECURITY_PRISON_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      const stock = state.resourceStocks.find((s) => s.resourceType === "prison_capacity");
+      expect(stock?.quantity).toBe(BALANCE.SECURITY_PRISON_REFORM_CAPACITY_BOOST);
+    });
+
+    it("es nacional — sin regionId, no lanza error aunque no haya regiones", () => {
+      const state = crearEstadoBase({ regions: [], resourceStocks: [] });
+      const completed = [crearLrd({ type: "SECURITY_PRISON_REFORM", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildPrisonReformInput arma el payload correcto", () => {
+      const input = buildPrisonReformInput(50_000_000);
+      expect(input.type).toBe("SECURITY_PRISON_REFORM");
+      expect(input.totalMonths).toBe(BALANCE.SECURITY_PRISON_REFORM_DURATION);
+      expect(input.parameters).toEqual({});
     });
   });
 

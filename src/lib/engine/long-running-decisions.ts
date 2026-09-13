@@ -208,6 +208,21 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     region.accessModifier = Math.max(0, region.accessModifier - BALANCE.SECURITY_POLICE_ACADEMY_ACCESS_REDUCTION);
   },
 
+  SECURITY_PRISON_REFORM: (_lrd, state) => {
+    // Nacional (sin regionId) — inyeccion directa al stock, mismo mecanismo
+    // que ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION con industrial_output.
+    const stock = (state.resourceStocks ?? []).find((s) => s.resourceType === "prison_capacity");
+    if (stock) {
+      stock.quantity += BALANCE.SECURITY_PRISON_REFORM_CAPACITY_BOOST;
+    } else {
+      state.resourceStocks.push({
+        id: `resource-stock-prison_capacity-${state.currentYear}-${state.currentMonth}`,
+        resourceType: "prison_capacity",
+        quantity: BALANCE.SECURITY_PRISON_REFORM_CAPACITY_BOOST,
+      });
+    }
+  },
+
   EDUCATION_UNIVERSITY_CONSTRUCTION: (lrd, state) => {
     const regionId = lrd.parameters.regionId as string;
     if (!regionId) return;
@@ -389,6 +404,27 @@ export function buildPoliceAcademyInput(
     totalMonths: BALANCE.SECURITY_POLICE_ACADEMY_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.SECURITY_POLICE_ACADEMY_COST, population),
     parameters: { regionId },
+  };
+}
+
+/**
+ * Construye la configuracion de LRD de reforma penitenciaria (Seguridad,
+ * 2da ronda). Nacional — sin regionId, mismo patron que
+ * buildIndustrialParkInput (Economía)/buildJudicialReformInput (Justicia).
+ */
+export function buildPrisonReformInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "SECURITY_PRISON_REFORM",
+    name: "Reforma penitenciaria nacional",
+    totalMonths: BALANCE.SECURITY_PRISON_REFORM_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.SECURITY_PRISON_REFORM_COST, population),
+    parameters: {},
   };
 }
 

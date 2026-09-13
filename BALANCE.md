@@ -2278,3 +2278,43 @@ detiene en el mismo error preexistente de siempre. Script exploratorio vía
 `processTurn` real: eligió automáticamente la región con menor
 `infrastructureLevel` del preset y confirmó la subida de 30 a 45 tras
 completarse el LRD.
+
+---
+
+## Contenido nuevo — Seguridad, 2da LRD nacional (sept 2026)
+
+Tercera "2da LRD" de esta racha (tras Justicia y Economía). Seguridad solo
+tenía la academia de policía (regional) — nueva `SECURITY_PRISON_REFORM`,
+nacional:
+
+- Sin `regionId`, mismo patrón que las otras 3 LRD nacionales del juego
+  (`ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION`, `MEDICAL_RESEARCH`,
+  `JUSTICE_JUDICIAL_REFORM`).
+- Al completarse (`SECURITY_PRISON_REFORM_DURATION`=18 meses, costo
+  `SECURITY_PRISON_REFORM_COST`=5M escalado por población), inyecta
+  `SECURITY_PRISON_REFORM_CAPACITY_BOOST`=30 directo al stock de
+  `prison_capacity` — mismo mecanismo de inyección directa (crea el stock
+  si no existe, suma si ya existe) que `ECONOMY_INDUSTRIAL_PARK_
+  CONSTRUCTION` con `industrial_output`.
+- `prison_capacity` ya se produce mes a mes
+  (`calculatePrisonCapacityProduction`, F3.3) y lo consume Justicia desde
+  F3.5 — el boost es adicional al flujo normal de producción/consumo, no
+  lo reemplaza ni lo congela.
+- **Por qué 30 puntos:** significativo frente a
+  `PRISON_RIOT_CAPACITY_STOCK_THRESHOLD` (20) — puede sacar al país del
+  umbral que dispara la crisis `PRISON_RIOT` de un solo golpe.
+- `buildPrisonReformInput(population?)` — helper sin parámetros de región,
+  análogo a `buildIndustrialParkInput`/`buildJudicialReformInput`.
+
+Sin UI propia — consistente con las otras 9 LRD de Fase 4.
+
+Verificación: `npx vitest run` (842→846, 4 tests nuevos, todos verdes),
+`tsc --noEmit` (139, sin cambio), `eslint` limpio, `npm run build` se
+detiene en el mismo error preexistente de siempre. Script exploratorio vía
+`processTurn` real confirmó el stock subiendo tras el LRD, sujeto a la
+dinámica normal de producción/consumo del recurso (no sobrescrito por
+PASO 8).
+
+**Balance restante de la racha de 2das LRD:** Justicia, Economía y
+Seguridad ya tienen LRD regional + nacional. Educación, Defensa,
+Desarrollo Social y Agricultura siguen con solo 1 (regional) cada uno.
