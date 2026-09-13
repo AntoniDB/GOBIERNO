@@ -2,7 +2,8 @@
 // Construye los prompts system/user para que el LLM genere una crónica
 // narrativa en español a partir de los datos estructurados del evento.
 
-import type { EventState, GameState } from "@/lib/engine/types";
+import type { EventState } from "@/lib/engine/types";
+import type { AiGameContext } from "@/lib/ai/types";
 
 const MINISTRY_FOR_EVENT: Record<string, string> = {
   EPIDEMIC: "HEALTH",
@@ -34,7 +35,7 @@ function severityLabel(severity: number): string {
 
 export function buildEventPrompt(
   event: EventState,
-  state: GameState,
+  state: AiGameContext,
 ): { system: string; user: string } {
   const relatedMinistryKey = MINISTRY_FOR_EVENT[event.type];
   const relatedMinistry = relatedMinistryKey

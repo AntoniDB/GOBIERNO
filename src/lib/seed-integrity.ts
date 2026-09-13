@@ -12,6 +12,7 @@
 // (ambos borrados) — mismo catalogo, mismo criterio, pero automatico.
 
 import { prisma } from "@/lib/prisma";
+import type { Prisma, TradeGoodCategory as PrismaTradeGoodCategory } from "@/generated/prisma/client";
 import {
   DISEASE_CATALOG,
   generateTradeGoodsAndFlows,
@@ -129,7 +130,7 @@ async function seedDiseases(gameId: string): Promise<void> {
         hasVaccine: d.hasVaccine,
         preventionSensitivity: d.preventionSensitivity,
         monthlyCostPerPatient: d.monthlyCostPerPatient,
-        classAffinity: d.classAffinity as Record<string, unknown>,
+        classAffinity: d.classAffinity as unknown as Prisma.InputJsonValue,
       },
     });
     await prisma.diseasePrevalence.create({
@@ -258,7 +259,12 @@ async function seedTradeGoods(gameId: string, population: number): Promise<void>
   const tradeGoodIdByKey = new Map<string, string>();
 
   for (const g of goods) {
-    const created = await prisma.tradeGood.create({ data: { gameId, ...g } });
+    // g.category es `string` en TradeGoodSeed (game-factory.ts), pero la
+    // columna de Prisma es el enum TradeGoodCategory — mismo cast que ya usa
+    // game.ts/turn.ts al leer en la direccion inversa.
+    const created = await prisma.tradeGood.create({
+      data: { gameId, ...g, category: g.category as PrismaTradeGoodCategory },
+    });
     tradeGoodIdByKey.set(g.key, created.id);
   }
 

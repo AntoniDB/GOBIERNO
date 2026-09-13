@@ -73,7 +73,7 @@ costo sin escalar); los 330 tests restantes pasaron sin modificarse.
 
 ---
 
-## 5. `npm run build` falla — el type-check de la app lleva roto varias sesiones
+## 5. `npm run build` falla — el type-check de la app lleva roto varias sesiones — ✅ RESUELTO (sept 2026)
 
 **Descripción:** `npm run build` (Next.js + `tsc`) no compila. Se descubrió
 al verificar F0.1, pero **no está relacionado con el escalado de costos** —
@@ -102,15 +102,20 @@ baseline", pero nadie investigó QUÉ eran esos errores hasta la auditoría de
 documentación de sept 2026 (#6/#7/#8) — el conteo por sí solo escondía que
 la mayoría no eran del mismo tipo de bug ni estaban en el mismo lugar.
 
-**Estado actual (post-auditoría, sept 2026):** `npm run build` sigue sin
-compilar — ya no en `fin/page.tsx` (resuelto), ahora se detiene en
-`app/actions/advisor.ts:173` (ver #7). El baseline de `tsc --noEmit` bajó de
-139 a 101 (ver #6/#7/#8 para el desglose completo). Seguir rastreando este
-número en cada fase; **101 es el nuevo baseline**, no 139.
+**Estado final (sept 2026):** `npm run build` **compila limpio, exit code
+0** — confirmado dos veces seguidas para descartar un fluke. El camino fue
+`fin/page.tsx` → `advisor.ts` → `ai.ts` → `seed-integrity.ts`, cada uno
+resuelto de raíz en la misma auditoría (ver #6, #7, y los 2 casts de JSON
+de Prisma que se arreglaron de paso al cerrar #7). El baseline de
+`tsc --noEmit` bajó de 139 a **95** — y los 95 restantes están **100% en
+archivos de test** (ver #8), cero en `src/`. Seguir rastreando este número
+en cada fase; **95 es el nuevo baseline**, no 139 ni 101.
 
 **Recomendación:** correr `npm run build` (no solo `vitest run`) antes de
-cerrar cualquier sesión futura. Los errores restantes ya están catalogados
-por causa raíz en #7 y #8 — no hace falta re-investigar desde cero.
+cerrar cualquier sesión futura — ya compila limpio, así que cualquier
+regresión futura se detecta de inmediato. Los 95 errores restantes son
+puramente de fixtures de test (#8), catalogados y sin afectar la ejecución
+real.
 
 ---
 
@@ -164,43 +169,60 @@ el type-check de programa completo). `eslint` sin advertencias nuevas
 
 ---
 
-## 7. `advisor.ts`/`ai.ts` construyen un `GameState` incompleto — ⚠️ PENDIENTE, catalogado (sept 2026)
+## 7. `advisor.ts`/`ai.ts` construían un `GameState` incompleto — ✅ RESUELTO (sept 2026)
 
-**Descripción:** `loadGameStateWithSnapshot` (`advisor.ts`) y su
-equivalente en `ai.ts` declaran devolver `Promise<GameState | null>`, pero
-el objeto que construyen solo tiene los ~20 campos que existían cuando se
-escribieron — les faltan `programs`, `resourceStocks`, `regions`,
+**Descripción original:** `loadGameStateWithSnapshot` (`advisor.ts`) y su
+equivalente en `ai.ts` declaraban devolver `Promise<GameState | null>`, pero
+el objeto que construían solo tenía los ~20 campos que existían cuando se
+escribieron — les faltaban `programs`, `resourceStocks`, `regions`,
 `diseases`, `diseasePrevalences`, `countries`, `treaties`,
-`populationSegments` y ~15 más (todo lo agregado en Fase 3-5). Es el error
-que hoy detiene `npm run build` (`advisor.ts:173`/`ai.ts:77`).
+`populationSegments` y ~15 más (todo lo agregado en Fase 3-5).
 
-**Por qué no se corrigió en la auditoría de sept 2026:** a diferencia de
-#6 (agregar un campo faltante a una interfaz), esto requiere una decisión
-de diseño real: ¿completar el literal con ~22 defaults razonables
-(mecánico pero tedioso, riesgo de valores mal elegidos para IA), o crear un
-tipo `AdvisorContext`/`Partial<GameState>` dedicado a lo que
-`buildAdvisorPrompt` realmente lee (más correcto, pero requiere auditar
-qué campos usa el prompt)? Ninguna opción es una línea de código — se deja
-para una sesión dedicada.
+**Decisión tomada (la opción "correcta", no la mecánica):** en vez de
+completar el literal con ~22 defaults arbitrarios, se auditó qué campos
+leen realmente `buildAdvisorPrompt` y `buildEventPrompt` (los únicos 2
+consumidores) — 23 campos, ninguno de los ~22 que faltaban. Se creó
+`AiGameContext` (`src/lib/ai/types.ts`), un `Pick<GameState, ...>` con
+exactamente esos 23 campos, y se cambiaron las firmas de
+`loadGameStateWithSnapshot`/`loadGameStateForPrompt`/`buildAdvisorPrompt`/
+`buildEventPrompt`/`fillIndicatorsFromSnapshot` de `GameState` a
+`AiGameContext`. Efecto colateral positivo: destapó que `advisor.ts`
+consultaba y mapeaba `senators` de Prisma sin usarlos nunca (ni en el
+prompt ni en el valor devuelto) — eliminado, una consulta menos por cada
+llamada al asesor.
 
-**Impacto real:** bajo. El asesor de IA (`consultAdvisor`) sigue
-funcionando en runtime (JS no aplica los tipos), y `npx vitest run` no lo
-ejercita end-to-end. El único costo es que `npm run build` no compila.
+**De paso, reemplazó 2 tipos muertos:** `EventContext`/`CoverageContext`
+(`lib/ai/types.ts`) estaban declarados desde antes pero ninguna función
+real los usaba (`buildEventPrompt`/`buildCoveragePrompt` siempre tomaron
+`GameState`/parámetros sueltos, no esos tipos) — eliminados al agregar
+`AiGameContext` en su lugar.
 
-**Archivos:** `src/app/actions/advisor.ts:173`, `src/app/actions/ai.ts:77`,
-más `advisor.ts:196` (cast de `RegimeMetricsState` desde JSON de Prisma —
-misma familia de fricción "JSON de Prisma vs interfaz tipada" que los 2
-errores de `src/lib/seed-integrity.ts:132,261`, no investigados a fondo en
-esta auditoría por ser de bajo impacto: `seed-integrity.ts` sigue
-funcionando en runtime, solo falla el type-check).
+**También resuelto de paso (misma familia — JSON de Prisma vs interfaz
+tipada):** los 2 errores de `src/lib/seed-integrity.ts` (`classAffinity`
+necesitaba `Prisma.InputJsonValue` en vez de `Record<string, unknown>`;
+`category` de `TradeGood` necesitaba el enum `TradeGoodCategory` de Prisma,
+no el `string` de `TradeGoodSeed` — mismo cast que ya usan `game.ts`/
+`turn.ts` en la dirección inversa) y el cast de `RegimeMetricsState` desde
+JSON en `advisor.ts` (`as unknown as AiGameContext["regimeMetrics"]`).
+
+**Resultado: `npm run build` compila limpio (exit code 0)** — ver #5.
+
+**Archivos:** `src/lib/ai/types.ts` (`AiGameContext` nuevo),
+`src/lib/ai/prompts/{advisor,events}.ts`, `src/app/actions/{advisor,ai}.ts`,
+`src/lib/seed-integrity.ts`.
+
+**Verificación:** `tsc --noEmit` bajó de 101 a 95 (todos los que quedan son
+de test, ver #8). `npx vitest run` 850/850 sin cambios. `eslint` limpio en
+los 6 archivos tocados (sin advertencias, ni siquiera preexistentes).
 
 ---
 
 ## 8. Fixtures de tests desactualizados frente a `MinistryState`/`OfficialState` — ⚠️ PENDIENTE, catalogado (sept 2026)
 
-**Descripción:** ~95 de los 101 errores restantes de `tsc --noEmit` están
-en **archivos de test** (`tests/engine/*.test.ts`, `tests/ai/*.test.ts` —
-24 archivos, `game-over.test.ts` con 17 es el peor caso), todos con la
+**Descripción:** los 95 errores restantes de `tsc --noEmit` (100% del
+baseline actual — ver #5/#7) están en **archivos de test**
+(`tests/engine/*.test.ts`, `tests/ai/*.test.ts` — 24 archivos,
+`game-over.test.ts` con 17 es el peor caso), todos con la
 MISMA causa raíz que #6 pero en fixtures de test en vez de código de
 producción: los helpers `crearMinisterio()`/`crearOficial()` (con distintos
 nombres según el archivo) se escribieron antes de que `MinistryState`
@@ -235,16 +257,17 @@ auto-documentada inline, pero invisible en cualquier doc de nivel proyecto
 hasta ahora (ni `AGENTS.md` ni este archivo la mencionaban). El motor
 (`src/lib/engine/*`) sí está completamente tipado.
 
-**Por qué importa documentarlo:** el conteo de `tsc --noEmit` (101, ver
+**Por qué importa documentarlo:** el conteo de `tsc --noEmit` (95, ver
 #5/#6/#7/#8) **no incluye ningún error de estos 5 archivos** — están
 completamente fuera del type-check. `advisor.ts`/`ai.ts` (mismo directorio,
 también mapean Prisma → tipos planos) deliberadamente NO tienen
-`@ts-nocheck` y sí drift real detectado (#7) — la ausencia de `@ts-nocheck`
-ahí parece ser un olvido de aplicar el mismo criterio, no una decisión de
-mantenerlos estrictos a propósito (no hay comentario que lo diga). No se
-resolvió en esta auditoría (retirar `@ts-nocheck` de 5 archivos centrales
-probablemente destaparía una cantidad grande de errores nuevos, del mismo
-tipo que #6-#8 pero nunca antes contados).
+`@ts-nocheck` — y de hecho SÍ se mantuvieron estrictos a propósito: el
+drift que tenían (#7) se corrigió en vez de silenciarse, confirmando que
+la ausencia de `@ts-nocheck` ahí es intencional, no un olvido. No se
+resolvió en esta auditoría retirar `@ts-nocheck` de los 5 archivos
+centrales (probablemente destaparía una cantidad grande de errores nuevos,
+del mismo tipo que #6-#8 pero nunca antes contados) — sigue siendo una
+decisión de diseño válida, ahora solo documentada.
 
 **Acción tomada:** ninguna en el código — se agregó una referencia en
 `AGENTS.md` (sección "Documentos complementarios") señalando que la capa

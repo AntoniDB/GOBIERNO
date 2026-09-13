@@ -2,7 +2,8 @@
 // Serializa el GameState completo y el TurnInput en un prompt estructurado
 // para que el LLM genere un informe de asesoría gubernamental.
 
-import type { GameState, TurnInput } from "@/lib/engine/types";
+import type { TurnInput } from "@/lib/engine/types";
+import type { AiGameContext } from "@/lib/ai/types";
 import { BALANCE } from "@/lib/balance";
 
 function fmt(value: unknown, decimals = 1): string {
@@ -55,7 +56,7 @@ const REGIME_LABELS: Record<string, string> = {
   militarySubordination: "Subordinación militar",
 };
 
-function regimeTypeFromMetrics(m: GameState["regimeMetrics"]): string {
+function regimeTypeFromMetrics(m: AiGameContext["regimeMetrics"]): string {
   const avg =
     (m.powerConcentration +
       m.pressFreedom +
@@ -75,7 +76,7 @@ function regimeTypeFromMetrics(m: GameState["regimeMetrics"]): string {
 
 function serializePendingInput(
   input: TurnInput,
-  state: GameState,
+  state: AiGameContext,
 ): string {
   const lines: string[] = [];
   let hasAny = false;
@@ -184,7 +185,7 @@ function serializePendingInput(
 }
 
 export function buildAdvisorPrompt(
-  state: GameState,
+  state: AiGameContext,
   pendingInput: TurnInput,
 ): { system: string; user: string } {
   const regimeType = regimeTypeFromMetrics(state.regimeMetrics);

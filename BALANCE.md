@@ -2489,3 +2489,44 @@ Verificación: `npx vitest run` (850/850 sin cambios en todo el proceso),
 `eslint` en cada archivo tocado sin advertencias nuevas (confirmado con
 `git stash`), `npm run build` avanza más lejos que antes (nuevo punto de
 falla real, no el mismo de siempre).
+
+---
+
+## Continuación de la auditoría — `npm run build` compila limpio (sept 2026)
+
+A pedido de Antonio ("sigue con known_issues"): se resolvió KNOWN_ISSUES.md
+#7 (`advisor.ts`/`ai.ts` con `GameState` incompleto), eligiendo la opción
+"correcta" que la auditoría había dejado planteada en vez de la mecánica.
+
+**`AiGameContext` (`src/lib/ai/types.ts`):** se auditó exactamente qué
+campos leen `buildAdvisorPrompt`/`buildEventPrompt` (los únicos 2
+consumidores reales) — 23 campos, ninguno de los ~22 que le faltaban al
+literal. `Pick<GameState, esos 23>` reemplaza la declaración incorrecta de
+`Promise<GameState | null>` en `loadGameStateWithSnapshot`/
+`loadGameStateForPrompt`. Efecto colateral: destapó que `advisor.ts`
+consultaba y mapeaba `senators` de Prisma sin usarlos nunca — eliminado
+(una query menos por llamada al asesor). También reemplazó 2 tipos muertos
+(`EventContext`/`CoverageContext`, declarados desde antes pero ninguna
+función real los usaba).
+
+**De paso, mismo viaje de "Prisma JSON vs interfaz tipada":** se
+resolvieron los 2 casts de `seed-integrity.ts` que la auditoría había
+dejado sin investigar por bajo impacto (`classAffinity` necesitaba
+`Prisma.InputJsonValue`; `category` de `TradeGood` necesitaba el enum
+`TradeGoodCategory` de Prisma, no el `string` de `TradeGoodSeed` —
+mismo cast que ya usan `game.ts`/`turn.ts` en la dirección inversa) y el
+cast de `RegimeMetricsState` en `advisor.ts` (`as unknown as
+AiGameContext["regimeMetrics"]`).
+
+**Resultado — hito de la sesión:** con estos 3 archivos resueltos, la
+cadena de fallos de `npm run build` (que venía de `fin/page.tsx` →
+`advisor.ts` → `ai.ts` → `seed-integrity.ts`) se agotó — **`npm run build`
+compila limpio, exit code 0, confirmado dos veces**. Es la primera vez
+documentada que esto pasa en todo el proyecto (KNOWN_ISSUES.md #5 llevaba
+"varias sesiones" roto). `tsc --noEmit` bajó de 101 a **95**, y los 95
+restantes están el 100% en archivos de test (`KNOWN_ISSUES.md` #8) — cero
+en `src/`. Nuevo baseline a rastrear: **95**.
+
+Verificación: `npx vitest run` (850/850 sin cambios), `eslint` limpio en
+los 6 archivos tocados (ni una sola advertencia, ni siquiera preexistente),
+`npm run build` exit code 0 verificado dos veces seguidas.
