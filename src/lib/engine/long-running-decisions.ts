@@ -239,6 +239,16 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     region.accessModifier = Math.max(0, region.accessModifier - BALANCE.DEFENSE_MILITARY_BASE_ACCESS_REDUCTION);
   },
 
+  DEFENSE_CIVILIAN_CONTROL_REFORM: (_lrd, state) => {
+    // Nacional (sin regionId) — mismo argumento de seguridad que
+    // JUSTICE_JUDICIAL_REFORM: militarySubordination se acumula por deltas
+    // (regime.ts), no se recalcula desde cero.
+    state.regimeMetrics.militarySubordination = Math.min(
+      100,
+      state.regimeMetrics.militarySubordination + BALANCE.DEFENSE_CIVILIAN_CONTROL_REFORM_SUBORDINATION_BOOST,
+    );
+  },
+
   SOCIAL_COMMUNITY_CENTER_CONSTRUCTION: (lrd, state) => {
     const regionId = lrd.parameters.regionId as string;
     if (!regionId) return;
@@ -467,6 +477,27 @@ export function buildMilitaryBaseInput(
     totalMonths: BALANCE.DEFENSE_MILITARY_BASE_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.DEFENSE_MILITARY_BASE_COST, population),
     parameters: { regionId },
+  };
+}
+
+/**
+ * Construye la configuracion de LRD de reforma de control civil (Defensa,
+ * 2da ronda). Nacional — sin regionId, mismo patron que
+ * buildJudicialReformInput (Justicia).
+ */
+export function buildCivilianControlReformInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "DEFENSE_CIVILIAN_CONTROL_REFORM",
+    name: "Reforma de control civil sobre las fuerzas armadas",
+    totalMonths: BALANCE.DEFENSE_CIVILIAN_CONTROL_REFORM_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.DEFENSE_CIVILIAN_CONTROL_REFORM_COST, population),
+    parameters: {},
   };
 }
 

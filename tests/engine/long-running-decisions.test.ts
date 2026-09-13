@@ -10,6 +10,7 @@ import {
   buildPrisonReformInput,
   buildUniversityInput,
   buildMilitaryBaseInput,
+  buildCivilianControlReformInput,
   buildCommunityCenterInput,
   buildCourthouseInput,
   buildIrrigationSystemInput,
@@ -401,6 +402,40 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
       const input = buildMilitaryBaseInput("r1", "Región de Prueba", 50_000_000);
       expect(input.type).toBe("DEFENSE_MILITARY_BASE_CONSTRUCTION");
       expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  describe("DEFENSE_CIVILIAN_CONTROL_REFORM (2da LRD de Defensa, nacional)", () => {
+    it("suma el bono a regimeMetrics.militarySubordination", () => {
+      const state = crearEstadoBase();
+      const completed = [crearLrd({ type: "DEFENSE_CIVILIAN_CONTROL_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regimeMetrics.militarySubordination).toBe(85 + BALANCE.DEFENSE_CIVILIAN_CONTROL_REFORM_SUBORDINATION_BOOST);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({
+        regimeMetrics: {
+          powerConcentration: 30, pressFreedom: 80, judicialIndependence: 80,
+          politicalPluralism: 80, civilLiberties: 80, transparency: 75, militarySubordination: 95,
+        },
+      });
+      const completed = [crearLrd({ type: "DEFENSE_CIVILIAN_CONTROL_REFORM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regimeMetrics.militarySubordination).toBeLessThanOrEqual(100);
+    });
+
+    it("es nacional — sin regionId, no lanza error aunque no haya regiones", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "DEFENSE_CIVILIAN_CONTROL_REFORM", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildCivilianControlReformInput arma el payload correcto", () => {
+      const input = buildCivilianControlReformInput(50_000_000);
+      expect(input.type).toBe("DEFENSE_CIVILIAN_CONTROL_REFORM");
+      expect(input.totalMonths).toBe(BALANCE.DEFENSE_CIVILIAN_CONTROL_REFORM_DURATION);
+      expect(input.parameters).toEqual({});
     });
   });
 

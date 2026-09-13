@@ -2318,3 +2318,53 @@ PASO 8).
 **Balance restante de la racha de 2das LRD:** Justicia, Economía y
 Seguridad ya tienen LRD regional + nacional. Educación, Defensa,
 Desarrollo Social y Agricultura siguen con solo 1 (regional) cada uno.
+
+---
+
+## Contenido nuevo — Defensa, 2da LRD nacional (sept 2026)
+
+Cuarta "2da LRD" de esta racha (tras Justicia, Economía y Seguridad).
+Defensa solo tenía la base militar (regional) — nueva
+`DEFENSE_CIVILIAN_CONTROL_REFORM`, nacional:
+
+- Sin `regionId`, mismo patrón que las otras LRD nacionales del juego.
+- Al completarse (`DEFENSE_CIVILIAN_CONTROL_REFORM_DURATION`=20 meses,
+  costo `DEFENSE_CIVILIAN_CONTROL_REFORM_COST`=6M escalado por
+  población), suma `DEFENSE_CIVILIAN_CONTROL_REFORM_SUBORDINATION_BOOST`=8
+  puntos únicos y permanentes a `regimeMetrics.militarySubordination` —
+  **el equivalente exacto de Defensa a `judicialIndependence` de
+  Justicia**: ambos son campos de `regimeMetrics` (delta-acumulantes,
+  seguros de mutar directo por el mismo argumento que
+  `JUSTICE_JUDICIAL_REFORM`).
+- **Por qué es un efecto real, no cosmético:** `militarySubordination` ya
+  pesa en `COUP_MILITARY_SUBORDINATION_WEIGHT` (riesgo de golpe,
+  `game-over.ts`) y en el umbral de la crisis `GENERAL_DEFECTION_
+  SUBORDINATION_THRESHOLD` (`defense.ts`).
+- Boost calibrado simétrico a `GENERAL_DEFECTION_SUBORDINATION_PENALTY`
+  (-4) — mismo criterio de calibración que `JUSTICE_JUDICIAL_REFORM_
+  INDEPENDENCE_BOOST` (+8) vs `IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_
+  PENALTY` (-4).
+- `buildCivilianControlReformInput(population?)` — helper análogo a
+  `buildJudicialReformInput`.
+
+**Decisión de diseño descartada, documentada:** se evaluó dar a Defensa
+una LRD de inyección al stock `soldiers` (mismo mecanismo que
+`industrial_output`/`prison_capacity`), pero su escala de producción/
+demanda real (10.000-50.000+ por mes, verificado con un script
+exploratorio) hace que un boost del mismo orden de magnitud que las otras
+LRD de stock (decenas/miles) sea completamente negligible frente al flujo
+mensual — se optó por el mecanismo de `regimeMetrics` en su lugar, igual
+que Justicia.
+
+Sin UI propia — consistente con las otras 10 LRD de Fase 4.
+
+Verificación: `npx vitest run` (846→850, 4 tests nuevos, todos verdes),
+`tsc --noEmit` (139, sin cambio), `eslint` limpio, `npm run build` se
+detiene en el mismo error preexistente de siempre. Script exploratorio vía
+`processTurn` real: `militarySubordination` pasó de 55 a 67.5 tras los 20
+meses (incluye el bono +8 más drift ambiental normal del resto del
+período).
+
+**Balance final de la racha de 2das LRD:** Justicia, Economía, Seguridad
+y Defensa ya tienen LRD regional + nacional. Educación, Desarrollo Social
+y Agricultura siguen con solo 1 (regional) cada uno.

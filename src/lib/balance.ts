@@ -1644,6 +1644,23 @@ export const BALANCE = {
   DEFENSE_MILITARY_BASE_DURATION: 18,
   DEFENSE_MILITARY_BASE_ACCESS_REDUCTION: 0.15,
 
+  // ─── Defensa — 2da LRD, nacional (2da ronda de profundización, sept 2026) ──
+  // A diferencia de la base militar (regional), esta LRD no toma parametros
+  // de región — mismo espíritu que las otras LRD nacionales del juego.
+  // Reforma de control civil: suma un bono UNICO y permanente a
+  // regimeMetrics.militarySubordination — mismo argumento de seguridad que
+  // JUSTICE_JUDICIAL_REFORM (calculateRegimeMetrics acumula deltas sobre el
+  // valor existente, no lo recalcula desde cero). militarySubordination es
+  // el equivalente de Defensa a judicialIndependence de Justicia: pesa en
+  // COUP_MILITARY_SUBORDINATION_WEIGHT (game-over.ts) y en el umbral de
+  // GENERAL_DEFECTION_SUBORDINATION_THRESHOLD (defense.ts). Boost de +8,
+  // simetrico a GENERAL_DEFECTION_SUBORDINATION_PENALTY (-4) con el doble
+  // de magnitud, igual criterio que JUSTICE_JUDICIAL_REFORM_INDEPENDENCE_
+  // BOOST (+8) vs IMPUNITY_SCANDAL_JUDICIAL_INDEPENDENCE_PENALTY (-4).
+  DEFENSE_CIVILIAN_CONTROL_REFORM_COST: 6_000_000,
+  DEFENSE_CIVILIAN_CONTROL_REFORM_DURATION: 20,
+  DEFENSE_CIVILIAN_CONTROL_REFORM_SUBORDINATION_BOOST: 8,
+
   /** Desarrollo Social: centro comunitario — reduce povertyModifier de una región elegida. */
   SOCIAL_COMMUNITY_CENTER_COST: 3_500_000,
   SOCIAL_COMMUNITY_CENTER_DURATION: 12,
