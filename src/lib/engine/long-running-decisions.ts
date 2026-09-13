@@ -189,6 +189,17 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     }
   },
 
+  ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION: (lrd, state) => {
+    const regionId = lrd.parameters.regionId as string;
+    if (!regionId) return;
+    const region = state.regions.find((r) => r.id === regionId);
+    if (!region) return;
+    // Mismo campo que EDUCATION_UNIVERSITY_CONSTRUCTION/AGRICULTURE_IRRIGATION_
+    // SYSTEM_CONSTRUCTION (infrastructureLevel) — alimenta directamente
+    // calculateRegionalDispersionPenalty (Economía Capa A, F4.1).
+    region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.ECONOMY_FREE_TRADE_ZONE_INFRA_BOOST);
+  },
+
   SECURITY_POLICE_ACADEMY_CONSTRUCTION: (lrd, state) => {
     const regionId = lrd.parameters.regionId as string;
     if (!regionId) return;
@@ -333,6 +344,30 @@ export function buildIndustrialParkInput(population?: number): {
     totalMonths: BALANCE.ECONOMY_INDUSTRIAL_PARK_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.ECONOMY_INDUSTRIAL_PARK_COST, population),
     parameters: {},
+  };
+}
+
+/**
+ * Construye la configuracion de LRD de zona franca (Economía, 2da ronda) —
+ * regional, a diferencia del parque industrial (nacional).
+ */
+export function buildFreeTradeZoneInput(
+  regionId: string,
+  regionName: string,
+  population?: number,
+): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION",
+    name: `Zona franca — ${regionName}`,
+    totalMonths: BALANCE.ECONOMY_FREE_TRADE_ZONE_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.ECONOMY_FREE_TRADE_ZONE_COST, population),
+    parameters: { regionId },
   };
 }
 

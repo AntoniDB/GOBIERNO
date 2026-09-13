@@ -2234,3 +2234,47 @@ turno, confirmó las notificaciones correctas, un bono de PIB no-cero, y
 `hostileShare` efectivo cayendo de 0.20 a 0.00 tras el pacto (el crudo se
 mantuvo en 0.20 — la relación real no cambió, solo el efecto sobre la
 crisis).
+
+---
+
+## Contenido nuevo — Economía, 2da LRD regional (sept 2026)
+
+Segunda "2da ronda" de profundización, esta vez sobre Economía. Era la
+única de los 7 ministerios de Fase 4 con la asimetría **inversa** a la que
+tenía Justicia antes de su 2da LRD: solo tenía una LRD **nacional** (el
+parque industrial, F4.3) y ninguna **regional** — los otros 5 (Seguridad,
+Educación, Defensa, Desarrollo Social, Agricultura) solo tienen regional;
+Justicia y Salud ya tienen ambas. Nueva LRD
+`ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION` (Zona Franca):
+
+- Regional (toma `regionId`, mismo patrón que
+  `COURTHOUSE_CONSTRUCTION`/`EDUCATION_UNIVERSITY_CONSTRUCTION`).
+- Al completarse (`ECONOMY_FREE_TRADE_ZONE_DURATION`=16 meses, costo
+  `ECONOMY_FREE_TRADE_ZONE_COST`=5.5M escalado por población), sube
+  `infrastructureLevel` de la región elegida en
+  `ECONOMY_FREE_TRADE_ZONE_INFRA_BOOST`=15 puntos — mismo campo
+  directamente mutable que ya usan Educación/Agricultura (reutilización
+  deliberada, no una LRD "menos original": el campo es genérico de
+  `Region` desde F1.4).
+- **Por qué este campo:** alimenta directamente
+  `calculateRegionalDispersionPenalty` (Economía Capa A, F4.1) — subir la
+  infraestructura de la región más rezagada reduce la desviación estándar
+  ponderada por población entre regiones, y por tanto la penalización al
+  PIB (o el bono, si la dispersión ya era baja).
+- `buildFreeTradeZoneInput(regionId, regionName, population?)` — helper
+  análogo a `buildCourthouseInput`/`buildUniversityInput`.
+
+Con esto, **Economía y Justicia quedan como los únicos 2 ministerios de
+Fase 4 con LRD regional Y nacional a la vez** (paridad con el patrón de
+Salud, que fue el primero en tener ambas — hospital regional +
+investigación médica nacional).
+
+Sin UI propia — consistente con las otras 8 LRD de Fase 4 (todas
+engine-only por ahora).
+
+Verificación: `npx vitest run` (838→842, 4 tests nuevos, todos verdes),
+`tsc --noEmit` (139, sin cambio), `eslint` limpio, `npm run build` se
+detiene en el mismo error preexistente de siempre. Script exploratorio vía
+`processTurn` real: eligió automáticamente la región con menor
+`infrastructureLevel` del preset y confirmó la subida de 30 a 45 tras
+completarse el LRD.

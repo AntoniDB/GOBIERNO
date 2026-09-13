@@ -5,6 +5,7 @@ import {
   createNewDecisions,
   applyDecisionEffects,
   buildIndustrialParkInput,
+  buildFreeTradeZoneInput,
   buildPoliceAcademyInput,
   buildUniversityInput,
   buildMilitaryBaseInput,
@@ -247,6 +248,41 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
       const input = buildIndustrialParkInput(50_000_000);
       expect(input.type).toBe("ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION");
       expect(input.totalMonths).toBe(BALANCE.ECONOMY_INDUSTRIAL_PARK_DURATION);
+    });
+  });
+
+  describe("ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION (2da LRD de Economía, regional)", () => {
+    it("sube infrastructureLevel de la region elegida", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 40 })] });
+      const completed = [
+        crearLrd({ type: "ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.ECONOMY_FREE_TRADE_ZONE_INFRA_BOOST);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 95 })] });
+      const completed = [
+        crearLrd({ type: "ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "r1" } }),
+      ];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBeLessThanOrEqual(100);
+    });
+
+    it("region inexistente no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [
+        crearLrd({ type: "ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION", status: "COMPLETED", parameters: { regionId: "no-existe" } }),
+      ];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildFreeTradeZoneInput arma el payload correcto", () => {
+      const input = buildFreeTradeZoneInput("r1", "Región de Prueba", 50_000_000);
+      expect(input.type).toBe("ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION");
+      expect(input.totalMonths).toBe(BALANCE.ECONOMY_FREE_TRADE_ZONE_DURATION);
+      expect(input.parameters).toEqual({ regionId: "r1" });
     });
   });
 

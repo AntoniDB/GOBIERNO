@@ -1600,6 +1600,20 @@ export const BALANCE = {
   ECONOMY_INDUSTRIAL_PARK_DURATION: 18,
   ECONOMY_INDUSTRIAL_PARK_OUTPUT_BOOST: 3000,
 
+  // ─── Economía — 2da LRD, regional (2da ronda de profundización, sept 2026) ─
+  // A diferencia del parque industrial (nacional), Economía no tenía ninguna
+  // LRD regional — la única de las 7 en esa situación (los otros 5 solo
+  // tienen LRD regional; Justicia y Salud ya tienen ambas). Zona franca:
+  // sube infrastructureLevel de una región elegida, mismo campo que
+  // EDUCATION_UNIVERSITY_CONSTRUCTION/AGRICULTURE_IRRIGATION_SYSTEM_
+  // CONSTRUCTION — alimenta directamente calculateRegionalDispersionPenalty
+  // (Economía Capa A, F4.1): subir la infraestructura de la región más
+  // rezagada reduce la desviación estándar regional y por tanto la
+  // penalización al PIB.
+  ECONOMY_FREE_TRADE_ZONE_COST: 5_500_000,
+  ECONOMY_FREE_TRADE_ZONE_DURATION: 16,
+  ECONOMY_FREE_TRADE_ZONE_INFRA_BOOST: 15,
+
   /** Seguridad: academia de policía — reduce accessModifier de una región elegida. */
   SECURITY_POLICE_ACADEMY_COST: 4_000_000,
   SECURITY_POLICE_ACADEMY_DURATION: 15,
