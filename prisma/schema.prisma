@@ -136,6 +136,8 @@ enum EventType {
   INFRASTRUCTURE_COLLAPSE
   BLACKOUT_CRISIS
   DIPLOMATIC_ISOLATION
+  LABOR_STRIKE_WAVE
+  INFORMALITY_SURGE
 }
 
 enum TradeGoodCategory {
@@ -205,6 +207,9 @@ enum ProgramType {
   RURAL_ELECTRIFICATION_PROGRAM
   BROADBAND_EXPANSION_PROGRAM
   INFRASTRUCTURE_MAINTENANCE_PROGRAM
+  FORMALIZATION_INCENTIVE_PROGRAM
+  UNEMPLOYMENT_INSURANCE_PROGRAM
+  VOCATIONAL_TRAINING_PROGRAM
 }
 
 enum ProgramStatus {
@@ -276,6 +281,7 @@ model Game {
   justiceCaseloads JusticeCaseload[]
   agricultureSectors AgricultureSector[]
   socialProgramCoverages SocialProgramCoverage[]
+  laborSegments LaborSegment[]
 
   @@index([userId])
   @@index([status])
@@ -675,6 +681,29 @@ model EducationLevel {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, level])
+  @@index([gameId])
+}
+
+// ─── Catálogo del mercado laboral (Trabajo — núcleo común, sept 2026) ────────
+// Sustituye al `unemploymentRate` agregado (solo capacitacion/regulacion via
+// wrapper) por un desglose real en 2 segmentos — excepcion de 2 categorias,
+// mismo criterio que AgricultureSector (F3.6): el ministerio solo tiene 2
+// sub-decisiones reales (regulacionLaboral/inversionCapacitacion), no 3.
+model LaborSegment {
+  id      String @id @default(uuid())
+  gameId  String
+  /// "FORMAL" | "INFORMAL"
+  segment String
+  /// % de la fuerza laboral empleada en este segmento (FORMAL+INFORMAL=100)
+  share   Float  @default(60)
+  /// Cobertura de proteccion social (seguro, aportes, indemnizacion) 0-100
+  protectionCoverage Float @default(50)
+  /// Productividad 0-100: f(eficiencia del ministerio, capacitacion, escasez de instructores)
+  productivity Float @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, segment])
   @@index([gameId])
 }
 

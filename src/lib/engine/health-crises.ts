@@ -20,6 +20,7 @@ import { SOCIAL_DEVELOPMENT_CRISIS_DETECTORS } from "./social-development";
 import { INFRASTRUCTURE_CRISIS_DETECTORS } from "./infrastructure";
 import { GEOPOLITICS_CRISIS_DETECTORS } from "./geopolitics";
 import { ENVIRONMENT_CRISIS_DETECTORS } from "./environment";
+import { LABOR_CRISIS_DETECTORS } from "./labor";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -558,4 +559,5 @@ export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   // Object.values(CRISIS_DETECTORS), ignora las claves.
   GEOPOLITICS: GEOPOLITICS_CRISIS_DETECTORS,
   ENVIRONMENT: ENVIRONMENT_CRISIS_DETECTORS,
+  LABOR: LABOR_CRISIS_DETECTORS,
 };

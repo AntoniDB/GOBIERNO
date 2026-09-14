@@ -17,7 +17,7 @@ import { updateAgricultureSectors } from "./agriculture";
 import { updateSocialProgramCoverages } from "./social-development";
 import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion, calculateFoodSecurityWithRegions } from "./infrastructure";
 import { calculateGDPWithTreaties } from "./geopolitics";
-import { calculateUnemploymentWithLabor } from "./labor";
+import { updateLaborSegments, calculateUnemploymentWithLaborSegments } from "./labor";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -46,8 +46,10 @@ export function createMonthSnapshot(
   // `calculatePoverty` simple ni solo el catálogo de cobertura.
   const freshSocialCoverages = updateSocialProgramCoverages(state);
   const povertyRate = calculatePovertyWithRegionalDispersion(state, freshSocialCoverages);
-  // F5.3: efecto del Ministerio de Trabajo, no calculateUnemployment solo.
-  const unemploymentRate = calculateUnemploymentWithLabor(state);
+  // Nucleo comun de Trabajo (profundizacion de F5.3): catalogo de segmentos,
+  // no el wrapper simple. Solo lectura — no muta state.laborSegments (esta
+  // funcion no persiste), mismo patron que calculateEducationLevelWithRegions.
+  const unemploymentRate = calculateUnemploymentWithLaborSegments(state, updateLaborSegments(state));
   const sickRate = calculateHealthRegional(state);
   // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.
   const freshAgricultureSectors = updateAgricultureSectors(state);

@@ -18,6 +18,7 @@ import {
   DISEASE_CATALOG,
   generateTradeGoodsAndFlows,
   generateEducationLevels,
+  generateLaborSegments,
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
@@ -443,6 +444,12 @@ export async function createInitialGame(
   const populationSegmentData = generatePopulationSegments(cfg);
   for (const segment of populationSegmentData) {
     await prismaClient.populationSegment.create({ data: { gameId, ...segment } });
+  }
+
+  // ── Segmentos del mercado laboral — núcleo común de Trabajo ───────────
+  const laborSegmentData = generateLaborSegments(cfg);
+  for (const segment of laborSegmentData) {
+    await prismaClient.laborSegment.create({ data: { gameId, ...segment } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

@@ -65,6 +65,7 @@ function crearEstado(): GameState {
     countries: [],
     populationSegments: [],
     treaties: [],
+    laborSegments: [],
   };
 }
 

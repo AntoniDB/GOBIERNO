@@ -104,6 +104,7 @@ export interface GameState {
   countries: CountryState[];
   populationSegments: PopulationSegmentState[];
   treaties: TreatyState[];
+  laborSegments: LaborSegmentState[];
 }
 
 /**
@@ -118,6 +119,21 @@ export interface EducationLevelState {
   dropoutRate: number;
   completionRate: number;
   qualityIndex: number;
+}
+
+/**
+ * Catálogo del mercado laboral (núcleo común de Trabajo, sept 2026).
+ * Reemplaza al `unemploymentRate` agregado (solo capacitación/regulación vía
+ * wrapper, ver `calculateUnemploymentWithLabor`) por un desglose real en 2
+ * segmentos — excepción de 2 categorías, mismo criterio que
+ * `AgricultureSectorState` (F3.6).
+ */
+export interface LaborSegmentState {
+  id: string;
+  segment: "FORMAL" | "INFORMAL";
+  share: number;
+  protectionCoverage: number;
+  productivity: number;
 }
 
 /**

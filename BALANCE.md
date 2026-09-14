@@ -2823,3 +2823,108 @@ compila limpio. Sin base de datos ni navegador en este entorno, no se
 pudo jugar una partida real a velocidad alta para confirmar
 empíricamente la ausencia de doble avance — queda pendiente para cuando
 el usuario lo pruebe en una partida real (ver `KNOWN_ISSUES.md`).
+
+## Ministerio de Trabajo — núcleo común (profundización de F5.3, sept 2026)
+
+Primer ministerio de los 5 con integración ligera desde F5.3
+(FOREIGN_AFFAIRS/ENVIRONMENT/LABOR/CULTURE/SCIENCE_TECH) en recibir el
+núcleo común completo (contrato de "Cómo profundizar un ministerio",
+sentado en Fase 1) — elegido por Antonio entre esos 5, vía
+AskUserQuestion, por su mayor impacto sistémico: el desempleo alimenta la
+cadena pobreza→crimen→aprobación directamente, mismo tipo de razón que
+priorizó a Economía en Fase 3.
+
+**La integración ligera original se mantiene sin cambios** —
+`calculateUnemploymentWithLabor` (el wrapper sobre `calculateUnemployment`
+legacy) sigue calculando la base; el catálogo nuevo es una capa ADICIONAL,
+mismo patrón de cadena que el resto del proyecto.
+
+**Las 4 piezas** (`src/lib/engine/labor.ts`):
+
+1. **Catálogo — `LaborSegmentState`** (FORMAL/INFORMAL — excepción de 2
+   categorías, mismo criterio que `AgricultureSectorState` F3.6: el
+   ministerio solo tiene 2 sub-decisiones reales, `regulacionLaboral`/
+   `inversionCapacitacion`, no 3). Campos: `share` (% de la fuerza laboral,
+   FORMAL+INFORMAL=100 siempre — INFORMAL se deriva como complemento
+   exacto de FORMAL, nunca se driftea por separado), `protectionCoverage`,
+   `productivity`.
+
+   **Tensión real, no una sola palanca:**
+   ```
+   targetFormalShare = LABOR_FORMAL_SHARE_BASE(60)
+     + LABOR_FORMALIZATION_TRAINING_FACTOR(0.3) × training × ministryImpact × trainingFactor
+     − LABOR_INFORMALITY_RIGIDITY_PENALTY(20) × rigidity
+     clamp [15, 90]
+   ```
+   Regulación protectora (`rigidity`) mejora `protectionCoverage`/
+   `productivity` del segmento FORMAL, pero empuja actividad hacia el
+   INFORMAL (rigidez → informalidad — la MISMA relación cualitativa que ya
+   usaba el wrapper legacy, ahora con un segundo efecto real, no solo el
+   desempleo agregado). Capacitación contrarresta formalizando
+   trabajadores, atenuada por `calculateLaborTrainingFactor` — escasez de
+   instructores (recurso `teachers`, ver punto 3) reduce su efectividad,
+   mismo patrón que `calculateTeacherFactor` en `education.ts`.
+
+   `ministryImpact` (típicamente 10-80, `getMinistryImpact` no divide por
+   100 — se usa directo, igual que `EDUCATION_EDU_FACTOR` en
+   `indicators.ts`) se multiplica por factores pequeños (0.05-0.3), no por
+   fracciones [0,1] — error de calibración real, encontrado y corregido
+   DURANTE la implementación (ver "Errores" abajo).
+
+   `share`/`protectionCoverage`/`productivity` usan DRIFT desde el día 1
+   (`LABOR_CATALOG_DRIFT_RATE`), regla de oro desde el bugfix `54c7fa4`.
+
+2. **Desempleo con el catálogo** — `calculateUnemploymentWithLaborSegments`,
+   nuevo final de la cadena (`calculateUnemployment` legacy →
+   `calculateUnemploymentWithLabor` → aquí). El segmento INFORMAL absorbe
+   buscadores de empleo que de otro modo estarían desempleados — baja el
+   desempleo MEDIDO sin "resolverlo" de verdad (esos empleos no pagan
+   impuestos ni tienen protección, ver `protectionCoverage`). Acepta un
+   `segments` opcional (mismo patrón que
+   `calculateEducationLevelWithRegions`, `infrastructure.ts`): `turn.ts` lo
+   omite (ya mutó `state.laborSegments` antes de llamar), `snapshot.ts`
+   (solo lectura, no muta `state`) pasa el catálogo recién calculado sin
+   persistirlo.
+
+3. **Recurso cross-ministry** — LABOR **consume** `teachers` (producido por
+   Educación desde F3.1, ya con 1 consumidor — Desarrollo Social, F3.7 —
+   este es el SEGUNDO) como instructores de capacitación vocacional:
+   `calculateVocationalTrainerDemand` compite por la MISMA planta docente
+   que primaria/secundaria, tensión cross-ministry real (invertir mucho en
+   capacitación laboral le quita instructores a la escuela).
+
+4. **Programas** — `FORMALIZATION_INCENTIVE_PROGRAM` (sube `share` FORMAL,
+   baja INFORMAL en la misma magnitud — conservación de la suma=100),
+   `UNEMPLOYMENT_INSURANCE_PROGRAM` (sube `protectionCoverage` FORMAL
+   únicamente — requiere registro formal), `VOCATIONAL_TRAINING_PROGRAM`
+   (sube `productivity` en AMBOS segmentos — a diferencia de los otros 2,
+   beneficia a toda la fuerza laboral).
+
+5. **Crisis** — `LABOR_STRIKE_WAVE` (protección FORMAL muy erosionada +
+   desempleo alto detonan huelgas, penalizan `productivity` FORMAL
+   temporalmente — mismo patrón de duración que `TEACHER_STRIKE`) e
+   `INFORMALITY_SURGE` (INFORMAL cruza un umbral alto, golpe puntual de
+   tesorería — mismo patrón inmediato, sin duración, que `BANK_RUN`).
+
+**UI** (`sub-decisions.tsx`): catálogo por segmento + 3 toggles de
+programa, mismo patrón que `EducationDecisions`/`EconomyDecisions`.
+
+**Error real cometido y corregido durante la implementación:** el primer
+borrador dividía `ministryImpact` por 100 antes de multiplicarlo (asumiendo
+un rango [0,1]), calibrando los factores nuevos (`LABOR_FORMALIZATION_
+TRAINING_FACTOR`, etc.) en consecuencia (valores ~20-25). Al revisar
+`indicators.ts:getMinistryImpact` y compararlo con `EDUCATION_EDU_FACTOR`
+(que multiplica `ministryImpact` DIRECTO, sin dividir — el valor típico es
+10-80, no [0,1]) se confirmó la inconsistencia antes de comitear: los
+factores se recalibraron a 0.05-0.3 y las divisiones por 100 se
+eliminaron. Detectado por revisión de código, no por un test que fallara
+— los tests unitarios con valores extremos (0/100) no habrían distinguido
+ambos escenarios sin verificar la magnitud intermedia contra el resto del
+proyecto.
+
+Verificación: `npx vitest run` 900/900 (876+24 tests nuevos), `tsc --noEmit`
+en 0, `eslint` sin regresión (mismo baseline preexistente, confirmado con
+`git stash`), `npm run build` compila limpio. `scripts/simulate.ts`
+(24 meses × 3 presets) sin anomalías — se agregó una verificación nueva al
+script (`laborSegments`: suma de `share` ≈100, sin valores no finitos),
+mismo patrón que ya tenía `populationSegments`.

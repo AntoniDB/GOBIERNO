@@ -21,6 +21,7 @@ import {
   generateSocialClasses,
   generateMedia,
   generateEducationLevels,
+  generateLaborSegments,
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
@@ -229,6 +230,7 @@ export function buildInitialState(preset: PresetKey, difficulty: Difficulty, see
     // partida nueva siempre arranca sin alianzas, se proponen via
     // TurnInput.proposeTreaties.
     treaties: [],
+    laborSegments: generateLaborSegments(cfg).map((s, i) => ({ id: `labor-${i}`, ...s })),
   };
 
   return state;
@@ -274,6 +276,16 @@ function checkAnomalies(state: GameState, label: string): Anomaly[] {
   for (const [name, arr] of catalogSum100) {
     const sum = arr.reduce((acc, x) => acc + x.populationPercent, 0);
     if (Math.abs(sum - 100) > 1) push(name, `suma de populationPercent = ${sum.toFixed(2)} (deberia ser ~100)`);
+  }
+
+  const laborShareSum = (state.laborSegments ?? []).reduce((acc, s) => acc + s.share, 0);
+  if (state.laborSegments?.length && Math.abs(laborShareSum - 100) > 1) {
+    push("laborSegments", `suma de share = ${laborShareSum.toFixed(2)} (deberia ser 100)`);
+  }
+  for (const seg of state.laborSegments ?? []) {
+    if (isBadNumber(seg.share) || isBadNumber(seg.protectionCoverage) || isBadNumber(seg.productivity)) {
+      push(`laborSegments.${seg.segment}`, `valor no finito (share=${seg.share}, protectionCoverage=${seg.protectionCoverage}, productivity=${seg.productivity})`);
+    }
   }
 
   for (const m of state.ministries) {

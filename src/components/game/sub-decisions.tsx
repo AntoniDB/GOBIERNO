@@ -247,6 +247,20 @@ const INFRASTRUCTURE_PROGRAM_TYPES = [
   { type: "INFRASTRUCTURE_MAINTENANCE_PROGRAM", label: "Mantenimiento acelerado" },
 ] as const;
 
+const LABOR_SEGMENT_LABEL: Record<string, string> = {
+  FORMAL: "Formal",
+  INFORMAL: "Informal",
+};
+
+/** Núcleo común de Trabajo (profundización de F5.3, sept 2026): mismo
+ *  patrón de los 7 ministerios de la Fase 3 — tocan el catálogo persistente
+ *  `laborSegments`. */
+const LABOR_PROGRAM_TYPES = [
+  { type: "FORMALIZATION_INCENTIVE_PROGRAM", label: "Incentivos a la formalización" },
+  { type: "UNEMPLOYMENT_INSURANCE_PROGRAM", label: "Seguro de desempleo" },
+  { type: "VOCATIONAL_TRAINING_PROGRAM", label: "Formación vocacional" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -985,6 +999,15 @@ function LaborDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const laborSegments = gameState?.laborSegments ?? [];
+  const laborPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "LABOR",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -1005,8 +1028,42 @@ function LaborDecisions({
         onChange={(v) => onChange("inversionCapacitacion", v)}
       />
       <p className="text-xs text-muted-foreground">
-        La capacitación baja el desempleo real; una regulación muy protectora lo sube un poco (rigidez del mercado).
+        La capacitación baja el desempleo real; una regulación muy protectora lo sube un poco
+        (rigidez del mercado) y empuja actividad hacia el segmento informal.
       </p>
+
+      {laborSegments.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por segmento</Label>
+          {laborSegments.map((seg) => (
+            <div key={seg.segment} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{LABOR_SEGMENT_LABEL[seg.segment] ?? seg.segment}</span>
+              <span className="tabular-nums">
+                Fuerza laboral {seg.share.toFixed(0)}% · Protección {seg.protectionCoverage.toFixed(0)} ·
+                {" "}Productividad {seg.productivity.toFixed(0)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {LABOR_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = laborPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

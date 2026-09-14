@@ -936,6 +936,41 @@ export function generateEducationLevels(cfg: PresetConfig): EducationLevelSeed[]
   ];
 }
 
+// ─── Catálogo del mercado laboral (núcleo común de Trabajo, sept 2026) ──────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateLaborSegments (labor.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface LaborSegmentSeed {
+  segment: "FORMAL" | "INFORMAL";
+  share: number;
+  protectionCoverage: number;
+  productivity: number;
+}
+
+export function generateLaborSegments(cfg: PresetConfig): LaborSegmentSeed[] {
+  // Paises con mas pobreza arrancan con mas informalidad (menos share
+  // FORMAL) y menor proteccion/productividad en ambos segmentos.
+  const povertyPenalty = cfg.povertyRate * 0.3;
+  const formalShare = Math.max(20, Math.round(65 - povertyPenalty));
+
+  return [
+    {
+      segment: "FORMAL",
+      share: formalShare,
+      protectionCoverage: Math.max(15, Math.round(60 - povertyPenalty * 0.6)),
+      productivity: Math.max(20, Math.round(55 - povertyPenalty * 0.4)),
+    },
+    {
+      segment: "INFORMAL",
+      share: 100 - formalShare,
+      protectionCoverage: Math.max(5, Math.round(15 - povertyPenalty * 0.2)),
+      productivity: Math.max(15, Math.round(35 - povertyPenalty * 0.3)),
+    },
+  ];
+}
+
 // ─── Catálogo de sectores económicos (F3.2) ────────────────────────────────
 // Semilla inicial simple: el motor recalcula todo desde el primer turno via
 // updateEconomicSectors (economic-sectors.ts) segun politicaIndustrial y la

@@ -59,7 +59,7 @@ import { updateSecurityCategories, applyDrugPolicyRegimePressure } from "./secur
 import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads, applyRegionalJusticeAccessPressure } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
-import { calculateUnemploymentWithLabor } from "./labor";
+import { updateLaborSegments, calculateUnemploymentWithLaborSegments } from "./labor";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages } from "./social-development";
@@ -749,9 +749,12 @@ export function processTurn(
   // Fase 4 (Desarrollo Social Capa A): penalización por dispersión regional
   // de pobreza, encima del catálogo de cobertura social.
   newState.povertyRate = calculatePovertyWithRegionalDispersion(newState);
-  // F5.3: efecto del Ministerio de Trabajo (capacitacion/regulacion) sobre
-  // el desempleo legacy, no calculateUnemployment solo.
-  newState.unemploymentRate = calculateUnemploymentWithLabor(newState);
+  // Nucleo comun de Trabajo (profundizacion de F5.3): catalogo de segmentos
+  // FORMAL/INFORMAL reemplaza al wrapper simple sobre el desempleo legacy.
+  // Se actualiza antes para que calculateUnemploymentWithLaborSegments lea
+  // el catalogo fresco (mismo orden que el resto de catalogos de este PASO).
+  newState.laborSegments = updateLaborSegments(newState);
+  newState.unemploymentRate = calculateUnemploymentWithLaborSegments(newState);
   newState.sickRate = calculateHealthRegional(newState);
   // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
   // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).

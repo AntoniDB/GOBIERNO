@@ -74,6 +74,7 @@ function baseState(overrides: Partial<GameState> = {}): GameState {
     countries: [],
     populationSegments: [],
     treaties: [],
+    laborSegments: [],
     ...overrides,
   };
 }

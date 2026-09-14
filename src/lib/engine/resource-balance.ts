@@ -29,6 +29,7 @@ import { calculateIndustrialOutputDemand } from "./agriculture";
 import { calculateEngineersDemand } from "./social-development";
 import { calculateInfrastructureCapacityDemand } from "./infrastructure";
 import { calculateEngineerProductionFromScienceTech } from "./science-tech";
+import { calculateVocationalTrainerDemand } from "./labor";
 
 export interface ResourceType {
   key: string;
@@ -208,6 +209,18 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       consumptionMode: "computed",
       // demanda = Σ regional beds × MEDICS_PER_BED
       computeConsumption: (_min, state) => calculateMedicalDemand(state),
+    },
+  ],
+  LABOR: [
+    {
+      // Nucleo comun (profundizacion de F5.3): consume teachers (producido
+      // por Educacion desde F3.1, ya con 1 consumidor — Desarrollo Social,
+      // F3.7 — este es el SEGUNDO) como instructores de capacitacion
+      // vocacional. Trabajo no produce ningun recurso nuevo.
+      key: "teachers",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateVocationalTrainerDemand(state),
     },
   ],
 };

@@ -341,6 +341,13 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       isActive: t.isActive as boolean,
       signedAt: (t.signedAt as Date).toISOString(),
     })),
+    laborSegments: (game.laborSegments ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      segment: s.segment as "FORMAL" | "INFORMAL",
+      share: s.share as number,
+      protectionCoverage: s.protectionCoverage as number,
+      productivity: s.productivity as number,
+    })),
   };
 }
 
@@ -380,6 +387,7 @@ async function fetchGameData(gameId: string) {
       countries: true,
       populationSegments: true,
       treaties: true,
+      laborSegments: true,
     },
   });
 }
@@ -1008,6 +1016,28 @@ export async function advanceMonth(
           populationPercent: segment.populationPercent,
           birthRate: segment.birthRate,
           deathRate: segment.deathRate,
+        },
+      });
+    }
+
+    // Núcleo común de Trabajo: upsert — siempre son las mismas 2 filas
+    // (FORMAL/INFORMAL), recalculadas cada turno por updateLaborSegments.
+    // Mismo patrón de upsert que EducationLevel.
+    for (const seg of newState.laborSegments ?? []) {
+      await tx.laborSegment.upsert({
+        where: { gameId_segment: { gameId, segment: seg.segment } },
+        create: {
+          id: seg.id.startsWith("labor-segment-") ? undefined : seg.id,
+          gameId,
+          segment: seg.segment,
+          share: seg.share,
+          protectionCoverage: seg.protectionCoverage,
+          productivity: seg.productivity,
+        },
+        update: {
+          share: seg.share,
+          protectionCoverage: seg.protectionCoverage,
+          productivity: seg.productivity,
         },
       });
     }

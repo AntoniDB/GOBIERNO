@@ -1482,6 +1482,72 @@ export const BALANCE = {
   LABOR_TRAINING_UNEMPLOYMENT_REDUCTION: 3,
   LABOR_REGULATION_RIGIDITY_PENALTY: 1.5,
 
+  // ─── Trabajo — núcleo común (profundización de F5.3, sept 2026) ───────────
+  // Catálogo LaborSegmentState (FORMAL/INFORMAL — misma excepción de 2
+  // categorías que Agricultura F3.6: el ministerio solo tiene 2
+  // sub-decisiones reales). Tensión real, no una sola palanca: regulación
+  // protectora sube el bienestar del segmento FORMAL pero empuja actividad
+  // hacia el INFORMAL (rigidez → informalidad, mismo signo que ya usaba el
+  // wrapper legacy de arriba); capacitación contrarresta formalizando
+  // trabajadores, atenuada por escasez de instructores (consume `teachers`,
+  // compite con la demanda propia de Educación — mismo patrón de escasez que
+  // `calculateTeacherFactor`, education.ts).
+  LABOR_FORMAL_SHARE_BASE: 60,
+  /** Multiplica training(0-1) x ministryImpact(tipicamente 10-80) x trainingFactor(0.5-1) — mismo orden de magnitud que EDUCATION_EDU_FACTOR (indicators.ts no divide ministryImpact por 100, se usa directo). */
+  LABOR_FORMALIZATION_TRAINING_FACTOR: 0.3,
+  LABOR_INFORMALITY_RIGIDITY_PENALTY: 20,
+  LABOR_FORMAL_SHARE_MIN: 15,
+  LABOR_FORMAL_SHARE_MAX: 90,
+  /** Drift hacia el objetivo de formula (no snap) — misma regla de oro que todo catalogo desde el bugfix de F3.1/F3.2 (54c7fa4). */
+  LABOR_CATALOG_DRIFT_RATE: 0.15,
+
+  /** Proteccion social: FORMAL sube con regulacion (derechos exigibles); INFORMAL queda casi fija (sin marco legal que la cubra). */
+  LABOR_FORMAL_PROTECTION_BASE: 55,
+  /** rigidity(0-1) x ministryImpact(10-80) x factor — mismo criterio de escala que LABOR_FORMALIZATION_TRAINING_FACTOR arriba. */
+  LABOR_RIGIDITY_PROTECTION_FACTOR: 0.25,
+  LABOR_INFORMAL_PROTECTION_BASE: 12,
+  /** ministryImpact(10-80) x factor — deliberadamente chico: el segmento INFORMAL apenas se beneficia de la gestion ministerial, sin marco legal que lo cubra. */
+  LABOR_INFORMAL_PROTECTION_MINISTRY_FACTOR: 0.05,
+
+  /** Productividad: capacitacion sube la FORMAL (mano de obra calificada usa mejor equipo/proceso); INFORMAL apenas se beneficia (sin acceso a la misma inversion). */
+  LABOR_FORMAL_PRODUCTIVITY_BASE: 55,
+  LABOR_PRODUCTIVITY_TRAINING_FACTOR: 0.25,
+  LABOR_INFORMAL_PRODUCTIVITY_BASE: 35,
+  LABOR_INFORMAL_PRODUCTIVITY_MINISTRY_FACTOR: 0.05,
+
+  /** Demanda de instructores (recurso `teachers`, compite con Educacion) proporcional a la inversion en capacitacion. Analogo a calculateTeacherDemand. */
+  LABOR_TRAINER_DEMAND_FACTOR: 0.00003,
+
+  /** El segmento INFORMAL absorbe buscadores de empleo que de otro modo estarian desempleados — baja el desempleo MEDIDO, no lo "resuelve" (sin proteccion/impuestos). Extiende calculateUnemploymentWithLabor (legacy, sin cambios) con un nuevo wrapper final que lee el catalogo. */
+  LABOR_INFORMALITY_ABSORPTION_FACTOR: 5,
+
+  /** Programa: incentivos a la formalizacion — sube share FORMAL hacia un maximo. */
+  PROGRAM_FORMALIZATION_INCENTIVE_COST: 5_000_000,
+  FORMALIZATION_INCENTIVE_SHARE_MAX: 85,
+  FORMALIZATION_INCENTIVE_SHARE_INCREASE: 1.5,
+
+  /** Programa: seguro de desempleo — sube protectionCoverage FORMAL hacia un maximo (requiere registro formal, por eso no toca INFORMAL). */
+  PROGRAM_UNEMPLOYMENT_INSURANCE_COST: 5_500_000,
+  UNEMPLOYMENT_INSURANCE_PROTECTION_MAX: 85,
+  UNEMPLOYMENT_INSURANCE_PROTECTION_INCREASE: 2,
+
+  /** Programa: formacion vocacional — sube productivity en AMBOS segmentos hacia un maximo (a diferencia de los otros 2, beneficia a toda la fuerza laboral, formal e informal por igual). */
+  PROGRAM_VOCATIONAL_TRAINING_COST: 4_500_000,
+  VOCATIONAL_TRAINING_PRODUCTIVITY_MAX: 80,
+  VOCATIONAL_TRAINING_PRODUCTIVITY_INCREASE: 1.5,
+
+  /** Crisis: ola de huelgas — proteccion FORMAL muy baja + desempleo alto detonan huelgas que golpean productivity FORMAL temporalmente (mismo patron remainingMonths que TEACHER_STRIKE/CAPITAL_FLIGHT). */
+  LABOR_STRIKE_WAVE_PROTECTION_THRESHOLD: 30,
+  LABOR_STRIKE_WAVE_UNEMPLOYMENT_THRESHOLD: 15,
+  LABOR_STRIKE_WAVE_BASE_PROB: 0.12,
+  LABOR_STRIKE_WAVE_PRODUCTIVITY_PENALTY: 10,
+  LABOR_STRIKE_WAVE_DURATION_MONTHS: 2,
+
+  /** Crisis: repunte de informalidad — INFORMAL share muy alto erosiona la recaudacion (golpe puntual de tesoreria, mismo patron inmediato que BANK_RUN). */
+  LABOR_INFORMALITY_SURGE_SHARE_THRESHOLD: 70,
+  LABOR_INFORMALITY_SURGE_BASE_PROB: 0.1,
+  LABOR_INFORMALITY_SURGE_TREASURY_LOSS_RATIO: 0.015,
+
   // CULTURE: inversion cultural como pluralismo blando — toca
   // regimeMetrics.politicalPluralism directamente (campo acumulativo via
   // deltas, mismo patron seguro que applyDrugPolicyRegimePressure en

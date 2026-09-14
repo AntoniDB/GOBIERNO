@@ -63,6 +63,11 @@ import {
   applyBroadbandExpansionProgram,
   applyInfrastructureMaintenanceProgram,
 } from "./infrastructure";
+import {
+  applyFormalizationIncentiveProgram,
+  applyUnemploymentInsuranceProgram,
+  applyVocationalTrainingProgram,
+} from "./labor";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -273,6 +278,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Mantenimiento acelerado",
     baseCost: BALANCE.PROGRAM_INFRASTRUCTURE_MAINTENANCE_PROGRAM_COST,
     applyEffect: (state) => applyInfrastructureMaintenanceProgram(state),
+  },
+  // Núcleo común de Trabajo (profundización de F5.3, sept 2026)
+  FORMALIZATION_INCENTIVE_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Incentivos a la formalización",
+    baseCost: BALANCE.PROGRAM_FORMALIZATION_INCENTIVE_COST,
+    applyEffect: (state) => applyFormalizationIncentiveProgram(state),
+  },
+  UNEMPLOYMENT_INSURANCE_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Seguro de desempleo",
+    baseCost: BALANCE.PROGRAM_UNEMPLOYMENT_INSURANCE_COST,
+    applyEffect: (state) => applyUnemploymentInsuranceProgram(state),
+  },
+  VOCATIONAL_TRAINING_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Formación vocacional",
+    baseCost: BALANCE.PROGRAM_VOCATIONAL_TRAINING_COST,
+    applyEffect: (state) => applyVocationalTrainingProgram(state),
   },
 };
 
