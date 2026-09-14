@@ -2578,3 +2578,56 @@ es el mejor estado de salud de tipos que ha tenido el proyecto.
 Verificación: `npx vitest run` 850/850 en verde en cada paso intermedio
 (nunca se avanzó con tests rotos), `npm run build` exit code 0, `eslint`
 sin cambios nuevos (76, mismos de siempre).
+
+---
+
+## Educación/Desarrollo Social/Agricultura — 2da LRD nacional (sept 2026)
+
+Cierra la racha de "2das LRD" en los 7 ministerios de Fase 4. Justicia,
+Economía, Seguridad y Defensa ya tenían regional+nacional (usando
+`regimeMetrics` o inyección a `resourceStocks`). Los 3 restantes no
+califican para ninguno de esos 2 patrones:
+
+- **Sin resourceStock propio a escala manejable:** Educación produce
+  `teachers`/`engineers`, pero su demanda real (verificado con script
+  exploratorio al descartar el mismo patrón para Defensa/`soldiers`) es de
+  cientos de miles por mes — un boost del orden de las otras LRD de stock
+  (miles) sería negligible. Desarrollo Social/Agricultura no producen
+  ningún recurso propio.
+- **Sin campo de `regimeMetrics` propio:** a diferencia de
+  `judicialIndependence` (Justicia) y `militarySubordination` (Defensa),
+  ninguno de los 7 campos de régimen mapea temáticamente a Educación,
+  Desarrollo Social o Agricultura.
+
+**Tercer patrón de LRD nacional:** el mismo campo que ya usa la LRD
+regional del ministerio, aplicado a TODAS las regiones (o todas las
+RURAL, para Agricultura) a la vez, con un boost/reducción MENOR por
+región que la versión regional — "programa amplio y caro" (afecta a todo
+el país, cuesta 2-3× más, dura más meses) vs. "proyecto puntual y barato"
+(una sola región, más barato, más rápido). Misma lógica de seguridad que
+las LRD regionales: `infrastructureLevel`/`povertyModifier` son campos
+directamente mutables de `Region`, no catálogos con drift.
+
+- `EDUCATION_NATIONAL_LITERACY_PROGRAM`: +8 `infrastructureLevel` en
+  TODAS las regiones (vs +15 de `EDUCATION_UNIVERSITY_CONSTRUCTION` en
+  una sola). 30 meses, 12M escalado (vs 24 meses/6M regional).
+- `SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM`: -0.1 `povertyModifier` en
+  TODAS las regiones (vs -0.2 de `SOCIAL_COMMUNITY_CENTER_CONSTRUCTION`
+  en una sola). 20 meses, 8M escalado (vs 12 meses/3.5M regional).
+- `AGRICULTURE_NATIONAL_MODERNIZATION_PLAN`: +8 `infrastructureLevel` en
+  TODAS las regiones **RURAL únicamente** (mismo filtro por `type` que
+  `calculateRegionalFoodSecurityBonus`, Agricultura Capa A) — vs +15 de
+  `AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION` en una sola. 26 meses, 9M
+  escalado (vs 18 meses/4M regional).
+
+**Con esto, los 7 ministerios de Fase 3 tienen 2 LRD cada uno (regional +
+nacional)** — la racha completa de 2das LRD queda cerrada.
+
+Verificación: `npx vitest run` (850→863, 13 tests nuevos, todos verdes),
+`tsc --noEmit` en 0 (se mantiene el nuevo baseline post-auditoría),
+`eslint` limpio, `npm run build` compila limpio (se mantiene el nuevo
+estándar). Script exploratorio vía `processTurn` real confirmó los 3:
+Educación subió infraestructura en las 4 regiones del preset (+8 c/u),
+Desarrollo Social redujo `povertyModifier` en las 4 (-0.1 c/u), Agricultura
+solo afectó la única región RURAL del preset (+8), dejando
+CAPITAL/URBAN/COASTAL intactas.

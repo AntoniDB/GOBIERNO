@@ -9,11 +9,14 @@ import {
   buildPoliceAcademyInput,
   buildPrisonReformInput,
   buildUniversityInput,
+  buildNationalLiteracyProgramInput,
   buildMilitaryBaseInput,
   buildCivilianControlReformInput,
   buildCommunityCenterInput,
+  buildNationalCashTransferProgramInput,
   buildCourthouseInput,
   buildIrrigationSystemInput,
+  buildNationalModernizationPlanInput,
   buildJudicialReformInput,
 } from "@/lib/engine/long-running-decisions";
 import { BALANCE } from "@/lib/balance";
@@ -400,6 +403,41 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
     });
   });
 
+  describe("EDUCATION_NATIONAL_LITERACY_PROGRAM (2da LRD de Educación, nacional)", () => {
+    it("sube infrastructureLevel de TODAS las regiones", () => {
+      const state = crearEstadoBase({
+        regions: [
+          crearRegionLrd({ id: "r1", infrastructureLevel: 40 }),
+          crearRegionLrd({ id: "r2", infrastructureLevel: 60 }),
+        ],
+      });
+      const completed = [crearLrd({ type: "EDUCATION_NATIONAL_LITERACY_PROGRAM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_INFRA_BOOST);
+      expect(state.regions[1].infrastructureLevel).toBe(60 + BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_INFRA_BOOST);
+    });
+
+    it("nunca supera 100 en ninguna region", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", infrastructureLevel: 95 })] });
+      const completed = [crearLrd({ type: "EDUCATION_NATIONAL_LITERACY_PROGRAM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBeLessThanOrEqual(100);
+    });
+
+    it("es nacional — sin regiones no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "EDUCATION_NATIONAL_LITERACY_PROGRAM", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildNationalLiteracyProgramInput arma el payload correcto", () => {
+      const input = buildNationalLiteracyProgramInput(50_000_000);
+      expect(input.type).toBe("EDUCATION_NATIONAL_LITERACY_PROGRAM");
+      expect(input.totalMonths).toBe(BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_DURATION);
+      expect(input.parameters).toEqual({});
+    });
+  });
+
   describe("DEFENSE_MILITARY_BASE_CONSTRUCTION", () => {
     it("reduce accessModifier de la region elegida", () => {
       const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.7 })] });
@@ -493,6 +531,41 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
     });
   });
 
+  describe("SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM (2da LRD de Desarrollo Social, nacional)", () => {
+    it("reduce povertyModifier de TODAS las regiones", () => {
+      const state = crearEstadoBase({
+        regions: [
+          crearRegionLrd({ id: "r1", povertyModifier: 1.2 }),
+          crearRegionLrd({ id: "r2", povertyModifier: 0.8 }),
+        ],
+      });
+      const completed = [crearLrd({ type: "SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].povertyModifier).toBeCloseTo(1.2 - BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_POVERTY_MODIFIER_REDUCTION, 5);
+      expect(state.regions[1].povertyModifier).toBeCloseTo(0.8 - BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_POVERTY_MODIFIER_REDUCTION, 5);
+    });
+
+    it("nunca baja de 0 en ninguna region", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", povertyModifier: 0.05 })] });
+      const completed = [crearLrd({ type: "SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].povertyModifier).toBeGreaterThanOrEqual(0);
+    });
+
+    it("es nacional — sin regiones no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildNationalCashTransferProgramInput arma el payload correcto", () => {
+      const input = buildNationalCashTransferProgramInput(50_000_000);
+      expect(input.type).toBe("SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM");
+      expect(input.totalMonths).toBe(BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_DURATION);
+      expect(input.parameters).toEqual({});
+    });
+  });
+
   describe("COURTHOUSE_CONSTRUCTION", () => {
     it("reduce accessModifier de la region elegida", () => {
       const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", accessModifier: 0.6 })] });
@@ -554,6 +627,50 @@ describe("LRD propios de Fase 4 (Economía/Seguridad/Educación/Defensa)", () =>
       expect(input.type).toBe("AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION");
       expect(input.totalMonths).toBe(BALANCE.AGRICULTURE_IRRIGATION_DURATION);
       expect(input.parameters).toEqual({ regionId: "r1" });
+    });
+  });
+
+  describe("AGRICULTURE_NATIONAL_MODERNIZATION_PLAN (2da LRD de Agricultura, nacional)", () => {
+    it("sube infrastructureLevel de TODAS las regiones RURAL", () => {
+      const state = crearEstadoBase({
+        regions: [
+          crearRegionLrd({ id: "r1", type: "RURAL", infrastructureLevel: 40 }),
+          crearRegionLrd({ id: "r2", type: "RURAL", infrastructureLevel: 55 }),
+        ],
+      });
+      const completed = [crearLrd({ type: "AGRICULTURE_NATIONAL_MODERNIZATION_PLAN", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40 + BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_INFRA_BOOST);
+      expect(state.regions[1].infrastructureLevel).toBe(55 + BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_INFRA_BOOST);
+    });
+
+    it("no afecta regiones que no son RURAL", () => {
+      const state = crearEstadoBase({
+        regions: [crearRegionLrd({ id: "r1", type: "URBAN", infrastructureLevel: 40 })],
+      });
+      const completed = [crearLrd({ type: "AGRICULTURE_NATIONAL_MODERNIZATION_PLAN", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBe(40);
+    });
+
+    it("nunca supera 100", () => {
+      const state = crearEstadoBase({ regions: [crearRegionLrd({ id: "r1", type: "RURAL", infrastructureLevel: 95 })] });
+      const completed = [crearLrd({ type: "AGRICULTURE_NATIONAL_MODERNIZATION_PLAN", status: "COMPLETED", parameters: {} })];
+      applyDecisionEffects(completed, state);
+      expect(state.regions[0].infrastructureLevel).toBeLessThanOrEqual(100);
+    });
+
+    it("es nacional — sin regiones no lanza error", () => {
+      const state = crearEstadoBase({ regions: [] });
+      const completed = [crearLrd({ type: "AGRICULTURE_NATIONAL_MODERNIZATION_PLAN", status: "COMPLETED", parameters: {} })];
+      expect(() => applyDecisionEffects(completed, state)).not.toThrow();
+    });
+
+    it("buildNationalModernizationPlanInput arma el payload correcto", () => {
+      const input = buildNationalModernizationPlanInput(50_000_000);
+      expect(input.type).toBe("AGRICULTURE_NATIONAL_MODERNIZATION_PLAN");
+      expect(input.totalMonths).toBe(BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_DURATION);
+      expect(input.parameters).toEqual({});
     });
   });
 

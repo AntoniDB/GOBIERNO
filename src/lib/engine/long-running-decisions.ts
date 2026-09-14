@@ -231,6 +231,16 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.EDUCATION_UNIVERSITY_INFRA_BOOST);
   },
 
+  EDUCATION_NATIONAL_LITERACY_PROGRAM: (_lrd, state) => {
+    // Nacional (sin regionId) — mismo campo que EDUCATION_UNIVERSITY_
+    // CONSTRUCTION (infrastructureLevel) pero aplicado a TODAS las regiones
+    // a la vez, con un boost menor por región (tercer patrón de LRD
+    // nacional, ver comentario de balance.ts).
+    for (const region of state.regions ?? []) {
+      region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_INFRA_BOOST);
+    }
+  },
+
   DEFENSE_MILITARY_BASE_CONSTRUCTION: (lrd, state) => {
     const regionId = lrd.parameters.regionId as string;
     if (!regionId) return;
@@ -257,6 +267,15 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     region.povertyModifier = Math.max(0, region.povertyModifier - BALANCE.SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION);
   },
 
+  SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM: (_lrd, state) => {
+    // Nacional (sin regionId) — mismo campo que SOCIAL_COMMUNITY_CENTER_
+    // CONSTRUCTION (povertyModifier) pero aplicado a TODAS las regiones a
+    // la vez, con una reducción menor por región.
+    for (const region of state.regions ?? []) {
+      region.povertyModifier = Math.max(0, region.povertyModifier - BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_POVERTY_MODIFIER_REDUCTION);
+    }
+  },
+
   COURTHOUSE_CONSTRUCTION: (lrd, state) => {
     const regionId = lrd.parameters.regionId as string;
     if (!regionId) return;
@@ -277,6 +296,16 @@ export const LRD_EFFECT_HANDLERS: Record<string, LRDEffectHandler> = {
     // — alimenta directamente calculateRegionalFoodSecurityBonus (Agricultura
     // Capa A), que solo lee regiones type=RURAL.
     region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.AGRICULTURE_IRRIGATION_INFRA_BOOST);
+  },
+
+  AGRICULTURE_NATIONAL_MODERNIZATION_PLAN: (_lrd, state) => {
+    // Nacional (sin regionId) — mismo campo y mismo filtro por type=RURAL
+    // que AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION, aplicado a TODAS las
+    // regiones rurales a la vez con un boost menor por región.
+    for (const region of state.regions ?? []) {
+      if (region.type !== "RURAL") continue;
+      region.infrastructureLevel = Math.min(100, region.infrastructureLevel + BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_INFRA_BOOST);
+    }
   },
 
   // ─── Justicia — 2da LRD, nacional (2da ronda de profundización, sept 2026) ──
@@ -459,6 +488,27 @@ export function buildUniversityInput(
   };
 }
 
+/**
+ * Construye la configuracion de LRD de programa nacional de alfabetizacion
+ * (Educación, 2da ronda). Nacional — sin regionId, sube infrastructureLevel
+ * de TODAS las regiones.
+ */
+export function buildNationalLiteracyProgramInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "EDUCATION_NATIONAL_LITERACY_PROGRAM",
+    name: "Programa nacional de alfabetización",
+    totalMonths: BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.EDUCATION_NATIONAL_LITERACY_PROGRAM_COST, population),
+    parameters: {},
+  };
+}
+
 /** Construye la configuracion de LRD de base militar (Defensa). */
 export function buildMilitaryBaseInput(
   regionId: string,
@@ -522,6 +572,27 @@ export function buildCommunityCenterInput(
   };
 }
 
+/**
+ * Construye la configuracion de LRD de programa nacional de transferencias
+ * condicionadas (Desarrollo Social, 2da ronda). Nacional — sin regionId,
+ * reduce povertyModifier de TODAS las regiones.
+ */
+export function buildNationalCashTransferProgramInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM",
+    name: "Programa nacional de transferencias condicionadas",
+    totalMonths: BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_COST, population),
+    parameters: {},
+  };
+}
+
 /** Construye la configuracion de LRD de juzgado (Justicia). */
 export function buildCourthouseInput(
   regionId: string,
@@ -561,6 +632,27 @@ export function buildIrrigationSystemInput(
     totalMonths: BALANCE.AGRICULTURE_IRRIGATION_DURATION,
     monthlyCost: scaleByPopulation(BALANCE.AGRICULTURE_IRRIGATION_COST, population),
     parameters: { regionId },
+  };
+}
+
+/**
+ * Construye la configuracion de LRD de plan nacional de modernización
+ * agrícola (Agricultura, 2da ronda). Nacional — sin regionId, sube
+ * infrastructureLevel de TODAS las regiones RURAL.
+ */
+export function buildNationalModernizationPlanInput(population?: number): {
+  type: string;
+  name: string;
+  totalMonths: number;
+  monthlyCost: number;
+  parameters: Record<string, unknown>;
+} {
+  return {
+    type: "AGRICULTURE_NATIONAL_MODERNIZATION_PLAN",
+    name: "Plan nacional de modernización agrícola",
+    totalMonths: BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_DURATION,
+    monthlyCost: scaleByPopulation(BALANCE.AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_COST, population),
+    parameters: {},
   };
 }
 

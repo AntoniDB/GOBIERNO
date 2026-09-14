@@ -1639,6 +1639,21 @@ export const BALANCE = {
   EDUCATION_UNIVERSITY_DURATION: 24,
   EDUCATION_UNIVERSITY_INFRA_BOOST: 15,
 
+  // ─── Educación — 2da LRD, nacional (racha final de 2das LRD, sept 2026) ────
+  // A diferencia de Justicia/Economía/Seguridad/Defensa, Educación no tiene
+  // un resourceStock propio a escala manejable (teachers/engineers se miden
+  // en miles-cientos de miles — un boost del orden de las otras LRD de stock
+  // sería negligible, mismo hallazgo que descartó soldiers para Defensa) ni
+  // un campo de regimeMetrics propio (a diferencia de judicialIndependence/
+  // militarySubordination). Tercer patrón de LRD nacional: en vez de un
+  // stock o un regimeMetric, aplica el MISMO campo que su LRD regional
+  // (infrastructureLevel) a TODAS las regiones a la vez, con un boost menor
+  // por región (más barato por región, pero afecta a todo el país en vez de
+  // una sola) — "programa amplio y caro" vs "proyecto puntual y barato".
+  EDUCATION_NATIONAL_LITERACY_PROGRAM_COST: 12_000_000,
+  EDUCATION_NATIONAL_LITERACY_PROGRAM_DURATION: 30,
+  EDUCATION_NATIONAL_LITERACY_PROGRAM_INFRA_BOOST: 8,
+
   /** Defensa: base militar — reduce accessModifier de una región elegida (proyección de fuerza hacia territorio remoto). */
   DEFENSE_MILITARY_BASE_COST: 5_000_000,
   DEFENSE_MILITARY_BASE_DURATION: 18,
@@ -1665,6 +1680,15 @@ export const BALANCE = {
   SOCIAL_COMMUNITY_CENTER_COST: 3_500_000,
   SOCIAL_COMMUNITY_CENTER_DURATION: 12,
   SOCIAL_COMMUNITY_CENTER_POVERTY_MODIFIER_REDUCTION: 0.2,
+
+  // ─── Desarrollo Social — 2da LRD, nacional (racha final, sept 2026) ────────
+  // Mismo criterio que Educación: sin resourceStock propio (no produce
+  // ninguno) ni regimeMetric propio — tercer patrón de LRD nacional, mismo
+  // campo que la LRD regional (povertyModifier) aplicado a TODAS las
+  // regiones con una reducción menor por región.
+  SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_COST: 8_000_000,
+  SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_DURATION: 20,
+  SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM_POVERTY_MODIFIER_REDUCTION: 0.1,
 
   // ─── Desarrollo Social Capa A — regional (F4.11, Fase 4, sept 2026) ────────
   // calculateRegionalPovertyDispersionPenalty (infrastructure.ts) penaliza
@@ -1717,6 +1741,16 @@ export const BALANCE = {
   AGRICULTURE_IRRIGATION_COST: 4_000_000,
   AGRICULTURE_IRRIGATION_DURATION: 18,
   AGRICULTURE_IRRIGATION_INFRA_BOOST: 15,
+
+  // ─── Agricultura — 2da LRD, nacional (racha final, sept 2026) ──────────────
+  // Mismo criterio que Educación/Desarrollo Social: tercer patrón de LRD
+  // nacional. Mismo campo que la LRD regional (infrastructureLevel) aplicado
+  // a TODAS las regiones RURAL a la vez (mismo filtro por type que
+  // calculateRegionalFoodSecurityBonus, Agricultura Capa A) con un boost
+  // menor por región.
+  AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_COST: 9_000_000,
+  AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_DURATION: 26,
+  AGRICULTURE_NATIONAL_MODERNIZATION_PLAN_INFRA_BOOST: 8,
 } as const;
 
 export type BalanceConfig = typeof BALANCE;
