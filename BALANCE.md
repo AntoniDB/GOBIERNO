@@ -2718,3 +2718,50 @@ Verificación: `npx vitest run` (868→876, 8 tests nuevos, todos verdes),
 `tsc --noEmit` en 0 (se mantiene), `eslint` limpio, `npm run build`
 compila limpio (se mantiene). Script exploratorio contra los 4 presets
 reales confirmó los números.
+
+---
+
+## Fase 6 — F6.1: guía del primer año (sept 2026)
+
+Alcance mínimo, el mismo que el plan de Fase 6 sugería como "alternativa
+barata" en vez de un sistema de tooltips/overlay nuevo (caro, requiere
+instrumentar cada pantalla): una guía autocontenida en el Dashboard —la
+primera pantalla que ve cualquier jugador— visible mientras
+`currentYear === 1` (todas las partidas arrancan en año 1, `seed-game.ts`),
+con punteros a 4 pantallas clave (Ministerios, Congreso, Relaciones
+Exteriores, Infraestructura) y mención al Asesor de IA si está disponible.
+
+Nuevo componente `FirstYearGuide`
+(`src/components/game/first-year-guide.tsx`). El descarte se persiste en
+`localStorage` por `gameId` — conveniencia por navegador, no estado de
+juego (si el jugador entra desde otro dispositivo la vuelve a ver, sin
+consecuencia real).
+
+**Corrección durante la implementación:** el primer intento leía
+`localStorage` con `useEffect` + `setState`, un antipatrón real que
+`eslint` marcó como error (`react-hooks/set-state-in-effect` — llamar
+`setState` sincrónicamente dentro de un efecto). Reescrito con
+`useSyncExternalStore`, la API que React recomienda específicamente para
+sincronizar con una fuente externa (como `localStorage`) sin caer en ese
+antipatrón ni en un mismatch de hidratación (`getServerSnapshot` devuelve
+"oculto" siempre, para que el primer render en servidor nunca muestre la
+guía — se revela recién en cliente si corresponde).
+
+**Hallazgo real y corregido de paso, no parte de F6.1 pero descubierto al
+implementarlo:** al leer `game-shell.tsx` para enganchar la guía, se
+notó que su navegación real (`NAV_ITEMS`, array inline) no coincidía con
+`src/components/game/sidebar.tsx` (donde se habían agregado los links de
+`/relaciones-exteriores` e `/infraestructura` en sesiones anteriores).
+`sidebar.tsx` resultó ser código muerto — el layout real usa `GameShell`
+exclusivamente, sin importar `sidebar.tsx` en ningún lado, desde la sesión
+de "Rediseño GOV.OS Arkon" (mucho antes de este trabajo). Los 2 links
+nunca aparecieron en la navegación real de la app. Corregido en un commit
+separado (`fix`, no parte de F6.1): agregados ambos a `NAV_ITEMS`, borrado
+`sidebar.tsx`. Documentado en `KNOWN_ISSUES.md` #11.
+
+Verificación: `npx vitest run` 876/876 sin cambios (feature de UI pura, no
+agrega lógica de motor), `tsc --noEmit` en 0 (se mantiene), `eslint`
+limpio (tras corregir el antipatrón), `npm run build` compila limpio (se
+mantiene). Sin base de datos ni navegador en este entorno, la
+verificación se limitó a tipos/lint/build — no se pudo confirmar
+visualmente el render en un navegador real.

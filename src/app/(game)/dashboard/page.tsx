@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useGameStore } from "@/lib/store/game-store";
 import { getGameState, getSnapshots } from "@/app/actions/game";
 import { getDemoGameId } from "@/app/actions/demo";
+import { checkAiAvailability } from "@/app/actions/ai";
 import { LongRunningDecisionsPanel } from "@/components/game/long-running-decisions-panel";
+import { FirstYearGuide } from "@/components/game/first-year-guide";
 import Link from "next/link";
 
 /* ── Colores de ministerios ─────────────────────────────────────────────────── */
@@ -233,12 +235,18 @@ function Card({
 /* ── Página principal ────────────────────────────────────────────────────────── */
 export default function DashboardPage() {
   const gameState   = useGameStore((s) => s.gameState);
+  const gameId      = useGameStore((s) => s.gameId);
   const setGameState= useGameStore((s) => s.setGameState);
   const setGameId   = useGameStore((s) => s.setGameId);
   const setSnapshots= useGameStore((s) => s.setSnapshots);
   const lastTurn    = useGameStore((s) => s.lastTurnResult);
   const [loaded, setLoaded] = useState(false);
   const [noGames, setNoGames] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
+
+  useEffect(() => {
+    checkAiAvailability().then(setAiAvailable);
+  }, []);
 
   useEffect(() => {
     getDemoGameId().then((id) => {
@@ -364,6 +372,8 @@ export default function DashboardPage() {
           {(gameState.population / 1e6).toFixed(1)}M
         </div>
       </div>
+
+      <FirstYearGuide gameId={gameId ?? ""} currentYear={gameState.currentYear} aiAvailable={aiAvailable} />
 
       {/* ─── 4 tarjetas de indicadores ─── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 18 }}>
