@@ -19,6 +19,7 @@ import { AGRICULTURE_CRISIS_DETECTORS } from "./agriculture";
 import { SOCIAL_DEVELOPMENT_CRISIS_DETECTORS } from "./social-development";
 import { INFRASTRUCTURE_CRISIS_DETECTORS } from "./infrastructure";
 import { GEOPOLITICS_CRISIS_DETECTORS } from "./geopolitics";
+import { ENVIRONMENT_CRISIS_DETECTORS } from "./environment";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -556,4 +557,5 @@ export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   // sesion (ver geopolitics.ts). La clave solo agrupa — turn.ts itera
   // Object.values(CRISIS_DETECTORS), ignora las claves.
   GEOPOLITICS: GEOPOLITICS_CRISIS_DETECTORS,
+  ENVIRONMENT: ENVIRONMENT_CRISIS_DETECTORS,
 };

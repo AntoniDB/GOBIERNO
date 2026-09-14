@@ -2631,3 +2631,43 @@ Educación subió infraestructura en las 4 regiones del preset (+8 c/u),
 Desarrollo Social redujo `povertyModifier` en las 4 (-0.1 c/u), Agricultura
 solo afectó la única región RURAL del preset (+8), dejando
 CAPITAL/URBAN/COASTAL intactas.
+
+---
+
+## Medio Ambiente — crisis NATURAL_DISASTER (cierra un tercio de PHASE2.md #8, sept 2026)
+
+Environment era el único de los 9 ministerios sembrados sin ningún
+`CrisisDetector` propio (los otros 8 ya tienen al menos uno desde F3.x/F5.x).
+Cierra el pendiente "desastres naturales intensificados" de `PHASE2.md` #8
+(quedan 2 de 3 pendientes de ese ítem: conexión a salud, deliberadamente
+fuera de alcance, y emisiones como concepto propio).
+
+`detectNaturalDisaster` — calidad ambiental
+(`calculateEnvironmentalQuality`) por debajo de
+`NATURAL_DISASTER_QUALITY_THRESHOLD` intensifica el riesgo de un desastre
+que golpea `infrastructureLevel` de una región RURAL elegida al azar
+(permanente, mismo criterio que `BLACKOUT_CRISIS`/`BANK_RUN` — no decae
+solo, se repara con una LRD).
+
+**Hallazgo de calibración durante la implementación:** el primer valor de
+`NATURAL_DISASTER_QUALITY_THRESHOLD` (35) era **inalcanzable** —
+`calculateEnvironmentalQuality` tiene la forma `BASE(40) + factor×impacto
++ factor×regulación`, y como `ministryImpact`/`regulación` nunca son
+negativos, la calidad **nunca baja de 40** bajo ningún parámetro válido.
+Un umbral de 35 nunca se habría disparado en una partida real — se detectó
+al escribir los tests (la prueba probabilística fallaba consistentemente
+con distintas semillas) y se corrigió a 50 antes de comitear, con el
+razonamiento documentado inline en `balance.ts` para que no se repita el
+mismo error al calibrar un umbral similar en el futuro.
+
+Se recupera con `AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION` (LRD regional)
+o `AGRICULTURE_NATIONAL_MODERNIZATION_PLAN` (LRD nacional) — cierra un loop
+temático con el trabajo de LRD de Fase 4: mala gestión ambiental daña
+infraestructura rural, que el jugador repara invirtiendo en agricultura.
+
+Verificación: `npx vitest run` (863→868, 5 tests nuevos, todos verdes tras
+la recalibración), `tsc --noEmit` en 0 (se mantiene), `eslint` limpio,
+`npm run build` compila limpio (se mantiene). Script exploratorio vía
+`processTurn` real: calidad forzada a 41.5 (bajo el umbral de 50), disparo
+en el primer intento, región rural correcta perdió exactamente 15 puntos
+de infraestructura.

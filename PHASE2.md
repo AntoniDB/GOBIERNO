@@ -129,17 +129,26 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   autonomía/efectividad del organismo `CENTRAL_BANK` (antes huérfano). Ver
   `BALANCE.md` § "Ministerio de Economía — núcleo común (F3.2)".
 
-### 8. Medio ambiente y cambio climatico — 🔄 PARCIAL (F5.3, sept 2026)
+### 8. Medio ambiente y cambio climatico — 🔄 PARCIAL, 1 de 3 pendientes resuelto (F5.3 + sept 2026)
 - **Concepto**: Contaminacion, emisiones, desastres naturales intensificados
 - **Estado**: `environment.ts:calculateEnvironmentalQuality` conecta
   regulación ambiental + inversión en energías limpias del ministerio
   ENVIRONMENT (ya sembrado) a la seguridad alimentaria (Agricultura, F3.6)
   vía `calculateFoodSecurityWithEnvironment`. Deliberadamente NO se conectó
   a Salud (sistema de enfermedades demasiado sensible para esta sesión de
-  alcance ligero) ni a eventos/desastres naturales.
-- **Pendiente**: conexión a salud, desastres naturales intensificados,
-  emisiones como concepto propio (hoy es un solo indicador agregado de
-  "calidad ambiental", no un desglose de contaminación/emisiones).
+  alcance ligero).
+- ✅ **Resuelto (sept 2026):** desastres naturales intensificados.
+  `detectNaturalDisaster` (`environment.ts`) — calidad ambiental baja
+  (bajo `NATURAL_DISASTER_QUALITY_THRESHOLD`) intensifica el riesgo de un
+  desastre que golpea `infrastructureLevel` de una región RURAL al azar
+  (permanente, como `BLACKOUT_CRISIS` — se repara con
+  `AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION` o el plan nacional de
+  modernización, cerrando un loop temático con esas LRD de Fase 4). Era el
+  único de los 9 ministerios sembrados sin ningún `CrisisDetector` propio.
+- **Pendiente:** conexión a salud (deliberadamente fuera de alcance, ver
+  arriba); emisiones como concepto propio (hoy es un solo indicador
+  agregado de "calidad ambiental", no un desglose de contaminación/
+  emisiones).
 
 ---
 

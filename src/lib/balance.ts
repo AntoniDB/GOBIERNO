@@ -1432,6 +1432,26 @@ export const BALANCE = {
   /** Cuanto de la calidad ambiental (0-1) se traduce en bono/penalidad de seguridad alimentaria. */
   ENVIRONMENT_FOOD_SECURITY_FACTOR: 8,
 
+  // ─── Crisis: NATURAL_DISASTER (cierra PHASE2.md #8 "desastres naturales
+  // intensificados", sept 2026) ────────────────────────────────────────────
+  // Unico ministerio de los 9 sembrados sin ningun CrisisDetector propio
+  // hasta ahora. Calidad ambiental baja (bajo BASE=40, señal de
+  // subinversion) intensifica el riesgo de un desastre natural — efecto
+  // inmediato (sin duracion, como BLACKOUT_CRISIS/BANK_RUN) sobre
+  // infrastructureLevel de una region RURAL al azar (las mas expuestas a
+  // inundaciones/sequias). Mismo campo directamente mutable que ya usan
+  // las Capas A/LRD de Fase 4 — se recupera con AGRICULTURE_IRRIGATION_
+  // SYSTEM_CONSTRUCTION o el plan nacional, cerrando un loop tematico con
+  // ese trabajo.
+  // 50, no 35: calculateEnvironmentalQuality nunca baja de ENVIRONMENT_
+  // QUALITY_BASE=40 (ministryImpact/regulacion solo SUMAN, nunca restan) —
+  // un umbral por debajo de 40 nunca dispararia. 50 separa con margen un
+  // escenario de gestion mala (efficiency/regulacion bajos, quality~41-45)
+  // de uno bueno (quality~60-70).
+  NATURAL_DISASTER_QUALITY_THRESHOLD: 50,
+  NATURAL_DISASTER_BASE_PROB: 0.05,
+  NATURAL_DISASTER_INFRA_PENALTY: 15,
+
   // LABOR: regulacion laboral + capacitacion mueven el desempleo real —
   // extiende calculateUnemployment (legacy, indicators.ts) igual que
   // Agricultura extendio calculateFoodSecurity en F3.6.

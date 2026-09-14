@@ -1,6 +1,8 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, AgricultureSectorState } from "@/lib/engine/types";
-import { calculateEnvironmentalQuality, calculateFoodSecurityWithEnvironment } from "@/lib/engine/environment";
+import type { GameState, MinistryState, AgricultureSectorState, RegionState } from "@/lib/engine/types";
+import { calculateEnvironmentalQuality, calculateFoodSecurityWithEnvironment, detectNaturalDisaster } from "@/lib/engine/environment";
+import { createRNG } from "@/lib/rng";
+import { BALANCE } from "@/lib/balance";
 
 function crearMinisterioAmbiente(overrides?: Partial<MinistryState>): MinistryState {
   return {
@@ -14,6 +16,21 @@ function crearMinisterioAmbiente(overrides?: Partial<MinistryState>): MinistrySt
     producedResources: {},
     consumedResources: {},
     healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
+    ...overrides,
+  };
+}
+
+function crearRegion(overrides?: Partial<RegionState>): RegionState {
+  return {
+    id: "region-1",
+    name: "Región de Prueba",
+    type: "RURAL",
+    populationPercent: 20,
+    povertyRate: 30,
+    infrastructureLevel: 40,
+    accessModifier: 0.5,
+    povertyModifier: 1.0,
+    healthCoverage: { primary: { facilities: 1, beds: 50, operationalCost: 100_000 }, secondary: { facilities: 0, beds: 0, operationalCost: 0 }, tertiary: { facilities: 0, beds: 0, operationalCost: 0 } },
     ...overrides,
   };
 }
@@ -125,5 +142,66 @@ describe("calculateFoodSecurityWithEnvironment", () => {
       agricultureSectors: crearSectoresAgricolas().map((s) => ({ ...s, yield: 100 })),
     });
     expect(calculateFoodSecurityWithEnvironment(state)).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("detectNaturalDisaster (cierra PHASE2.md #8, sept 2026)", () => {
+  it("no dispara con calidad ambiental buena, aunque haya regiones rurales", () => {
+    const state = crearEstadoBase({
+      ministries: [crearMinisterioAmbiente({ efficiency: 95, subDecisions: { regulacionAmbiental: 95 } })],
+      regions: [crearRegion({ id: "r1" })],
+    });
+    expect(calculateEnvironmentalQuality(state)).toBeGreaterThanOrEqual(BALANCE.NATURAL_DISASTER_QUALITY_THRESHOLD);
+    expect(detectNaturalDisaster(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("no dispara sin regiones RURAL, aunque la calidad sea mala", () => {
+    const state = crearEstadoBase({
+      ministries: [crearMinisterioAmbiente({ efficiency: 5, subDecisions: { regulacionAmbiental: 5 } })],
+      regions: [crearRegion({ id: "r1", type: "URBAN" })],
+    });
+    expect(detectNaturalDisaster(state, createRNG("x"))).toEqual([]);
+  });
+
+  it("puede disparar con calidad ambiental mala y regiones rurales (prob favorable)", () => {
+    let disparo = false;
+    for (let i = 0; i < 150 && !disparo; i++) {
+      const state = crearEstadoBase({
+        ministries: [crearMinisterioAmbiente({ efficiency: 5, subDecisions: { regulacionAmbiental: 5 } })],
+        regions: [crearRegion({ id: "r1" })],
+      });
+      if (detectNaturalDisaster(state, createRNG(`disaster-${i}`)).length > 0) disparo = true;
+    }
+    expect(disparo).toBe(true);
+  });
+
+  it("al disparar, reduce infrastructureLevel de la region rural afectada", () => {
+    let ev = null;
+    let stateFinal: GameState | null = null;
+    for (let i = 0; i < 50 && !ev; i++) {
+      const state = crearEstadoBase({
+        ministries: [crearMinisterioAmbiente({ efficiency: 5, subDecisions: { regulacionAmbiental: 5 } })],
+        regions: [crearRegion({ id: "r1", infrastructureLevel: 40 })],
+      });
+      const result = detectNaturalDisaster(state, createRNG(`disaster-fx-${i}`));
+      if (result.length > 0) { ev = result[0]; stateFinal = state; }
+    }
+    expect(ev).not.toBeNull();
+    expect(stateFinal!.regions[0].infrastructureLevel).toBe(40 - BALANCE.NATURAL_DISASTER_INFRA_PENALTY);
+  });
+
+  it("nunca baja infrastructureLevel de 0", () => {
+    let ev = null;
+    let stateFinal: GameState | null = null;
+    for (let i = 0; i < 50 && !ev; i++) {
+      const state = crearEstadoBase({
+        ministries: [crearMinisterioAmbiente({ efficiency: 5, subDecisions: { regulacionAmbiental: 5 } })],
+        regions: [crearRegion({ id: "r1", infrastructureLevel: 5 })],
+      });
+      const result = detectNaturalDisaster(state, createRNG(`disaster-floor-${i}`));
+      if (result.length > 0) { ev = result[0]; stateFinal = state; }
+    }
+    expect(ev).not.toBeNull();
+    expect(stateFinal!.regions[0].infrastructureLevel).toBeGreaterThanOrEqual(0);
   });
 });
