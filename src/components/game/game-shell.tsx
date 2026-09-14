@@ -10,6 +10,24 @@ import { NotificationsPanel } from "@/components/game/notifications-panel";
 import { AiAdvisorPanel } from "@/components/game/ai-advisor-panel";
 import { PendingDecisionModal } from "@/components/game/pending-decision-modal";
 import { checkAiAvailability } from "@/app/actions/ai";
+import type { AutoAdvanceSpeed } from "@/lib/store/game-store";
+
+// F6.2 (SPEC §2, Fase 6, sept 2026) — milisegundos entre avances automáticos
+// por velocidad. Vive junto al efecto que lo consume, no en el store (el
+// store solo guarda la preferencia, no el detalle de intervalo — ver
+// game-store.ts).
+const AUTO_ADVANCE_DELAY_MS: Record<Exclude<AutoAdvanceSpeed, "off">, number> = {
+  slow: 8000,
+  normal: 4000,
+  fast: 2000,
+};
+
+const AUTO_ADVANCE_OPTIONS: { key: AutoAdvanceSpeed; label: string }[] = [
+  { key: "off", label: "OFF" },
+  { key: "slow", label: "▶" },
+  { key: "normal", label: "▶▶" },
+  { key: "fast", label: "▶▶▶" },
+];
 
 const NAV_ITEMS = [
   { label: "DASHBOARD", icon: "▣", href: "/dashboard" },
@@ -42,6 +60,8 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   const isLoading = useGameStore((s) => s.isLoading);
   const gameOver = useGameStore((s) => s.gameOver);
   const gameId = useGameStore((s) => s.gameId);
+  const autoAdvanceSpeed = useGameStore((s) => s.autoAdvanceSpeed);
+  const setAutoAdvanceSpeed = useGameStore((s) => s.setAutoAdvanceSpeed);
   const pathname = usePathname();
   const router = useRouter();
   const [showNotifications, setShowNotifications] = useState(false);
@@ -85,6 +105,26 @@ export function GameShell({ children }: { children: React.ReactNode }) {
   // F2.1: mientras haya una decision de crisis sin resolver, no se puede
   // avanzar el mes. El modal (montado siempre) exige elegir una opcion.
   const hasPendingDecisions = (gameState?.pendingDecisions ?? []).some((d) => !d.resolvedAt);
+
+  // F6.2 (SPEC §2, sept 2026) — avance automatico. Un unico setTimeout por
+  // "tick elegible"; el cleanup lo cancela en cada cambio de dependencias, y
+  // depender de `isLoading` es lo que impide un segundo avance mientras el
+  // anterior todavia esta en vuelo (los 2 postmortems de ISSUES.md son sobre
+  // exactamente esa carrera). El siguiente tick solo se re-agenda cuando
+  // isLoading vuelve a false, nunca en paralelo.
+  useEffect(() => {
+    if (autoAdvanceSpeed === "off") return;
+    if (!gameState || gameOver || hasPendingDecisions || isLoading) return;
+    const delay = AUTO_ADVANCE_DELAY_MS[autoAdvanceSpeed];
+    const timer = setTimeout(() => {
+      advanceMonth()
+        .then(() => setShowNotifications(true))
+        .catch(() => {
+          /* store handles errors */
+        });
+    }, delay);
+    return () => clearTimeout(timer);
+  }, [autoAdvanceSpeed, gameState, gameOver, isLoading, hasPendingDecisions, advanceMonth]);
 
   const president =
     gameState?.officials?.find((o) => o.role === "POLITICAL_LEADER")?.name ?? "Presidente";
@@ -297,6 +337,38 @@ export function GameShell({ children }: { children: React.ReactNode }) {
             }}
           >
             TURNO {turnLabel}
+          </div>
+          <div style={{ display: "flex", gap: 2 }} title="Avance automático (F6.2)">
+            {AUTO_ADVANCE_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                onClick={() => setAutoAdvanceSpeed(opt.key)}
+                disabled={!gameState || !!gameOver}
+                title={
+                  opt.key === "off"
+                    ? "Avance automático desactivado"
+                    : `Avance automático: ${opt.label}`
+                }
+                style={{
+                  cursor: !gameState || !!gameOver ? "not-allowed" : "pointer",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  minWidth: 28,
+                  height: 28,
+                  padding: "0 6px",
+                  background: autoAdvanceSpeed === opt.key ? "#00C2B8" : "#1A1A2E",
+                  border: `2px solid ${autoAdvanceSpeed === opt.key ? "#00C2B8" : "rgba(255,255,255,0.2)"}`,
+                  fontFamily: ff,
+                  fontSize: 10,
+                  fontWeight: 900,
+                  color: autoAdvanceSpeed === opt.key ? "#0A0A0A" : "rgba(255,255,255,0.5)",
+                  opacity: !gameState || !!gameOver ? 0.5 : 1,
+                }}
+              >
+                {opt.label}
+              </button>
+            ))}
           </div>
           {aiAvailable && (
             <button

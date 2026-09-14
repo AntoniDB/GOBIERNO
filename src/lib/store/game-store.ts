@@ -4,6 +4,14 @@ import { advanceMonth as advanceMonthAction } from "@/app/actions/turn";
 import { resolvePendingDecision as resolvePendingDecisionAction } from "@/app/actions/decisions";
 import { getGameState } from "@/app/actions/game";
 
+/**
+ * Velocidad de avance automático (F6.2, SPEC §2) — "off" desactiva por
+ * completo. El intervalo real por velocidad vive en `AUTO_ADVANCE_DELAY_MS`
+ * (`game-shell.tsx`, junto al efecto que lo consume) para no acoplar el
+ * store a un detalle de UI.
+ */
+export type AutoAdvanceSpeed = "off" | "slow" | "normal" | "fast";
+
 export interface GameStore {
   // ─── Estado ────────────────────────────────────────────────────────────────
   gameId: string | null;
@@ -14,6 +22,7 @@ export interface GameStore {
   pendingInput: TurnInput;
   snapshots: MonthSnapshotData[];
   gameOver: GameOverResult | null;
+  autoAdvanceSpeed: AutoAdvanceSpeed;
 
   // ─── Acciones ──────────────────────────────────────────────────────────────
   setGameState: (state: GameState) => void;
@@ -39,6 +48,7 @@ export interface GameStore {
   cancelProgram: (programId: string) => void;
   updateTradeFlowTarget: (tradeFlowId: string, targetVolume: number) => void;
   proposeTreaty: (countryId: string, type: string) => void;
+  setAutoAdvanceSpeed: (speed: AutoAdvanceSpeed) => void;
 }
 
 export const useGameStore = create<GameStore>((set, get) => ({
@@ -50,6 +60,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   pendingInput: {},
   snapshots: [],
   gameOver: null,
+  autoAdvanceSpeed: "off",
 
   setGameState: (state: GameState) => {
     set({ gameState: state });
@@ -320,5 +331,13 @@ export const useGameStore = create<GameStore>((set, get) => ({
         },
       };
     });
+  },
+
+  // F6.2 (sept 2026): velocidad de avance automatico. El temporizador en si
+  // vive en GameShell (efecto dependiente de este valor) — el store solo
+  // guarda la preferencia, no el intervalo activo, para que un cambio de
+  // pantalla no lo pierda.
+  setAutoAdvanceSpeed: (speed: AutoAdvanceSpeed) => {
+    set({ autoAdvanceSpeed: speed });
   },
 }));

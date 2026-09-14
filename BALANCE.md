@@ -2765,3 +2765,61 @@ limpio (tras corregir el antipatrón), `npm run build` compila limpio (se
 mantiene). Sin base de datos ni navegador en este entorno, la
 verificación se limitó a tipos/lint/build — no se pudo confirmar
 visualmente el render en un navegador real.
+
+## Fase 6 — F6.2: avance automático de mes configurable (SPEC §2)
+
+`SPEC.md` §2 pide poder avanzar meses sin click manual, a una velocidad
+elegible. Implementado en `GameShell` (`src/components/game/game-shell.tsx`)
+más un campo nuevo en el store (`src/lib/store/game-store.ts`).
+
+**Riesgo explícito antes de tocar esto:** `ISSUES.md` documenta 2
+postmortems sobre condiciones de carrera al avanzar turno (doble avance
+concurrente rompiendo idempotencia). Cualquier mecanismo de avance
+*automático* multiplica la superficie de esa carrera — un usuario real
+jugaría a velocidad alta durante minutos, no un solo click aislado. El
+diseño de abajo está pensado específicamente para no reabrir esa carrera.
+
+**Diseño elegido — un único `setTimeout` "vivo" por vez, nunca un
+`setInterval`:**
+- `autoAdvanceSpeed: "off" | "slow" | "normal" | "fast"` vive en el store
+  (`game-store.ts`) como preferencia pura — sobrevive a cambios de
+  pantalla, no vive el temporizador en sí.
+- El temporizador vive en un solo `useEffect` en `GameShell`, con
+  dependencias `[autoAdvanceSpeed, gameState, gameOver, isLoading,
+  hasPendingDecisions, advanceMonth]`. Se agenda un `setTimeout` que llama
+  a `advanceMonth()` solo si `autoAdvanceSpeed !== "off"` y no hay ninguna
+  condición bloqueante (`gameOver`, `hasPendingDecisions`, `isLoading`).
+- La pieza que evita el doble avance: `isLoading` es parte de las
+  dependencias Y de la condición de guarda. Mientras `advanceMonth()` está
+  en vuelo, `isLoading` es `true` (lo pone el propio store,
+  `game-store.ts:82`), así que el efecto no agenda un nuevo timer. Cuando
+  la llamada resuelve (`finally { set({ isLoading: false }) }`), el efecto
+  se re-ejecuta —por el cambio de dependencia— y recién ahí agenda el
+  siguiente tick. Esto hace imposible que 2 llamados a `advanceMonth()`
+  estén en vuelo al mismo tiempo por la vía automática, sin necesitar un
+  `useRef` adicional: el guard ya existente (`isLoading`, que también
+  deshabilita el botón manual "AVANZAR") es la única fuente de verdad.
+- El cleanup del efecto (`clearTimeout`) cubre el caso de que cualquier
+  dependencia cambie antes del disparo (usuario cambia de velocidad,
+  aparece una decisión pendiente, termina la partida) — nunca queda un
+  timer huérfano corriendo contra un estado viejo.
+- Duración por velocidad, en `AUTO_ADVANCE_DELAY_MS`
+  (`game-shell.tsx`, constante de módulo, no en `balance.ts` — es un
+  detalle de UI/UX, no de balance de juego): `slow` 8000ms, `normal`
+  4000ms, `fast` 2000ms.
+
+**UI:** 4 botones segmentados (`OFF`/`▶`/`▶▶`/`▶▶▶`) junto al botón
+"AVANZAR" existente, estilo brutalista consistente con el resto de
+`game-shell.tsx`. Se deshabilitan sin partida activa o con partida
+terminada, igual que el resto de los controles de turno.
+
+Verificación: `npx vitest run` 876/876 sin cambios (la lógica es un efecto
+de React, no una función pura nueva — no hay nada que testear
+unitariamente sin extraer un helper, y no se justificó extraer uno solo
+para envolver un `Record` de 3 entradas), `tsc --noEmit` en 0, `eslint`
+sin regresión (mismo warning preexistente de `corruption` no usado,
+confirmado idéntico contra el baseline con `git stash`), `npm run build`
+compila limpio. Sin base de datos ni navegador en este entorno, no se
+pudo jugar una partida real a velocidad alta para confirmar
+empíricamente la ausencia de doble avance — queda pendiente para cuando
+el usuario lo pruebe en una partida real (ver `KNOWN_ISSUES.md`).
