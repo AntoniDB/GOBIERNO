@@ -341,6 +341,45 @@ de 95 a 76 problemas — exactamente los 19 de menos). `npx vitest run`
 era puramente de `eslint`, no de `tsc`). `npm run build` sigue compilando
 limpio (ver #5/#7).
 
+---
+
+## 11. `src/components/game/sidebar.tsx` — componente muerto, 2 links nunca visibles — ✅ RESUELTO (sept 2026)
+
+**Descripción:** al construir la vista `/relaciones-exteriores`
+(sept 2026) y luego `/infraestructura`, se agregaron sus links de
+navegación a `src/components/game/sidebar.tsx` — pero ese componente
+**no lo importa nadie**. El layout real (`src/app/(game)/layout.tsx`) usa
+`GameShell` (`game-shell.tsx`), que renderiza su propia navegación inline
+con un array `NAV_ITEMS` separado y NO tiene ni tuvo nunca un import de
+`sidebar.tsx`. Confirmado con `grep` (cero resultados en todo `src/app`,
+sin imports dinámicos). `sidebar.tsx` databa de "sesión 2/3" — quedó
+huérfano desde que `game-shell.tsx` lo reemplazó con su propia
+navegación inline en la sesión de "Rediseño GOV.OS Arkon" (mucho antes de
+esta auditoría), y nadie lo borró.
+
+**Consecuencia real:** los links a `/relaciones-exteriores` e
+`/infraestructura` — ambas vistas terminadas y funcionando — **nunca
+aparecieron en la navegación real de la app**, solo en un componente
+fantasma. Las páginas seguían siendo accesibles por URL directa, pero
+invisibles para cualquiera navegando desde el menú.
+
+**Corrección:** agregados ambos links a `NAV_ITEMS` en `game-shell.tsx`
+(los que sí se renderizan) y borrado `sidebar.tsx` (dead code confirmado,
+mismo criterio que el ítem #3 de este archivo).
+
+**Cómo se detectó:** al implementar F6.1 (tutorial guiado), se leyó
+`game-shell.tsx` para enganchar el tutorial ahí y se notó que su
+`NAV_ITEMS` no coincidía con `sidebar.tsx` — ninguna verificación previa
+había comprobado que los links agregados fueran realmente visibles en la
+app corriendo (imposible en este entorno sin base de datos/navegador; el
+ritual de verificación de cada sesión se limitó a `tsc`/`eslint`/tests,
+que no detectan un componente huérfano).
+
+**Verificación:** `npx vitest run` 876/876 sin cambios, `tsc --noEmit` en
+0 (se mantiene), `eslint` sin advertencias nuevas (la única preexistente
+en `game-shell.tsx` es de antes de este cambio, confirmado con
+`git stash`), `npm run build` compila limpio (se mantiene).
+
 **Hallazgo relacionado, aún pendiente:** la corrida completa de `eslint .`
 también reveló 71 errores preexistentes de `no-explicit-any` (concentrados
 en `app/actions/game.ts`, `lib/engine/programs.ts` y

@@ -17,6 +17,8 @@ const NAV_ITEMS = [
   { label: "CONGRESO", icon: "⬢", href: "/congreso" },
   { label: "JUSTICIA", icon: "⚖", href: "/justicia" },
   { label: "POBLACIÓN", icon: "◈", href: "/poblacion" },
+  { label: "RELACIONES EXT.", icon: "⊕", href: "/relaciones-exteriores" },
+  { label: "INFRAESTRUCTURA", icon: "▤", href: "/infraestructura" },
   { label: "MEDIOS", icon: "◉", href: "/medios" },
   { label: "RÉGIMEN", icon: "◆", href: "/regimen" },
   { label: "REPORTES", icon: "▦", href: "/reportes" },
