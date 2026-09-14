@@ -21,7 +21,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     inflation: 5,
     lifeExpectancy: 68,
     ministries: [
-      { id: "min-economia", key: "economia", budgetPercent: 10, efficiency: 50, internalCorruption: 10, subDecisions: {}, ministerOfficialId: "off-min" },
+      { id: "min-economia", key: "economia", budgetPercent: 10, efficiency: 50, internalCorruption: 10, subDecisions: {}, ministerOfficialId: "off-min", producedResources: {}, consumedResources: {}, healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 } },
     ],
     officials: [],
     parties: [],
@@ -44,6 +44,26 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    programs: [],
+    resourceStocks: [],
+    regions: [],
+    diseases: [],
+    diseasePrevalences: [],
+    diseaseMortality: 0,
+    healthEfficiencyStreak: 0,
+    consecutiveSaturationMonths: {},
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
     ...overrides,
   };
 }
@@ -53,6 +73,7 @@ function crearFuncionario(overrides?: Partial<OfficialState>): OfficialState {
     id: "off-1",
     name: "Funcionario X",
     role: "MINISTER",
+    specialty: null,
     ministryId: "min-economia",
     partyId: null,
     loyalty: 50,
@@ -108,7 +129,7 @@ describe("updateOfficialCorruption", () => {
   it("presupuestos altos incrementan la corrupción adicionalmente", () => {
     const state = crearEstadoBase({
       ministries: [
-        { id: "min-economia", key: "economia", budgetPercent: 30, efficiency: 50, internalCorruption: 10, subDecisions: {}, ministerOfficialId: "off-min" },
+        { id: "min-economia", key: "economia", budgetPercent: 30, efficiency: 50, internalCorruption: 10, subDecisions: {}, ministerOfficialId: "off-min", producedResources: {}, consumedResources: {}, healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 } },
       ],
       organisms: [],
       judicialCases: [],
@@ -152,8 +173,8 @@ describe("calculateGlobalCorruption", () => {
   it("calcula promedio ponderado (ministros pesan 3x)", () => {
     const officials: OfficialState[] = [
       crearFuncionario({ corruption: 30, role: "MINISTER" }),
-      crearFuncionario({ id: "off-2", name: "Asesor", corruption: 10, role: "ADVISOR", ministryId: null }),
-      crearFuncionario({ id: "off-3", name: "Director", corruption: 20, role: "DIRECTOR", ministryId: null }),
+      crearFuncionario({ id: "off-2", name: "Asesor", corruption: 10, role: "ADVISOR", specialty: null, ministryId: null }),
+      crearFuncionario({ id: "off-3", name: "Director", corruption: 20, role: "DIRECTOR", specialty: null, ministryId: null }),
     ];
     // pesos: 3 + 1 + 1 = 5
     // suma: 30*3 + 10*1 + 20*1 = 90 + 10 + 20 = 120

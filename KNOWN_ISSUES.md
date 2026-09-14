@@ -106,16 +106,16 @@ la mayoría no eran del mismo tipo de bug ni estaban en el mismo lugar.
 0** — confirmado dos veces seguidas para descartar un fluke. El camino fue
 `fin/page.tsx` → `advisor.ts` → `ai.ts` → `seed-integrity.ts`, cada uno
 resuelto de raíz en la misma auditoría (ver #6, #7, y los 2 casts de JSON
-de Prisma que se arreglaron de paso al cerrar #7). El baseline de
-`tsc --noEmit` bajó de 139 a **95** — y los 95 restantes están **100% en
-archivos de test** (ver #8), cero en `src/`. Seguir rastreando este número
-en cada fase; **95 es el nuevo baseline**, no 139 ni 101.
+de Prisma que se arreglaron de paso al cerrar #7). Con #8 también resuelto,
+**`tsc --noEmit` da 0 errores en todo el proyecto** (era 139 al iniciar
+esta auditoría). **El nuevo baseline es 0** — cualquier error de `tsc` a
+partir de ahora es una regresión real, no ruido histórico que tolerar.
 
-**Recomendación:** correr `npm run build` (no solo `vitest run`) antes de
-cerrar cualquier sesión futura — ya compila limpio, así que cualquier
-regresión futura se detecta de inmediato. Los 95 errores restantes son
-puramente de fixtures de test (#8), catalogados y sin afectar la ejecución
-real.
+**Recomendación:** correr `npm run build` Y `tsc --noEmit` (no solo
+`vitest run`) antes de cerrar cualquier sesión futura — ambos compilan
+limpio ahora, así que cualquier regresión futura (en `src/` o en tests) se
+detecta de inmediato, sin tener que decidir primero si un error nuevo es
+"parte del ruido de siempre".
 
 ---
 
@@ -217,31 +217,63 @@ los 6 archivos tocados (sin advertencias, ni siquiera preexistentes).
 
 ---
 
-## 8. Fixtures de tests desactualizados frente a `MinistryState`/`OfficialState` — ⚠️ PENDIENTE, catalogado (sept 2026)
+## 8. Fixtures de tests desactualizados frente a `MinistryState`/`OfficialState` — ✅ RESUELTO (sept 2026)
 
-**Descripción:** los 95 errores restantes de `tsc --noEmit` (100% del
-baseline actual — ver #5/#7) están en **archivos de test**
+**Descripción original:** los 95 errores restantes de `tsc --noEmit` (100%
+del baseline en ese momento — ver #5/#7) estaban en **archivos de test**
 (`tests/engine/*.test.ts`, `tests/ai/*.test.ts` — 24 archivos,
-`game-over.test.ts` con 17 es el peor caso), todos con la
-MISMA causa raíz que #6 pero en fixtures de test en vez de código de
-producción: los helpers `crearMinisterio()`/`crearOficial()` (con distintos
-nombres según el archivo) se escribieron antes de que `MinistryState`
-ganara `producedResources`/`consumedResources`/`healthBudgetSplit` y
-`OfficialState` ganara `specialty` (F4.2), y nunca se actualizaron.
+`game-over.test.ts` con 17 el peor caso), con dos causas raíz reales (no
+una sola como se pensó al catalogar el ítem):
 
-**Por qué no se corrigió en esta auditoría:** son ~24 archivos con sus
-propios helpers de fixture (no un registro central) — una corrección real
-requeriría tocar cada uno y confirmar que ninguno ya declaraba esos campos
-con otro nombre. Mecánico pero grande; **no afecta la ejecución de los
-tests** (`npx vitest run` transpila cada archivo con esbuild sin
-type-check de programa completo, ver #5) — los 850 tests pasan igual.
-Buen candidato para una sesión de limpieza dedicada, no para intercalar
-con feature work.
+1. La misma que #6 pero en fixtures: `MinistryState` ganó
+   `producedResources`/`consumedResources`/`healthBudgetSplit` y
+   `OfficialState` ganó `specialty` (F4.2), y los ~24 helpers locales
+   (`crearMinisterio()`/`crearOficial()`, nombres distintos por archivo, sin
+   registro central) nunca se actualizaron.
+2. **`GameState` mismo creció mucho más de lo que #6/#8 asumían** —
+   `programs`, `resourceStocks`, `regions`, `diseases`,
+   `diseasePrevalences`, `countries`, `treaties`, `populationSegments` y
+   ~12 más se agregaron en Fase 3-5 y varios fixtures antiguos (algunos de
+   antes de F3.1) nunca los incorporaron. Un par de errores sueltos más:
+   un `ActiveLawState` con `key` en vez de `lawKey`, dos `MediaState` con
+   `ideologicalAffinity` como string categórico (`"CENTER"`) en vez de
+   `Ideology` — resabios de un formato anterior al que existe hoy — y un
+   `beforeEach` sin importar en `tests/ai/generator.test.ts`.
 
-**Cómo verificar el progreso futuro:** `DATABASE_URL="postgresql://x" npx
-tsc --noEmit -p tsconfig.json 2>&1 | grep "error TS" | sed -E 's/\(.*//' |
-sort | uniq -c | sort -rn` — agrupa el conteo por archivo, así queda claro
-qué helper de fixture falta actualizar en cada uno.
+**Corrección:** los ~24 archivos, campo por campo, verificando con
+`tsc --noEmit` después de cada uno. La mayoría se resolvió con 2
+inserciones sistemáticas (los 3 campos de `MinistryState`, el 1 de
+`OfficialState`) más, donde hacía falta, los ~20 campos de crecimiento de
+`GameState` con valores por defecto vacíos/cero — **solo los que
+realmente faltaban en cada archivo**, no un bloque ciego.
+
+**Error real cometido y corregido en el camino (documentado por
+transparencia):** el primer intento de automatizar la detección de "qué
+campos ya están presentes" usó `new RegExp(`\b${key}:`)` — pero `\b`
+dentro de un STRING de JS (no un literal de regex) es el carácter de
+backspace, no un ancla de límite de palabra, así que la detección de
+presencia nunca funcionó y el script insertó los 20 campos en TODOS los
+archivos sin importar si ya existían. En 5 archivos con datos reales de
+`regions`/`diseases` ya declarados (`health-3a-integration.test.ts` y
+otros 4), esto creó **claves duplicadas dentro del mismo literal** —
+JS/TS se queda con la ÚLTIMA, así que los datos reales quedaron
+silenciosamente tapados por arrays vacíos, rompiendo 8 tests. Detectado
+de inmediato al correr `npx vitest run` después del cambio (nunca se
+comiteó el estado roto) — revertidos esos 5 archivos con `git checkout` y
+rehechos con una versión corregida del script (`indexOf` en vez de
+regex). Lección: para detección de "ya existe" en texto, un `.includes()`
+simple es más seguro que una regex con escapes en un string de JS.
+
+**Resultado: `tsc --noEmit` da 0 errores en todo el proyecto** — bajó de
+95 a 0. Es la primera vez documentada que esto pasa. Sumado a #5/#7/#10,
+`npm run build`, `npx eslint .` (76 problemas, todos catalogados en #9/#10
+como intencionales o pendientes de otra sesión) y ahora `tsc --noEmit`
+están los 3 en su mejor estado documentado del proyecto.
+
+**Verificación:** `npx vitest run` 850/850 en verde en cada paso
+intermedio (nunca se avanzó al siguiente archivo con tests rotos).
+`npm run build` sigue compilando limpio. `eslint` sin cambios (76,
+ninguno nuevo).
 
 ---
 
@@ -257,9 +289,9 @@ auto-documentada inline, pero invisible en cualquier doc de nivel proyecto
 hasta ahora (ni `AGENTS.md` ni este archivo la mencionaban). El motor
 (`src/lib/engine/*`) sí está completamente tipado.
 
-**Por qué importa documentarlo:** el conteo de `tsc --noEmit` (95, ver
-#5/#6/#7/#8) **no incluye ningún error de estos 5 archivos** — están
-completamente fuera del type-check. `advisor.ts`/`ai.ts` (mismo directorio,
+**Por qué importa documentarlo:** el conteo de `tsc --noEmit` (0 desde que
+se cerró #8, ver #5/#6/#7/#8) **no incluye ningún error de estos 5
+archivos** — están completamente fuera del type-check. `advisor.ts`/`ai.ts` (mismo directorio,
 también mapean Prisma → tipos planos) deliberadamente NO tienen
 `@ts-nocheck` — y de hecho SÍ se mantuvieron estrictos a propósito: el
 drift que tenían (#7) se corrigió en vez de silenciarse, confirmando que
@@ -277,33 +309,47 @@ encontrarlo.
 
 ---
 
-## 10. `react-hooks/static-components` — componentes definidos dentro del render — ⚠️ PENDIENTE, catalogado (sept 2026)
+## 10. `react-hooks/static-components` — componentes definidos dentro del render — ✅ RESUELTO (sept 2026)
 
-**Descripción:** `npx eslint .` (corrida completa del repo, nunca antes
-ejecutada como parte de la rutina de verificación — cada fase solo compara
-los archivos tocados contra un baseline de `git stash`, nunca el repo
-entero) reporta 19 errores de `react-hooks/static-components` en
+**Descripción original:** `npx eslint .` (corrida completa del repo, nunca
+antes ejecutada como parte de la rutina de verificación — cada fase solo
+compara los archivos tocados contra un baseline de `git stash`, nunca el
+repo entero) reportaba 19 errores de `react-hooks/static-components` en
 `src/app/(game)/reportes/page.tsx` y `src/components/game/media-card.tsx`:
 componentes de React definidos **dentro** del cuerpo de otro componente
-(recreados en cada render, lo que puede causar remonts innecesarios o
+(recreados en cada render, lo que puede causar remounts innecesarios o
 pérdida de estado local de esos sub-componentes). Patrón real de bug de
 performance/correctness, no solo estilo — los `Bar`/`StatCell` de las
 páginas nuevas de esta sesión (`relaciones-exteriores`, `infraestructura`)
 se definieron a propósito a nivel de módulo, evitando este problema.
 
-**Por qué no se corrigió en esta auditoría:** son 2 archivos preexistentes
-no relacionados con el trabajo de esta sesión; la corrección (mover los
-componentes internos a nivel de módulo) es mecánica pero requiere revisar
-qué props necesitan en cada caso — se cataloga para una sesión de limpieza
-dedicada en vez de mezclarla con esta auditoría.
+**Corrección:**
+- `reportes/page.tsx`: `ChartCard` (no cerraba sobre nada del componente,
+  solo envolvía `children`) movido tal cual a nivel de módulo.
+- `media-card.tsx`: `Btn` cerraba sobre `medium`/`currentAction`/
+  `setMediaAction` del componente padre — movido a nivel de módulo
+  recibiendo `active`/`onClick` ya resueltos como props en vez de cerrar
+  sobre el estado del padre. Los 5 call-sites (`<Btn action="..." .../>`)
+  pasaron a un helper `actionButton(action, label, danger?)` que construye
+  esos props — el helper en sí es una función normal (minúscula, invocada
+  como `{actionButton(...)}`, no como JSX `<ActionButton />`), así que no
+  vuelve a caer en la misma regla.
 
-**Hallazgo relacionado:** la corrida completa de `eslint .` también reveló
-71 errores preexistentes de `no-explicit-any` (concentrados en
-`app/actions/game.ts`, `lib/engine/programs.ts` y
+**Verificación:** los 19 errores desaparecieron (`eslint .` completo bajó
+de 95 a 76 problemas — exactamente los 19 de menos). `npx vitest run`
+850/850 sin cambios. `tsc --noEmit` sin cambio (95, ver #5/#8 — este ítem
+era puramente de `eslint`, no de `tsc`). `npm run build` sigue compilando
+limpio (ver #5/#7).
+
+**Hallazgo relacionado, aún pendiente:** la corrida completa de `eslint .`
+también reveló 71 errores preexistentes de `no-explicit-any` (concentrados
+en `app/actions/game.ts`, `lib/engine/programs.ts` y
 `tests/engine/health-crises.test.ts`) y 5 de `ban-ts-comment` (los mismos 5
-archivos de `@ts-nocheck` del ítem #9) — ninguno nuevo de esta sesión
-(confirmado: son los mismos 3 archivos de siempre, no archivos tocados en
-ninguna fase reciente). **Recomendación:** agregar `npx eslint .`
+archivos de `@ts-nocheck` del ítem #9, un falso positivo — ver #9, no se
+van a quitar) — ninguno nuevo de esta sesión, ninguno relacionado con este
+ítem, no corregidos (los `any` requerirían tipar cada caso, criterio caso
+por caso, no una limpieza mecánica). `eslint .` completo queda en 76
+problemas tras resolver este ítem. **Recomendación:** agregar `npx eslint .`
 (repo completo, no solo archivos tocados) a la rutina de cierre de fase,
 al menos ocasionalmente — el diff-contra-`git-stash` por archivo nunca iba
 a detectar esto porque ningún phase tocó estos 3 archivos.

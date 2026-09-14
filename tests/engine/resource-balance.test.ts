@@ -21,6 +21,7 @@ function crearMinisterio(overrides?: Partial<MinistryState>): MinistryState {
     ministerOfficialId: null,
     producedResources: {},
     consumedResources: {},
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
     ...overrides,
   };
 }
@@ -69,6 +70,25 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    programs: [],
+    regions: [],
+    diseases: [],
+    diseasePrevalences: [],
+    diseaseMortality: 0,
+    healthEfficiencyStreak: 0,
+    consecutiveSaturationMonths: {},
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
     ...overrides,
   };
 }

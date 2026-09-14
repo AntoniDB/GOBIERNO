@@ -2530,3 +2530,51 @@ en `src/`. Nuevo baseline a rastrear: **95**.
 Verificación: `npx vitest run` (850/850 sin cambios), `eslint` limpio en
 los 6 archivos tocados (ni una sola advertencia, ni siquiera preexistente),
 `npm run build` exit code 0 verificado dos veces seguidas.
+
+---
+
+## Cierre de la auditoría — `tsc --noEmit` en 0 errores (sept 2026)
+
+A pedido de Antonio ("continua con lo que queda de la auditoria"): se
+resolvieron los 2 ítems que quedaban abiertos, `react-hooks/static-
+components` (#10) y las fixtures de test desactualizadas (#8).
+
+**#10 — 19 componentes definidos dentro del render:**
+`reportes/page.tsx`'s `ChartCard` (no cerraba sobre nada del componente)
+se movió tal cual a nivel de módulo. `media-card.tsx`'s `Btn` sí cerraba
+sobre `medium`/`currentAction`/`setMediaAction` del padre — se movió
+recibiendo `active`/`onClick` ya resueltos como props, con un helper
+`actionButton(...)` (función normal, no componente) en los 5 call-sites.
+`eslint .` bajó de 95 a 76 problemas.
+
+**#8 — fixtures de test, la limpieza más grande de la sesión:** resultó
+tener 2 causas raíz, no 1: el patrón ya conocido de `MinistryState`/
+`OfficialState` (F4.2), y algo más grande no anticipado al catalogar el
+ítem — `GameState` mismo había crecido mucho más de lo que el catálogo
+original asumía (`programs`, `resourceStocks`, `regions`, `diseases`,
+`countries`, `treaties`, `populationSegments` y ~15 más, todo agregado en
+Fase 3-5), y varios fixtures antiguos nunca los incorporaron. Se procesó
+archivo por archivo (~24), verificando `tsc --noEmit` después de cada uno.
+
+**Error real cometido y corregido en el camino, documentado por
+transparencia (ver KNOWN_ISSUES.md #8 para el detalle técnico):** un
+primer intento de automatizar la detección de "qué campos ya están
+presentes" tenía un bug de escaping (`\b` dentro de un string de JS es
+backspace, no límite de palabra) que hacía que la detección nunca
+funcionara — el script insertó los 20 campos de crecimiento en TODOS los
+archivos sin chequear duplicados. En 5 archivos con datos reales
+(`health-3a-integration.test.ts` y 4 más) esto creó claves duplicadas
+dentro del mismo literal, tapando silenciosamente los datos reales con
+arrays vacíos — detectado de inmediato al correr `npx vitest run` (8 tests
+rotos, nunca comiteado), revertido con `git checkout` en esos 5 archivos y
+rehecho con una versión corregida (`indexOf` en vez de regex).
+
+**Resultado: `tsc --noEmit` da 0 errores en todo el proyecto.** Bajó de
+139 (baseline original de toda la racha desde F0.1) a 0. Junto con
+`npm run build` (limpio) y `npx eslint .` (76 problemas, todos catalogados
+como intencionales en #9 o pendientes de decisión de diseño en #7-related),
+es el mejor estado de salud de tipos que ha tenido el proyecto.
+
+Verificación: `npx vitest run` 850/850 en verde en cada paso intermedio
+(nunca se avanzó con tests rotos), `npm run build` exit code 0, `eslint`
+sin cambios nuevos (76, mismos de siempre).

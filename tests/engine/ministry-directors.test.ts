@@ -17,6 +17,7 @@ function crearMinistry(overrides?: Partial<MinistryState>): MinistryState {
     ministerOfficialId: "off-minister",
     producedResources: {},
     consumedResources: {},
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
     ...overrides,
   };
 }

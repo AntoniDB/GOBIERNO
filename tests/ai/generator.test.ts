@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 // Mockear process.env antes de importar los módulos que lo leen
 const originalEnv = { ...process.env };

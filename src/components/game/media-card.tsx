@@ -49,6 +49,39 @@ const ACTION_LABELS: Record<string, string> = {
   restore:     "RESTAURAR",
 };
 
+/**
+ * Botón de acción sobre un medio — a nivel de módulo (no dentro de
+ * MediaCard) porque definir componentes dentro del render los recrea en
+ * cada renderizado, perdiendo su identidad de React entre renders
+ * (react-hooks/static-components, KNOWN_ISSUES.md #10, auditoría de
+ * documentación sept 2026). Recibe `active`/`onClick` ya resueltos en vez
+ * de cerrar sobre `medium`/`currentAction`/`setMediaAction` del padre.
+ */
+function Btn({
+  label, danger, active, onClick,
+}: { label: string; danger?: boolean; active: boolean; onClick: () => void }) {
+  return (
+    <button
+      onClick={onClick}
+      disabled={active}
+      style={{
+        cursor: active ? "default" : "pointer",
+        padding: "6px 12px",
+        background: active ? (danger ? "#AA1060" : "#008E8A") : danger ? "#FF2090" : "#0A0A0A",
+        border: "2px solid #0A0A0A",
+        fontFamily: FF,
+        fontSize: 10,
+        fontWeight: 800,
+        color: "#FFFFFF",
+        letterSpacing: 1.5,
+        opacity: active ? 0.7 : 1,
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+
 export default function MediaCard({ medium }: { medium: MediaState }) {
   const setMediaAction = useGameStore((s) => s.setMediaAction);
   const pendingInput   = useGameStore((s) => s.pendingInput);
@@ -63,31 +96,15 @@ export default function MediaCard({ medium }: { medium: MediaState }) {
   const affinityPct   = Math.abs(medium.governmentAffinity) / 2;
   const affinityLeft  = medium.governmentAffinity >= 0;
 
-  function Btn({
-    action, label, danger,
-  }: { action: string; label: string; danger?: boolean }) {
-    const active = currentAction === action;
-    return (
-      <button
-        onClick={() => setMediaAction(medium.id, action as Parameters<typeof setMediaAction>[1])}
-        disabled={active}
-        style={{
-          cursor: active ? "default" : "pointer",
-          padding: "6px 12px",
-          background: active ? (danger ? "#AA1060" : "#008E8A") : danger ? "#FF2090" : "#0A0A0A",
-          border: "2px solid #0A0A0A",
-          fontFamily: FF,
-          fontSize: 10,
-          fontWeight: 800,
-          color: "#FFFFFF",
-          letterSpacing: 1.5,
-          opacity: active ? 0.7 : 1,
-        }}
-      >
-        {label}
-      </button>
-    );
-  }
+  const actionButton = (action: string, label: string, danger?: boolean) => (
+    <Btn
+      key={action}
+      label={label}
+      danger={danger}
+      active={currentAction === action}
+      onClick={() => setMediaAction(medium.id, action as Parameters<typeof setMediaAction>[1])}
+    />
+  );
 
   return (
     <div
@@ -163,10 +180,10 @@ export default function MediaCard({ medium }: { medium: MediaState }) {
       {/* Actions */}
       {medium.status === "ACTIVE" && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 10, borderTop: "1.5px solid #E8E0D8" }}>
-          <Btn action="censor"      label="CENSURAR" />
-          <Btn action="close"       label="CLAUSURAR" danger />
-          <Btn action="boost"       label="IMPULSAR" />
-          <Btn action="buyAffinity" label="COMPRAR AFINIDAD" />
+          {actionButton("censor", "CENSURAR")}
+          {actionButton("close", "CLAUSURAR", true)}
+          {actionButton("boost", "IMPULSAR")}
+          {actionButton("buyAffinity", "COMPRAR AFINIDAD")}
           {currentAction && currentAction !== "none" && (
             <button
               onClick={() => setMediaAction(medium.id, "none")}
@@ -180,7 +197,7 @@ export default function MediaCard({ medium }: { medium: MediaState }) {
 
       {(medium.status === "CENSORED" || medium.status === "CLOSED") && (
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6, paddingTop: 10, borderTop: "1.5px solid #E8E0D8" }}>
-          <Btn action="restore" label="RESTAURAR MEDIO" />
+          {actionButton("restore", "RESTAURAR MEDIO")}
           {currentAction && currentAction !== "none" && (
             <button
               onClick={() => setMediaAction(medium.id, "none")}
