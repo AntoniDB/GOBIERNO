@@ -341,9 +341,22 @@ de 95 a 76 problemas — exactamente los 19 de menos). `npx vitest run`
 era puramente de `eslint`, no de `tsc`). `npm run build` sigue compilando
 limpio (ver #5/#7).
 
+**Hallazgo relacionado, aún pendiente:** la corrida completa de `eslint .`
+también reveló 71 errores preexistentes de `no-explicit-any` (concentrados
+en `app/actions/game.ts`, `lib/engine/programs.ts` y
+`tests/engine/health-crises.test.ts`) y 5 de `ban-ts-comment` (los mismos 5
+archivos de `@ts-nocheck` del ítem #9, un falso positivo — ver #9, no se
+van a quitar) — ninguno nuevo de esta sesión, ninguno relacionado con este
+ítem, no corregidos (los `any` requerirían tipar cada caso, criterio caso
+por caso, no una limpieza mecánica). `eslint .` completo queda en 76
+problemas tras resolver este ítem. **Recomendación:** agregar `npx eslint .`
+(repo completo, no solo archivos tocados) a la rutina de cierre de fase,
+al menos ocasionalmente — el diff-contra-`git-stash` por archivo nunca iba
+a detectar esto porque ningún phase tocó estos 3 archivos.
+
 ---
 
-## 11. `src/components/game/sidebar.tsx` — componente muerto, 2 links nunca visibles — ✅ RESUELTO (sept 2026)
+## 11. 5 componentes muertos en `src/components/game/` — ✅ RESUELTO (sept 2026)
 
 **Descripción:** al construir la vista `/relaciones-exteriores`
 (sept 2026) y luego `/infraestructura`, se agregaron sus links de
@@ -375,20 +388,69 @@ app corriendo (imposible en este entorno sin base de datos/navegador; el
 ritual de verificación de cada sesión se limitó a `tsc`/`eslint`/tests,
 que no detectan un componente huérfano).
 
-**Verificación:** `npx vitest run` 876/876 sin cambios, `tsc --noEmit` en
-0 (se mantiene), `eslint` sin advertencias nuevas (la única preexistente
-en `game-shell.tsx` es de antes de este cambio, confirmado con
-`git stash`), `npm run build` compila limpio (se mantiene).
+**Segundo hallazgo, mismo patrón (encontrado al implementar F6.2 — avance
+automático):** `src/components/game/hud.tsx` (una barra superior con
+Tailwind/shadcn, botón "Avanzar" propio) y
+`src/components/game/advance-button.tsx` (el botón que importaba, con su
+propio guard `useRef`) — **tampoco los importa nadie.** `game-shell.tsx`
+tiene su PROPIA implementación del botón "AVANZAR" inline (con su propio
+`handleAdvance`, sin `useRef` — se apoya solo en `disabled={isLoading}` y
+en las defensas del servidor: `INSERT ... ON CONFLICT` + idempotencia
+`===`, documentadas en `ISSUES.md`). Mismo origen que `sidebar.tsx`: ambos
+quedaron huérfanos del "Rediseño GOV.OS Arkon", nunca se borraron.
+Confirmado con `grep` en todo `src/` (cero imports reales — el único
+"match" de `advance-button` fuera de `hud.tsx` es un comentario en
+`pending-decision-modal.tsx`, no un import).
 
-**Hallazgo relacionado, aún pendiente:** la corrida completa de `eslint .`
-también reveló 71 errores preexistentes de `no-explicit-any` (concentrados
-en `app/actions/game.ts`, `lib/engine/programs.ts` y
-`tests/engine/health-crises.test.ts`) y 5 de `ban-ts-comment` (los mismos 5
-archivos de `@ts-nocheck` del ítem #9, un falso positivo — ver #9, no se
-van a quitar) — ninguno nuevo de esta sesión, ninguno relacionado con este
-ítem, no corregidos (los `any` requerirían tipar cada caso, criterio caso
-por caso, no una limpieza mecánica). `eslint .` completo queda en 76
-problemas tras resolver este ítem. **Recomendación:** agregar `npx eslint .`
-(repo completo, no solo archivos tocados) a la rutina de cierre de fase,
-al menos ocasionalmente — el diff-contra-`git-stash` por archivo nunca iba
-a detectar esto porque ningún phase tocó estos 3 archivos.
+**Corrección:** borrados `hud.tsx` y `advance-button.tsx` (dead code
+confirmado). No hubo consecuencia funcional esta vez (a diferencia de
+`sidebar.tsx`) porque ninguna ruta real dependía de ellos — puro
+mantenimiento antes de que alguien vuelva a editarlos por error pensando
+que son el componente activo (como pasó con `sidebar.tsx`).
+
+**Tercer y cuarto hallazgo, misma sesión — se hizo la pasada dedicada:**
+tras el segundo hallazgo (`hud.tsx`/`advance-button.tsx`) se corrió un
+barrido rápido de todo `src/components/` buscando archivos que ningún
+otro archivo importa. Primer intento con un script ingenuo (grep por
+`"@/components/.../archivo"` exacto) dio **falsos positivos** —
+`law-proposal-modal.tsx`, `program-launch-modal.tsx`,
+`create-organism.tsx`, `investigation-order.tsx` SÍ se usan, solo que con
+import relativo (`"./archivo"`) en vez del alias `@/...` — el script no
+los detectaba. Repetido buscando el nombre exportado en cualquier estilo
+de import, confirmó 2 huérfanos reales:
+
+- `approval-breakdown.tsx` (`ApprovalBreakdown`) y `event-feed.tsx`
+  (`EventFeed`) — mismo patrón que los 3 anteriores: Tailwind/shadcn
+  (`Card`/`Badge`/`ScrollArea`), no la convención brutalista inline-style
+  de las páginas activas, mismo origen pre-"Rediseño GOV.OS Arkon".
+  `event-feed.tsx` importaba `ai-narrative.tsx` — verificado que ESE sí
+  se usa desde `medios/page.tsx` (una página real), así que borrar
+  `event-feed.tsx` no dejó un huérfano en cascada.
+- Se revisó también `src/components/ui/*` (shadcn) — 3 primitivos sin uso
+  (`avatar`, `breadcrumb`, `tabs`), pero esos NO se tocan: son parte del
+  kit de shadcn instalado completo, no código de aplicación huérfano: es
+  normal y esperable tener primitivos de UI sin usar.
+
+**Corrección:** borrados los 5 en total: `sidebar.tsx`, `hud.tsx`,
+`advance-button.tsx`, `approval-breakdown.tsx`, `event-feed.tsx`.
+
+**Lección para la próxima vez que se sospeche código muerto:** verificar
+presencia del import por NOMBRE EXPORTADO (`grep "ComponentName\b"`), no
+por ruta de import — los imports relativos (`"./archivo"`) no incluyen el
+path completo y dan falsos positivos de "huérfano" si se busca por ruta.
+
+**Verificación (los 5 borrados):** `npx vitest run` 876/876 sin cambios,
+`tsc --noEmit` en 0 (se mantiene), `eslint` sin advertencias nuevas,
+`npm run build` compila limpio (se mantiene).
+
+**Hallazgo relacionado, aún pendiente (no de este ítem):** la corrida
+completa de `eslint .` también reveló 71 errores preexistentes de
+`no-explicit-any` (concentrados en `app/actions/game.ts`,
+`lib/engine/programs.ts` y `tests/engine/health-crises.test.ts`) y 5 de
+`ban-ts-comment` (los mismos 5 archivos de `@ts-nocheck` del ítem #9, un
+falso positivo — ver #9, no se van a quitar) — ninguno nuevo de esta
+sesión, ninguno relacionado con código muerto, no corregidos (los `any`
+requerirían tipar cada caso, criterio caso por caso, no una limpieza
+mecánica). `eslint .` completo queda en 76 problemas. **Recomendación:**
+agregar `npx eslint .` (repo completo, no solo archivos tocados) a la
+rutina de cierre de fase, al menos ocasionalmente.
