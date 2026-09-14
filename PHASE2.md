@@ -2,6 +2,12 @@
 
 Este documento lista los modulos de fase 2 que tienen esquema de base de datos pero no logica completa. Todos los modelos existen en `prisma/schema.prisma`.
 
+> **Estado actual (sept 2026, corregido en una auditoría — 2 de los 8 ítems
+> llevaban meses marcados como pendientes/en curso sin actualizarse tras
+> resolverse):** 7 de los 8 ítems están ✅ RESUELTO. Solo el ítem 8 (medio
+> ambiente y cambio climático) sigue 🔄 PARCIAL, con pendientes reales y
+> concretos anotados en su sección.
+
 ---
 
 ## Modulos con esquema, sin logica
@@ -39,22 +45,26 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   `VACCINATION_CAMPAIGN` conectado al catálogo. Ver `BALANCE.md` secciones
   de Salud para el detalle.
 
-### 3. Infraestructura (`Infrastructure`, `Region`) — 🔄 EN CURSO (F5.1, sept 2026)
+### 3. Infraestructura (`Infrastructure`, `Region`) — ✅ RESUELTO (F5.1 + Fase 4 + vista dedicada, sept 2026)
 - **Modelos**: `Infrastructure` (ENERGY, WATER, ROADS, RAIL, INTERNET, HOUSING), `Region`
-- **Estado**: `Infrastructure` sigue sin seed ni lógica (solo esquema). `Region`
-  SÍ tiene datos reales desde Salud-3A (`healthCoverage`, sembrado y usado en
-  `health-crises.ts`/`medical-professionals.ts`), pero sus campos genéricos
-  (`povertyRate`, `infrastructureLevel`, `accessModifier`, `povertyModifier`)
-  siguen sin leerse fuera de Salud — ver decisión en `BALANCE.md` § "Lo que
-  NO se generalizó" (F1.4): cada ministerio que necesite desglose
-  territorial añade su PROPIA columna JSON a `Region`, no un shape único.
-- **Integracion**:
-  - Nuevo ministerio `INFRASTRUCTURE` (ya en el enum `MinistryKey`, sin
-    seedear) que produce/mantiene el catálogo `Infrastructure`
-  - Consumir `infrastructure_capacity` (producido por Defensa desde F3.4,
-    sin consumidor — "espera a Infraestructura (Fase 5)", ver `defense.ts`)
-  - Crear `src/lib/engine/infrastructure.ts` con efectos en economia y calidad de vida
-  - Nueva vista `/infraestructura` con mapa conceptual de regiones
+- **Estado (actualizado, esta sección quedó desactualizada tras F5.1 — nadie
+  la marcó resuelta en su momento):** ministerio `INFRASTRUCTURE` sembrado
+  y con núcleo común completo (catálogo `Infrastructure` con
+  `coveragePercent`/`condition` en drift, 3 programas, consume
+  `infrastructure_capacity` — resuelve el TODO histórico de `defense.ts` —,
+  2 crisis `INFRASTRUCTURE_COLLAPSE`/`BLACKOUT_CRISIS`). `Region` con sus 4
+  campos genéricos (`infrastructureLevel`/`accessModifier`/
+  `povertyModifier`/`povertyRate`) ya leídos y con efecto real por los 7
+  ministerios de Fase 3 (ver punto 5). Vista dedicada `/infraestructura`
+  (sept 2026) con el catálogo nacional, el efecto por ministerio y el
+  desglose por región.
+- **Integracion (todo lo listado originalmente, hecho):**
+  - ✅ Ministerio `INFRASTRUCTURE` seedeado, produce/mantiene el catálogo
+  - ✅ Consume `infrastructure_capacity` (Defensa, F3.4)
+  - ✅ `src/lib/engine/infrastructure.ts` con efectos en economía y calidad
+    de vida (además terminó siendo el hogar de casi todas las Capas A
+    regionales de Fase 4, no solo las de Infraestructura misma)
+  - ✅ Vista `/infraestructura`
 
 ### 4. Ministerios fase 2 — ✅ RESUELTO (F5.1/F5.3, sept 2026)
 - **Enumerados**: `FOREIGN_AFFAIRS`, `ENVIRONMENT`, `LABOR`, `INFRASTRUCTURE`, `CULTURE`, `SCIENCE_TECH`
@@ -68,16 +78,31 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   Nota: los 8 ministerios originales (`HEALTH...SOCIAL_DEVELOPMENT`)
   tienen núcleo común completo desde el cierre de la Fase 3 (sept 2026).
 
-### 5. Division regional — 🔄 PARCIAL (F5.1, sept 2026)
-- **Modelo**: `Region` (populationPercent, povertyRate, infrastructureLevel)
-- **Estado**: `calculateRegionalPoverty`/`calculateRegionalPovertyBreakdown`
-  (`infrastructure.ts`) leen los campos genéricos de `Region` (ya sembrados
-  desde Salud-3A, antes solo usados por Salud) para dar una lectura de
-  pobreza por región. Es informativo — no reemplaza `state.povertyRate`
-  (agregado nacional que sigue leyendo el resto del motor).
-- **Pendiente**: afectar aprobación/estabilidad por región de forma real
-  (hoy solo se lee, no se aplica ningún efecto de vuelta al juego); vista
-  dedicada que muestre el desglose.
+### 5. Division regional — ✅ RESUELTO (F5.1 + Fase 4 completa, sept 2026)
+- **Modelo**: `Region` (populationPercent, povertyRate, infrastructureLevel,
+  accessModifier, povertyModifier).
+- **Estado (actualizado tras Fase 4):** los 2 pendientes de F5.1 ya se
+  cerraron. Los 3 campos genéricos de `Region` alimentan un efecto REAL
+  (no solo informativo) en los 7 ministerios de Fase 3, vía las Capas A de
+  Fase 4: PIB (`calculateRegionalDispersionPenalty`, Economía), crimen
+  (`calculateRegionalAccessCrimePenalty`, Seguridad), educación
+  (`calculateRegionalEducationInfrastructureBonus`), riesgo de golpe
+  (`calculateRegionalDefenseCoupRiskModifier`, Defensa), pobreza
+  (`calculateRegionalPovertyDispersionPenalty`, Desarrollo Social —
+  cierra específicamente el pendiente de "afectar aprobación/estabilidad
+  por región de forma real"), seguridad alimentaria
+  (`calculateRegionalFoodSecurityBonus`, Agricultura, solo regiones
+  RURAL), independencia judicial
+  (`calculateRegionalJusticeAccessPressure`, Justicia). Todas en
+  `infrastructure.ts` salvo la de Justicia (vive en `justice-caseload.ts`,
+  ver `BALANCE.md`). Además, la vista dedicada `/infraestructura` (sept
+  2026) muestra el desglose regional completo, cerrando el segundo
+  pendiente.
+- `calculateRegionalPoverty`/`calculateRegionalPovertyBreakdown` (la
+  lectura puramente informativa original de F5.1) se mantienen y ahora
+  alimentan además la Capa A de Desarrollo Social — no reemplazan
+  `state.povertyRate` (agregado nacional que sigue leyendo el resto del
+  motor), pero ya no son "solo lectura sin efecto".
 
 ### 6. Demografia detallada — ✅ RESUELTO (sesión dedicada, sept 2026)
 - **Concepto**: Piramide poblacional, mortalidad por edad, natalidad
