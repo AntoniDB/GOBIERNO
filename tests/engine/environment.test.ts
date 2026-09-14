@@ -1,6 +1,12 @@
 import { describe, it, expect } from "vitest";
-import type { GameState, MinistryState, AgricultureSectorState, RegionState } from "@/lib/engine/types";
-import { calculateEnvironmentalQuality, calculateFoodSecurityWithEnvironment, detectNaturalDisaster } from "@/lib/engine/environment";
+import type { GameState, MinistryState, AgricultureSectorState, EconomicSectorState, RegionState } from "@/lib/engine/types";
+import {
+  calculateEnvironmentalQuality,
+  calculateEmissionsLevel,
+  calculateEnvironmentalQualityWithEmissions,
+  calculateFoodSecurityWithEnvironment,
+  detectNaturalDisaster,
+} from "@/lib/engine/environment";
 import { createRNG } from "@/lib/rng";
 import { BALANCE } from "@/lib/balance";
 
@@ -40,6 +46,16 @@ function crearSectoresAgricolas(): AgricultureSectorState[] {
     { id: "as1", sector: "SMALLHOLDER", yield: 40, landShare: 50 },
     { id: "as2", sector: "AGROINDUSTRY", yield: 40, landShare: 50 },
   ];
+}
+
+function crearSectoresEconomicos(overrides?: Partial<Record<"PRIMARY" | "INDUSTRIAL" | "SERVICES", { productivity: number; outputShare: number }>>): EconomicSectorState[] {
+  const base = { PRIMARY: { productivity: 40, outputShare: 33.33 }, INDUSTRIAL: { productivity: 40, outputShare: 33.33 }, SERVICES: { productivity: 40, outputShare: 33.34 }, ...overrides };
+  return (Object.keys(base) as Array<keyof typeof base>).map((sector) => ({
+    id: `es-${sector}`,
+    sector,
+    productivity: base[sector]!.productivity,
+    outputShare: base[sector]!.outputShare,
+  }));
 }
 
 function crearEstadoBase(overrides?: Partial<GameState>): GameState {
@@ -124,6 +140,68 @@ describe("calculateEnvironmentalQuality", () => {
   });
 });
 
+describe("calculateEmissionsLevel (cierra otro tercio de PHASE2.md #8, sept 2026)", () => {
+  it("sin sectores industrial/agroindustria, emisiones son 0", () => {
+    const state = crearEstadoBase({ economicSectors: [], agricultureSectors: [] });
+    expect(calculateEmissionsLevel(state)).toBe(0);
+  });
+
+  it("mas actividad industrial sube las emisiones", () => {
+    const stateBaja = crearEstadoBase({ economicSectors: crearSectoresEconomicos({ INDUSTRIAL: { productivity: 10, outputShare: 10 } }), agricultureSectors: [] });
+    const stateAlta = crearEstadoBase({ economicSectors: crearSectoresEconomicos({ INDUSTRIAL: { productivity: 90, outputShare: 90 } }), agricultureSectors: [] });
+    expect(calculateEmissionsLevel(stateAlta)).toBeGreaterThan(calculateEmissionsLevel(stateBaja));
+  });
+
+  it("mas actividad agroindustrial sube las emisiones", () => {
+    const stateBaja = crearEstadoBase({ economicSectors: [], agricultureSectors: [{ id: "as1", sector: "AGROINDUSTRY", yield: 10, landShare: 10 }] });
+    const stateAlta = crearEstadoBase({ economicSectors: [], agricultureSectors: [{ id: "as1", sector: "AGROINDUSTRY", yield: 90, landShare: 90 }] });
+    expect(calculateEmissionsLevel(stateAlta)).toBeGreaterThan(calculateEmissionsLevel(stateBaja));
+  });
+
+  it("mas regulacion ambiental mitiga (baja) las emisiones, sin eliminarlas", () => {
+    const sectors = crearSectoresEconomicos({ INDUSTRIAL: { productivity: 90, outputShare: 90 } });
+    const stateLaxa = crearEstadoBase({ economicSectors: sectors, agricultureSectors: [], ministries: [crearMinisterioAmbiente({ subDecisions: { regulacionAmbiental: 5 } })] });
+    const stateEstricta = crearEstadoBase({ economicSectors: sectors, agricultureSectors: [], ministries: [crearMinisterioAmbiente({ subDecisions: { regulacionAmbiental: 95 } })] });
+    expect(calculateEmissionsLevel(stateEstricta)).toBeLessThan(calculateEmissionsLevel(stateLaxa));
+    expect(calculateEmissionsLevel(stateEstricta)).toBeGreaterThan(0);
+  });
+
+  it("clampa a [0, 100]", () => {
+    const state = crearEstadoBase({
+      economicSectors: crearSectoresEconomicos({ INDUSTRIAL: { productivity: 100, outputShare: 100 } }),
+      agricultureSectors: [{ id: "as1", sector: "AGROINDUSTRY", yield: 100, landShare: 100 }],
+      ministries: [crearMinisterioAmbiente({ subDecisions: { regulacionAmbiental: 0 } })],
+    });
+    expect(calculateEmissionsLevel(state)).toBeLessThanOrEqual(100);
+  });
+});
+
+describe("calculateEnvironmentalQualityWithEmissions", () => {
+  it("mas emisiones bajan la calidad respecto al legacy sin emisiones", () => {
+    const state = crearEstadoBase({
+      economicSectors: crearSectoresEconomicos({ INDUSTRIAL: { productivity: 90, outputShare: 90 } }),
+      agricultureSectors: [{ id: "as1", sector: "AGROINDUSTRY", yield: 90, landShare: 90 }],
+    });
+    expect(calculateEnvironmentalQualityWithEmissions(state)).toBeLessThan(calculateEnvironmentalQuality(state));
+  });
+
+  it("sin emisiones, coincide con el legacy", () => {
+    const state = crearEstadoBase({ economicSectors: [], agricultureSectors: [] });
+    expect(calculateEnvironmentalQualityWithEmissions(state)).toBe(calculateEnvironmentalQuality(state));
+  });
+
+  it("clampa a [0, 100]", () => {
+    const state = crearEstadoBase({
+      economicSectors: crearSectoresEconomicos({ INDUSTRIAL: { productivity: 100, outputShare: 100 } }),
+      agricultureSectors: [{ id: "as1", sector: "AGROINDUSTRY", yield: 100, landShare: 100 }],
+      ministries: [crearMinisterioAmbiente({ efficiency: 0, subDecisions: { regulacionAmbiental: 0 } })],
+    });
+    const quality = calculateEnvironmentalQualityWithEmissions(state);
+    expect(quality).toBeGreaterThanOrEqual(0);
+    expect(quality).toBeLessThanOrEqual(100);
+  });
+});
+
 describe("calculateFoodSecurityWithEnvironment", () => {
   it("mejor calidad ambiental sube la seguridad alimentaria respecto al legacy", () => {
     const stateMala = crearEstadoBase({ ministries: [crearMinisterioAmbiente({ efficiency: 5, subDecisions: { regulacionAmbiental: 5 } })] });
@@ -151,7 +229,7 @@ describe("detectNaturalDisaster (cierra PHASE2.md #8, sept 2026)", () => {
       ministries: [crearMinisterioAmbiente({ efficiency: 95, subDecisions: { regulacionAmbiental: 95 } })],
       regions: [crearRegion({ id: "r1" })],
     });
-    expect(calculateEnvironmentalQuality(state)).toBeGreaterThanOrEqual(BALANCE.NATURAL_DISASTER_QUALITY_THRESHOLD);
+    expect(calculateEnvironmentalQualityWithEmissions(state)).toBeGreaterThanOrEqual(BALANCE.NATURAL_DISASTER_QUALITY_THRESHOLD);
     expect(detectNaturalDisaster(state, createRNG("x"))).toEqual([]);
   });
 

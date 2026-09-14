@@ -2671,3 +2671,50 @@ la recalibración), `tsc --noEmit` en 0 (se mantiene), `eslint` limpio,
 `processTurn` real: calidad forzada a 41.5 (bajo el umbral de 50), disparo
 en el primer intento, región rural correcta perdió exactamente 15 puntos
 de infraestructura.
+
+---
+
+## Medio Ambiente — emisiones como concepto propio (cierra otro tercio de PHASE2.md #8, sept 2026)
+
+Antes, "calidad ambiental" era un solo indicador agregado (regulación +
+eficiencia ministerial), sin relación con cuánto contamina realmente el
+país. `calculateEmissionsLevel` desglosa un concepto propio: la actividad
+del sector INDUSTRIAL (Economía, `EconomicSectorState`) y AGROINDUSTRY
+(Agricultura, `AgricultureSectorState`) generan emisiones — leyendo
+campos que esos ministerios ya calculan, mismo criterio de "no duplicar
+cálculo" del resto del proyecto. La regulación ambiental **mitiga** las
+emisiones por unidad de actividad (producción más limpia), no las elimina
+ni reduce la producción en sí — una economía muy industrializada con
+regulación estricta sigue emitiendo, solo que menos por unidad.
+
+**Nuevo final de la cadena de calidad ambiental** (mismo patrón de
+wrapper-chain que el resto del proyecto — GDP, crimen, educación, etc.):
+`calculateEnvironmentalQuality` (legacy, sin cambios) →
+`calculateEnvironmentalQualityWithEmissions` (resta una penalidad
+proporcional a `calculateEmissionsLevel`). Los 2 call sites internos
+(`calculateFoodSecurityWithEnvironment`, `detectNaturalDisaster`) se
+reescribieron para usar el nuevo final — la contaminación real ahora
+también intensifica el riesgo de desastre natural, no solo la gestión
+ministerial.
+
+Fórmula: `emisiones = (industrial.productivity × industrial.outputShare/100
+× EMISSIONS_INDUSTRIAL_FACTOR + agroindustry.yield ×
+agroindustry.landShare/100 × EMISSIONS_AGROINDUSTRY_FACTOR) × (1 -
+regulación/100 × EMISSIONS_REGULATION_MITIGATION)`, acotado a [0,100].
+`calidad_con_emisiones = calidad_legacy - (emisiones/100 ×
+EMISSIONS_QUALITY_PENALTY_FACTOR)`.
+
+Verificado con los 4 presets reales: calidad legacy ~53, calidad con
+emisiones ~50.6-50.9 (penalidad de 2-2.4 puntos con la actividad
+industrial/agroindustrial de siembra por defecto) — un desglose con
+efecto real pero no dominante, consistente con el resto del ministerio
+("integración ligera", no núcleo común completo).
+
+Con esto, quedan 2 de 3 pendientes de `PHASE2.md` #8 resueltos — solo
+falta la conexión a salud, deliberadamente fuera de alcance por lo
+sensible del sistema de enfermedades.
+
+Verificación: `npx vitest run` (868→876, 8 tests nuevos, todos verdes),
+`tsc --noEmit` en 0 (se mantiene), `eslint` limpio, `npm run build`
+compila limpio (se mantiene). Script exploratorio contra los 4 presets
+reales confirmó los números.

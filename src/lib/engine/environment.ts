@@ -36,15 +36,62 @@ export function calculateEnvironmentalQuality(state: GameState): number {
   return Math.max(0, Math.min(100, raw));
 }
 
+// ─── Emisiones como concepto propio (cierra otro tercio de PHASE2.md #8,
+// sept 2026) ──────────────────────────────────────────────────────────────
+// Antes, "calidad ambiental" era el único indicador — un agregado de
+// regulación + eficiencia ministerial, sin relación con cuánto contamina
+// realmente el país. Se desglosa un concepto propio: la actividad
+// industrial (Economía) y agroindustrial (Agricultura) generan emisiones,
+// leyendo campos que esos ministerios ya calculan (mismo criterio de "no
+// duplicar cálculo" del resto del proyecto) — la regulación ambiental
+// MITIGA las emisiones por unidad de actividad (producción más limpia),
+// no las elimina ni reduce la producción en sí.
+
+/**
+ * Emisiones 0-100: actividad del sector INDUSTRIAL (Economía) + AGROINDUSTRY
+ * (Agricultura), mitigadas por la regulación ambiental del ministerio.
+ */
+export function calculateEmissionsLevel(state: GameState): number {
+  const ministry = findEnvironmentMinistry(state);
+  const regulation = regulationStrength(ministry);
+
+  const industrial = (state.economicSectors ?? []).find((s) => s.sector === "INDUSTRIAL");
+  const agroindustry = (state.agricultureSectors ?? []).find((s) => s.sector === "AGROINDUSTRY");
+
+  const industrialActivity = industrial ? industrial.productivity * (industrial.outputShare / 100) : 0;
+  const agroActivity = agroindustry ? agroindustry.yield * (agroindustry.landShare / 100) : 0;
+
+  const mitigation = 1 - (regulation / 100) * BALANCE.EMISSIONS_REGULATION_MITIGATION;
+  const raw =
+    (industrialActivity * BALANCE.EMISSIONS_INDUSTRIAL_FACTOR + agroActivity * BALANCE.EMISSIONS_AGROINDUSTRY_FACTOR) *
+    mitigation;
+
+  return Math.max(0, Math.min(100, raw));
+}
+
+/**
+ * Calidad ambiental con emisiones: extiende `calculateEnvironmentalQuality`
+ * (legacy, sin cambios) restando una penalidad proporcional al nivel de
+ * emisiones — mismo patrón de cadena que el resto del proyecto (el legacy
+ * sigue calculando la base, esta capa aporta el término nuevo).
+ */
+export function calculateEnvironmentalQualityWithEmissions(state: GameState): number {
+  const baseQuality = calculateEnvironmentalQuality(state);
+  const emissions = calculateEmissionsLevel(state);
+  const penalty = (emissions / 100) * BALANCE.EMISSIONS_QUALITY_PENALTY_FACTOR;
+  return Math.max(0, Math.min(100, baseQuality - penalty));
+}
+
 /**
  * Seguridad alimentaria con efecto ambiental: extiende
  * `calculateFoodSecurityWithTrade` (Agricultura, F3.6) con un bono/penalidad
  * por calidad ambiental — mismo patrón de extensión que la cadena de PIB
- * (Sectores → Infraestructura → Geopolítica).
+ * (Sectores → Infraestructura → Geopolítica). Usa la calidad CON emisiones
+ * (nuevo final de la cadena de calidad ambiental).
  */
 export function calculateFoodSecurityWithEnvironment(state: GameState, sectors?: AgricultureSectorState[]): number {
   const baseFoodSecurity = calculateFoodSecurityWithTrade(state, sectors);
-  const quality = calculateEnvironmentalQuality(state);
+  const quality = calculateEnvironmentalQualityWithEmissions(state);
   const bonus = ((quality - 50) / 50) * BALANCE.ENVIRONMENT_FOOD_SECURITY_FACTOR;
   return Math.max(0, Math.min(100, baseFoodSecurity + bonus));
 }
@@ -60,12 +107,14 @@ export function calculateFoodSecurityWithEnvironment(state: GameState, sectors?:
 // temático con esas LRD.
 
 /**
- * Desastre natural: calidad ambiental por debajo del umbral intensifica el
- * riesgo. Golpea infrastructureLevel de una región RURAL elegida al azar
- * (permanente, como BLACKOUT_CRISIS — se repara con una LRD, no decae solo).
+ * Desastre natural: calidad ambiental (CON emisiones, para que la
+ * contaminación real intensifique el riesgo, no solo la gestión
+ * ministerial) por debajo del umbral intensifica el riesgo. Golpea
+ * infrastructureLevel de una región RURAL elegida al azar (permanente,
+ * como BLACKOUT_CRISIS — se repara con una LRD, no decae solo).
  */
 export function detectNaturalDisaster(state: GameState, rng: () => number): EventState[] {
-  const quality = calculateEnvironmentalQuality(state);
+  const quality = calculateEnvironmentalQualityWithEmissions(state);
   if (quality >= BALANCE.NATURAL_DISASTER_QUALITY_THRESHOLD) return [];
 
   const ruralRegions = (state.regions ?? []).filter((r) => r.type === "RURAL");

@@ -129,7 +129,7 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   autonomía/efectividad del organismo `CENTRAL_BANK` (antes huérfano). Ver
   `BALANCE.md` § "Ministerio de Economía — núcleo común (F3.2)".
 
-### 8. Medio ambiente y cambio climatico — 🔄 PARCIAL, 1 de 3 pendientes resuelto (F5.3 + sept 2026)
+### 8. Medio ambiente y cambio climatico — 🔄 PARCIAL, 2 de 3 pendientes resueltos (F5.3 + sept 2026)
 - **Concepto**: Contaminacion, emisiones, desastres naturales intensificados
 - **Estado**: `environment.ts:calculateEnvironmentalQuality` conecta
   regulación ambiental + inversión en energías limpias del ministerio
@@ -145,10 +145,18 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
   `AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION` o el plan nacional de
   modernización, cerrando un loop temático con esas LRD de Fase 4). Era el
   único de los 9 ministerios sembrados sin ningún `CrisisDetector` propio.
+- ✅ **Resuelto (sept 2026):** emisiones como concepto propio.
+  `calculateEmissionsLevel` (`environment.ts`) desglosa la actividad
+  industrial (Economía, sector INDUSTRIAL) y agroindustrial (Agricultura,
+  sector AGROINDUSTRY) en un indicador de emisiones 0-100, mitigado (no
+  eliminado) por la regulación ambiental. Nuevo final de la cadena de
+  calidad ambiental: `calculateEnvironmentalQuality` (legacy) →
+  `calculateEnvironmentalQualityWithEmissions` (resta una penalidad
+  proporcional a las emisiones) — mismo patrón de extensión que el resto
+  del proyecto. `detectNaturalDisaster` y `calculateFoodSecurityWithEnvironment`
+  ya usan el nuevo final de la cadena.
 - **Pendiente:** conexión a salud (deliberadamente fuera de alcance, ver
-  arriba); emisiones como concepto propio (hoy es un solo indicador
-  agregado de "calidad ambiental", no un desglose de contaminación/
-  emisiones).
+  arriba) — es el único de los 3 pendientes originales que queda.
 
 ---
 

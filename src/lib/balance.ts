@@ -1452,6 +1452,28 @@ export const BALANCE = {
   NATURAL_DISASTER_BASE_PROB: 0.05,
   NATURAL_DISASTER_INFRA_PENALTY: 15,
 
+  // ─── Emisiones como concepto propio (cierra otro tercio de PHASE2.md #8,
+  // sept 2026) ─────────────────────────────────────────────────────────────
+  // Antes, "calidad ambiental" era un solo indicador agregado (regulacion +
+  // eficiencia ministerial). Ahora se desglosa un concepto propio,
+  // `calculateEmissionsLevel`: la actividad industrial (Economia,
+  // EconomicSectorState INDUSTRIAL) y agroindustrial (Agricultura,
+  // AgricultureSectorState AGROINDUSTRY) generan emisiones — mismo patron
+  // de "leer un campo ya calculado por otro ministerio sin duplicar
+  // calculo" que el resto del proyecto. La regulacion ambiental MITIGA
+  // (no elimina) las emisiones por unidad de actividad — mas regulacion
+  // significa produccion mas limpia, no menos produccion. Extiende
+  // calculateEnvironmentalQuality (legacy, sin cambios) con un nuevo
+  // wrapper `calculateEnvironmentalQualityWithEmissions` — mismo patron de
+  // cadena que el resto del proyecto (GDP, crimen, educacion, etc.):
+  // el legacy sigue calculando la base, esta capa resta la penalidad.
+  EMISSIONS_INDUSTRIAL_FACTOR: 0.6,
+  EMISSIONS_AGROINDUSTRY_FACTOR: 0.4,
+  /** Cuanto reduce la regulacion las emisiones por unidad de actividad (0-1: 100 de regulacion = -EMISSIONS_REGULATION_MITIGATION*100% de emisiones). */
+  EMISSIONS_REGULATION_MITIGATION: 0.5,
+  /** Cuantos puntos de calidad ambiental resta el nivel de emisiones (0-100) en su maximo. */
+  EMISSIONS_QUALITY_PENALTY_FACTOR: 20,
+
   // LABOR: regulacion laboral + capacitacion mueven el desempleo real —
   // extiende calculateUnemployment (legacy, indicators.ts) igual que
   // Agricultura extendio calculateFoodSecurity en F3.6.
