@@ -105,6 +105,7 @@ export interface GameState {
   populationSegments: PopulationSegmentState[];
   treaties: TreatyState[];
   laborSegments: LaborSegmentState[];
+  scienceFields: ScienceFieldState[];
 }
 
 /**
@@ -134,6 +135,20 @@ export interface LaborSegmentState {
   share: number;
   protectionCoverage: number;
   productivity: number;
+}
+
+/**
+ * Catálogo de investigación (núcleo común de Ciencia y Tecnología, sept
+ * 2026). Reemplaza al productor agregado de `engineers` (solo
+ * ministryImpact + vinculacionUniversidades crudos) por un desglose real
+ * en 2 campos — excepción de 2 categorías, mismo criterio que
+ * `LaborSegmentState`/`AgricultureSectorState`.
+ */
+export interface ScienceFieldState {
+  id: string;
+  field: "BASIC" | "APPLIED";
+  outputIndex: number;
+  commercializationRate: number;
 }
 
 /**

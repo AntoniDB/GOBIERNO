@@ -71,6 +71,7 @@ async function fetchGameData(gameId: string) {
       populationSegments: true,
       treaties: true,
       laborSegments: true,
+      scienceFields: true,
     },
   });
 }
@@ -405,6 +406,12 @@ function buildGameState(
       share: s.share as number,
       protectionCoverage: s.protectionCoverage as number,
       productivity: s.productivity as number,
+    })),
+    scienceFields: (game.scienceFields ?? []).map((f: Record<string, unknown>) => ({
+      id: f.id as string,
+      field: f.field as "BASIC" | "APPLIED",
+      outputIndex: f.outputIndex as number,
+      commercializationRate: f.commercializationRate as number,
     })),
   };
 }

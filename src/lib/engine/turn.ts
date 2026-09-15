@@ -60,6 +60,7 @@ import { updateDefenseBranches } from "./defense";
 import { updateJusticeCaseloads, applyRegionalJusticeAccessPressure } from "./justice-caseload";
 import { updateAgricultureSectors } from "./agriculture";
 import { updateLaborSegments, calculateUnemploymentWithLaborSegments } from "./labor";
+import { updateScienceFields } from "./science-tech";
 import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
 import { applyCulturalInvestmentRegimePressure } from "./culture";
 import { updateSocialProgramCoverages } from "./social-development";
@@ -755,6 +756,14 @@ export function processTurn(
   // el catalogo fresco (mismo orden que el resto de catalogos de este PASO).
   newState.laborSegments = updateLaborSegments(newState);
   newState.unemploymentRate = calculateUnemploymentWithLaborSegments(newState);
+  // Nucleo comun de Ciencia y Tecnologia (profundizacion de F5.3): catalogo
+  // BASIC/APPLIED. No alimenta ningun indicador agregado nacional
+  // directamente (el motor no tenia uno para este ministerio) — su salida
+  // real es calculateEngineerProductionFromScienceTech (resource-balance.ts,
+  // PASO 5c) y calculateLabEquipmentDemand, ambas ya calculadas este turno
+  // contra el catalogo del turno anterior (mismo retraso de un turno que
+  // calculateTeacherDemand con educationLevels).
+  newState.scienceFields = updateScienceFields(newState);
   newState.sickRate = calculateHealthRegional(newState);
   // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
   // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).

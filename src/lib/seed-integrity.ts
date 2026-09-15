@@ -18,6 +18,7 @@ import {
   generateTradeGoodsAndFlows,
   generateEducationLevels,
   generateLaborSegments,
+  generateScienceFields,
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
@@ -38,7 +39,7 @@ import type { PresetKey, Difficulty } from "@/lib/game-factory";
  * devuelven 0 y el fetch de poblacion/preset usa el fallback).
  */
 export async function ensureSeedIntegrity(gameId: string): Promise<void> {
-  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount, countryCount, populationSegmentCount, laborSegmentCount] = await Promise.all([
+  const [diseaseCount, tradeGoodCount, educationLevelCount, economicSectorCount, securityCategoryCount, defenseBranchCount, justiceCaseloadCount, agricultureSectorCount, socialProgramCoverageCount, infrastructureCount, countryCount, populationSegmentCount, laborSegmentCount, scienceFieldCount] = await Promise.all([
     prisma.disease.count({ where: { gameId } }),
     prisma.tradeGood.count({ where: { gameId } }),
     prisma.educationLevel.count({ where: { gameId } }),
@@ -52,6 +53,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     prisma.country.count({ where: { gameId } }),
     prisma.populationSegment.count({ where: { gameId } }),
     prisma.laborSegment.count({ where: { gameId } }),
+    prisma.scienceField.count({ where: { gameId } }),
   ]);
 
   if (diseaseCount === 0) {
@@ -84,7 +86,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     });
     await seedTradeGoods(gameId, game?.population ?? 10_000_000);
   }
-  if (educationLevelCount === 0 || economicSectorCount === 0 || securityCategoryCount === 0 || defenseBranchCount === 0 || justiceCaseloadCount === 0 || agricultureSectorCount === 0 || socialProgramCoverageCount === 0 || infrastructureCount === 0 || laborSegmentCount === 0) {
+  if (educationLevelCount === 0 || economicSectorCount === 0 || securityCategoryCount === 0 || defenseBranchCount === 0 || justiceCaseloadCount === 0 || agricultureSectorCount === 0 || socialProgramCoverageCount === 0 || infrastructureCount === 0 || laborSegmentCount === 0 || scienceFieldCount === 0) {
     const game = await prisma.game.findUnique({
       where: { id: gameId },
       select: { preset: true, difficulty: true },
@@ -99,6 +101,7 @@ export async function ensureSeedIntegrity(gameId: string): Promise<void> {
     if (agricultureSectorCount === 0) await seedAgricultureSectors(gameId, preset, difficulty);
     if (socialProgramCoverageCount === 0) await seedSocialProgramCoverages(gameId, preset, difficulty);
     if (laborSegmentCount === 0) await seedLaborSegments(gameId, preset, difficulty);
+    if (scienceFieldCount === 0) await seedScienceFields(gameId);
     // Nota: solo siembra el CATALOGO de infraestructura (6 filas). No crea
     // un Ministry row de INFRASTRUCTURE para partidas existentes — eso
     // requeriria tambien un Official nuevo y excede el alcance de este
@@ -163,6 +166,13 @@ async function seedLaborSegments(
   const segments = generateLaborSegments(cfg);
   for (const seg of segments) {
     await prisma.laborSegment.create({ data: { gameId, ...seg } });
+  }
+}
+
+async function seedScienceFields(gameId: string): Promise<void> {
+  const fields = generateScienceFields();
+  for (const field of fields) {
+    await prisma.scienceField.create({ data: { gameId, ...field } });
   }
 }
 

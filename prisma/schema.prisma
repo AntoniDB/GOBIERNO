@@ -138,6 +138,8 @@ enum EventType {
   DIPLOMATIC_ISOLATION
   LABOR_STRIKE_WAVE
   INFORMALITY_SURGE
+  RESEARCH_STAGNATION
+  PATENT_FRAUD_SCANDAL
 }
 
 enum TradeGoodCategory {
@@ -210,6 +212,9 @@ enum ProgramType {
   FORMALIZATION_INCENTIVE_PROGRAM
   UNEMPLOYMENT_INSURANCE_PROGRAM
   VOCATIONAL_TRAINING_PROGRAM
+  RESEARCH_GRANTS_PROGRAM
+  TECH_TRANSFER_OFFICE_PROGRAM
+  INTERNATIONAL_COLLABORATION_PROGRAM
 }
 
 enum ProgramStatus {
@@ -282,6 +287,7 @@ model Game {
   agricultureSectors AgricultureSector[]
   socialProgramCoverages SocialProgramCoverage[]
   laborSegments LaborSegment[]
+  scienceFields ScienceField[]
 
   @@index([userId])
   @@index([status])
@@ -704,6 +710,30 @@ model LaborSegment {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, segment])
+  @@index([gameId])
+}
+
+// ─── Catálogo de investigación (Ciencia y Tecnología — núcleo común, sept 2026) ─
+// Reemplaza al productor agregado de `engineers` (solo ministryImpact +
+// vinculacionUniversidades crudos) por un desglose real en 2 campos —
+// excepcion de 2 categorias, mismo criterio que LaborSegment/AgricultureSector:
+// el ministerio solo tiene 2 sub-decisiones reales previas
+// (inversionInvestigacion/vinculacionUniversidades), mas la nueva
+// `enfoqueAplicado` que reparte el presupuesto entre BASIC/APPLIED.
+model ScienceField {
+  id     String @id @default(uuid())
+  gameId String
+  /// "BASIC" | "APPLIED"
+  field  String
+  /// Calidad/rendimiento de la investigacion 0-100
+  outputIndex Float @default(50)
+  /// % del output que se traduce en patentes/productos comercializables 0-100
+  /// (BASIC se mantiene bajo por diseno: no busca comercializar)
+  commercializationRate Float @default(15)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, field])
   @@index([gameId])
 }
 

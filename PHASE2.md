@@ -66,17 +66,18 @@ Este documento lista los modulos de fase 2 que tienen esquema de base de datos p
     regionales de Fase 4, no solo las de Infraestructura misma)
   - ✅ Vista `/infraestructura`
 
-### 4. Ministerios fase 2 — ✅ RESUELTO (F5.1/F5.3 + Trabajo, sept 2026)
+### 4. Ministerios fase 2 — ✅ RESUELTO (F5.1/F5.3 + Trabajo + Ciencia y Tecnología, sept 2026)
 - **Enumerados**: `FOREIGN_AFFAIRS`, `ENVIRONMENT`, `LABOR`, `INFRASTRUCTURE`, `CULTURE`, `SCIENCE_TECH`
 - **Estado**: Los 6 sembrados en `generateMinistries()`. `INFRASTRUCTURE`
-  (F5.1) y `LABOR` (profundización posterior, sept 2026) con núcleo común
-  completo (catálogo propio, programas, recurso, 2 crisis cada uno — ver
-  `BALANCE.md` § "Ministerio de Trabajo — núcleo común"). Los otros 4
-  (FOREIGN_AFFAIRS/ENVIRONMENT/CULTURE/SCIENCE_TECH, F5.3) siguen con
+  (F5.1), `LABOR` y `SCIENCE_TECH` (profundizaciones posteriores, sept
+  2026) con núcleo común completo (catálogo propio, programas, recurso, 2
+  crisis cada uno — ver `BALANCE.md` § "Ministerio de Trabajo — núcleo
+  común" y § "Ministerio de Ciencia y Tecnología — núcleo común"). Los
+  otros 3 (FOREIGN_AFFAIRS/ENVIRONMENT/CULTURE, F5.3) siguen con
   integración deliberadamente más ligera — sub-decisiones + una conexión a
   un indicador existente cada uno vía función wrapper, sin catálogo/
   programas/crisis propios (ver `BALANCE.md` § "Resto de Fase 2"). Full
-  núcleo común queda pendiente para cualquiera de estos 4 si se elige
+  núcleo común queda pendiente para cualquiera de estos 3 si se elige
   profundizarlos más adelante.
   Nota: los 8 ministerios originales (`HEALTH...SOCIAL_DEVELOPMENT`)
   tienen núcleo común completo desde el cierre de la Fase 3 (sept 2026).

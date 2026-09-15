@@ -2928,3 +2928,81 @@ en 0, `eslint` sin regresión (mismo baseline preexistente, confirmado con
 (24 meses × 3 presets) sin anomalías — se agregó una verificación nueva al
 script (`laborSegments`: suma de `share` ≈100, sin valores no finitos),
 mismo patrón que ya tenía `populationSegments`.
+
+## Ministerio de Ciencia y Tecnología — núcleo común (profundización de F5.3, sept 2026)
+
+Segundo ministerio de los 5 con integración ligera desde F5.3 en recibir el
+núcleo común completo — elegido por el asistente ("Decide tu", Antonio) entre
+los 4 restantes (FOREIGN_AFFAIRS/ENVIRONMENT/CULTURE/SCIENCE_TECH):
+Relaciones Exteriores hubiera duplicado la superficie ya construida en
+`geopolitics.ts`/Treaty; Ambiente ya había recibido 2 pasadas esta misma
+racha (desastres naturales + emisiones); Cultura tiene menos conexiones
+salientes a otros sistemas. Ciencia y Tecnología, en cambio, era solo un
+2do productor de `engineers` — abrir investigación básica vs. aplicada era
+la opción con más profundidad real ganada.
+
+**La integración ligera original se mantiene, pero pasa a leer el catálogo**
+— `calculateEngineerProductionFromScienceTech` seguía calculando la base
+(ministryImpact × vinculación universitaria), ahora la escala además por el
+`outputIndex` de APPLIED (por encima/debajo de 50 escala arriba/abajo).
+
+**Las 4 piezas** (`src/lib/engine/science-tech.ts`):
+
+1. **Catálogo — `ScienceFieldState`** (BASIC/APPLIED — excepción de 2
+   categorías, mismo criterio que `LaborSegmentState`/`AgricultureSectorState`:
+   el ministerio solo tenía 2 sub-decisiones reales; se agregó una 3ra,
+   `enfoqueAplicado`, para repartir el presupuesto entre ambos campos, igual
+   que `enfoqueSTEM` se agregó durante la propia profundización de
+   Educación). Campos: `outputIndex` (calidad/rendimiento) y
+   `commercializationRate` (% que se traduce en patentes/productos).
+
+   **Tensión real — spillover entre turnos, no solo competencia por el
+   mismo presupuesto:**
+   ```
+   targetOutput(campo) = SCIENCE_OUTPUT_BASE(35)
+     + SCIENCE_INVESTMENT_FACTOR(0.3) × inversión × ministryImpact × shareFactor
+     [+ SCIENCE_BASIC_TO_APPLIED_SPILLOVER(0.25) × outputIndex(BASIC, TURNO ANTERIOR)/100 × ministryImpact   — solo para APPLIED]
+   ```
+   El spillover lee el `outputIndex` de BASIC **del turno anterior** (no el
+   mismo turno — evita una dependencia circular dentro del propio
+   recálculo, mismo cuidado que ya aplicaba el orden de PASO 8 en
+   `turn.ts`). Efecto real: descuidar BASIC durante mucho tiempo termina
+   bajando el TECHO de APPLIED, aunque el 100% del presupuesto se destine
+   ahí — la investigación aplicada depende de una base de conocimiento que
+   solo la básica provee. `commercializationRate` de BASIC se mantiene
+   bajo y casi fijo por diseño (no busca patentar); la de APPLIED sube con
+   `vinculacionUniversidades` (transferencia tecnológica).
+
+   Ambos campos usan DRIFT desde el día 1 (`SCIENCE_FIELD_CATALOG_DRIFT_RATE`).
+
+2. **Recurso cross-ministry** — SCIENCE_TECH **consume** `industrial_output`
+   (equipo de laboratorio, producido por Economía desde F3.2, ya con 1
+   consumidor — Agricultura, F3.6 — este es el SEGUNDO), proporcional al
+   `outputIndex` de APPLIED. Deliberadamente NO se creó un recurso nuevo:
+   la investigación aplicada necesita equipo físico real, y ese recurso ya
+   existe en el motor.
+
+3. **Programas** — `RESEARCH_GRANTS_PROGRAM` (sube `outputIndex` BASIC),
+   `TECH_TRANSFER_OFFICE_PROGRAM` (sube `commercializationRate` APPLIED
+   únicamente), `INTERNATIONAL_COLLABORATION_PROGRAM` (sube `outputIndex`
+   en AMBOS campos — a diferencia de los otros 2, beneficia básica y
+   aplicada por igual, mismo criterio que `VOCATIONAL_TRAINING_PROGRAM` de
+   Trabajo).
+
+4. **Crisis** — `RESEARCH_STAGNATION` (BASIC muy descuidado dispara un
+   colapso del spillover, penaliza `outputIndex` APPLIED temporalmente —
+   mismo patrón de duración que `TEACHER_STRIKE`/`LABOR_STRIKE_WAVE`) y
+   `PATENT_FRAUD_SCANDAL` (corrupción interna alta + comercialización
+   acelerada sin validación real detonan un escándalo — inmediato, golpea
+   `regimeMetrics.transparency` de inmediato, mismo patrón que
+   `WELFARE_FRAUD_SCANDAL`, y resetea de un tirón la comercialización).
+
+**UI** (`sub-decisions.tsx`): nuevo slider "Enfoque de investigación"
+(Básica↔Aplicada) + catálogo por campo + 3 toggles de programa, mismo
+patrón que `LaborDecisions`/`EducationDecisions`.
+
+Verificación: `npx vitest run` 919/919 (900+19 tests nuevos), `tsc --noEmit`
+en 0, `eslint` sin regresión (mismo baseline preexistente, confirmado con
+`git stash`), `npm run build` compila limpio. `scripts/simulate.ts`
+(36 meses × 3 presets) sin anomalías — se agregó verificación de
+`scienceFields` (valores finitos, `outputIndex` en [0,100]) al script.

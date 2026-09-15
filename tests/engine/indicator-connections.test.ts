@@ -60,6 +60,7 @@ function estado(claves: string[], eficiencia: Record<string, number>): GameState
     populationSegments: [],
     treaties: [],
     laborSegments: [],
+    scienceFields: [],
   };
 }
 

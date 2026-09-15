@@ -19,6 +19,7 @@ import {
   generateTradeGoodsAndFlows,
   generateEducationLevels,
   generateLaborSegments,
+  generateScienceFields,
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
@@ -450,6 +451,12 @@ export async function createInitialGame(
   const laborSegmentData = generateLaborSegments(cfg);
   for (const segment of laborSegmentData) {
     await prismaClient.laborSegment.create({ data: { gameId, ...segment } });
+  }
+
+  // ── Campos de investigación — núcleo común de Ciencia y Tecnología ────
+  const scienceFieldData = generateScienceFields();
+  for (const field of scienceFieldData) {
+    await prismaClient.scienceField.create({ data: { gameId, ...field } });
   }
 
   // ── Metricas de regimen iniciales ─────────────────────────────────────

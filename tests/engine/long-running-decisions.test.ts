@@ -84,6 +84,7 @@ function crearEstadoBase(
     populationSegments: [],
     treaties: [],
     laborSegments: [],
+    scienceFields: [],
     ...overrides,
   };
 }

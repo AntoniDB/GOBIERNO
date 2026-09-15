@@ -348,6 +348,12 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
       protectionCoverage: s.protectionCoverage as number,
       productivity: s.productivity as number,
     })),
+    scienceFields: (game.scienceFields ?? []).map((f: Record<string, unknown>) => ({
+      id: f.id as string,
+      field: f.field as "BASIC" | "APPLIED",
+      outputIndex: f.outputIndex as number,
+      commercializationRate: f.commercializationRate as number,
+    })),
   };
 }
 
@@ -388,6 +394,7 @@ async function fetchGameData(gameId: string) {
       populationSegments: true,
       treaties: true,
       laborSegments: true,
+      scienceFields: true,
     },
   });
 }
@@ -1038,6 +1045,26 @@ export async function advanceMonth(
           share: seg.share,
           protectionCoverage: seg.protectionCoverage,
           productivity: seg.productivity,
+        },
+      });
+    }
+
+    // Núcleo común de Ciencia y Tecnología: upsert — siempre son las mismas
+    // 2 filas (BASIC/APPLIED), recalculadas cada turno por
+    // updateScienceFields. Mismo patrón de upsert que LaborSegment.
+    for (const field of newState.scienceFields ?? []) {
+      await tx.scienceField.upsert({
+        where: { gameId_field: { gameId, field: field.field } },
+        create: {
+          id: field.id.startsWith("science-field-") ? undefined : field.id,
+          gameId,
+          field: field.field,
+          outputIndex: field.outputIndex,
+          commercializationRate: field.commercializationRate,
+        },
+        update: {
+          outputIndex: field.outputIndex,
+          commercializationRate: field.commercializationRate,
         },
       });
     }

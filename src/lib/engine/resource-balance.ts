@@ -28,7 +28,7 @@ import { calculatePrisonCapacityDemand } from "./justice-caseload";
 import { calculateIndustrialOutputDemand } from "./agriculture";
 import { calculateEngineersDemand } from "./social-development";
 import { calculateInfrastructureCapacityDemand } from "./infrastructure";
-import { calculateEngineerProductionFromScienceTech } from "./science-tech";
+import { calculateEngineerProductionFromScienceTech, calculateLabEquipmentDemand } from "./science-tech";
 import { calculateVocationalTrainerDemand } from "./labor";
 
 export interface ResourceType {
@@ -165,12 +165,22 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
     {
       // F5.3: segundo productor de engineers (junto a Educacion, F3.1) —
       // el motor ya suma produccion del mismo tipo de recurso across
-      // ministerios (ver calculateResourceFlows abajo). Ciencia y Tecnologia
-      // no consume ningun recurso todavia.
+      // ministerios (ver calculateResourceFlows abajo).
       key: "engineers",
       productionMode: "computed",
       computeProduction: (_min, state) => calculateEngineerProductionFromScienceTech(state),
       consumptionMode: "fixed",
+    },
+    {
+      // Nucleo comun (profundizacion de F5.3): consume industrial_output
+      // (producido por Economia desde F3.2, ya con 1 consumidor —
+      // Agricultura, F3.6 — este es el SEGUNDO) como equipo de laboratorio
+      // para investigacion APPLIED. Reutiliza el recurso existente en vez
+      // de crear uno nuevo.
+      key: "industrial_output",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateLabEquipmentDemand(state),
     },
   ],
   EDUCATION: [

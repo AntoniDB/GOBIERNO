@@ -1566,6 +1566,60 @@ export const BALANCE = {
   // ministerios). vinculacionUniversidades premia la sinergia con Educacion.
   SCIENCE_TECH_ENGINEER_PRODUCTION_FACTOR: 0.35,
 
+  // ─── Ciencia y Tecnología — núcleo común (profundización de F5.3, sept 2026) ──
+  // Catálogo ScienceFieldState (BASIC/APPLIED — misma excepción de 2
+  // categorías que Trabajo/Agricultura: el ministerio solo tenia 2
+  // sub-decisiones reales; se agrega una 3ra, `enfoqueAplicado`, para
+  // repartir el presupuesto entre ambos campos). Tensión real: la
+  // investigación básica alimenta el TECHO de la aplicada vía un termino
+  // de "spillover" que lee el outputIndex de BASIC del turno ANTERIOR (no
+  // el mismo turno, para evitar dependencia circular) — descuidarla mucho
+  // tiempo termina limitando tambien lo aplicado, aunque toda la inversion
+  // se concentre ahi.
+  SCIENCE_FIELD_SHARE_BASELINE: 50,
+  SCIENCE_OUTPUT_BASE: 35,
+  /** investment(0-1) x ministryImpact(10-80 tipico) x shareFactor(0-2) — mismo orden de magnitud que EDUCATION_EDU_FACTOR (ministryImpact se usa directo, sin dividir por 100). */
+  SCIENCE_INVESTMENT_FACTOR: 0.3,
+  /** outputIndex BASIC del turno anterior (0-100) x este factor = termino que se suma al target de APPLIED. */
+  SCIENCE_BASIC_TO_APPLIED_SPILLOVER: 0.25,
+  SCIENCE_FIELD_CATALOG_DRIFT_RATE: 0.15,
+
+  /** Comercializacion: BASIC se mantiene casi fija y baja (no busca patentar); APPLIED sube con vinculacion universitaria (transferencia tecnologica). */
+  SCIENCE_BASIC_COMMERCIALIZATION_BASE: 8,
+  SCIENCE_APPLIED_COMMERCIALIZATION_BASE: 20,
+  SCIENCE_UNIVERSITY_LINKAGE_COMMERCIALIZATION_FACTOR: 0.3,
+
+  /** Demanda de industrial_output (equipo de laboratorio) proporcional al outputIndex de APPLIED — reutiliza el recurso existente (Economia F3.2) en vez de crear uno nuevo. */
+  SCIENCE_LAB_EQUIPMENT_DEMAND_FACTOR: 0.15,
+
+  /** Programa: subsidios a investigacion basica — sube outputIndex BASIC hacia un maximo. */
+  PROGRAM_RESEARCH_GRANTS_COST: 5_000_000,
+  RESEARCH_GRANTS_OUTPUT_MAX: 85,
+  RESEARCH_GRANTS_OUTPUT_INCREASE: 1.5,
+
+  /** Programa: oficina de transferencia tecnologica — sube commercializationRate APPLIED hacia un maximo. */
+  PROGRAM_TECH_TRANSFER_OFFICE_COST: 4_500_000,
+  TECH_TRANSFER_OFFICE_COMMERCIALIZATION_MAX: 75,
+  TECH_TRANSFER_OFFICE_COMMERCIALIZATION_INCREASE: 2,
+
+  /** Programa: colaboracion internacional — sube outputIndex en AMBOS campos hacia un maximo (a diferencia de los otros 2, beneficia basica y aplicada por igual). */
+  PROGRAM_INTERNATIONAL_COLLABORATION_COST: 5_500_000,
+  INTERNATIONAL_COLLABORATION_OUTPUT_MAX: 80,
+  INTERNATIONAL_COLLABORATION_OUTPUT_INCREASE: 1.5,
+
+  /** Crisis: estancamiento cientifico — BASIC muy descuidado por un tiempo colapsa tambien el output APPLIED (el spillover se corta de golpe), penalidad temporal (mismo patron remainingMonths que TEACHER_STRIKE/LABOR_STRIKE_WAVE). */
+  RESEARCH_STAGNATION_BASIC_THRESHOLD: 25,
+  RESEARCH_STAGNATION_BASE_PROB: 0.12,
+  RESEARCH_STAGNATION_APPLIED_PENALTY: 12,
+  RESEARCH_STAGNATION_DURATION_MONTHS: 3,
+
+  /** Crisis: escandalo de fraude de patentes — corrupcion interna alta + comercializacion muy acelerada en APPLIED detonan un escandalo (patentes apuradas sin validacion real). Inmediato, golpea transparencia (mismo patron que WELFARE_FRAUD_SCANDAL) y resetea de un tiron la comercializacion APPLIED. */
+  PATENT_FRAUD_CORRUPTION_THRESHOLD: 40,
+  PATENT_FRAUD_COMMERCIALIZATION_THRESHOLD: 60,
+  PATENT_FRAUD_BASE_PROB: 0.1,
+  PATENT_FRAUD_TRANSPARENCY_PENALTY: -4,
+  PATENT_FRAUD_COMMERCIALIZATION_RESET: 20,
+
   // ─── Rebalanceo de presupuesto (F5.3) ──────────────────────────────────────
   // Los 5 ministerios nuevos entran con presupuesto bajo (expanden opciones,
   // no reemplazan gasto de los 9 ministerios ya profundizados). budgetPercent

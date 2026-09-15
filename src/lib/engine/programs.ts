@@ -68,6 +68,11 @@ import {
   applyUnemploymentInsuranceProgram,
   applyVocationalTrainingProgram,
 } from "./labor";
+import {
+  applyResearchGrantsProgram,
+  applyTechTransferOfficeProgram,
+  applyInternationalCollaborationProgram,
+} from "./science-tech";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -297,6 +302,25 @@ export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
     label: () => "Formación vocacional",
     baseCost: BALANCE.PROGRAM_VOCATIONAL_TRAINING_COST,
     applyEffect: (state) => applyVocationalTrainingProgram(state),
+  },
+  // Núcleo común de Ciencia y Tecnología (profundización de F5.3, sept 2026)
+  RESEARCH_GRANTS_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Subsidios a investigación básica",
+    baseCost: BALANCE.PROGRAM_RESEARCH_GRANTS_COST,
+    applyEffect: (state) => applyResearchGrantsProgram(state),
+  },
+  TECH_TRANSFER_OFFICE_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Oficina de transferencia tecnológica",
+    baseCost: BALANCE.PROGRAM_TECH_TRANSFER_OFFICE_COST,
+    applyEffect: (state) => applyTechTransferOfficeProgram(state),
+  },
+  INTERNATIONAL_COLLABORATION_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Colaboración internacional",
+    baseCost: BALANCE.PROGRAM_INTERNATIONAL_COLLABORATION_COST,
+    applyEffect: (state) => applyInternationalCollaborationProgram(state),
   },
 };
 

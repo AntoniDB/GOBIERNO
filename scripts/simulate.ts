@@ -22,6 +22,7 @@ import {
   generateMedia,
   generateEducationLevels,
   generateLaborSegments,
+  generateScienceFields,
   generateEconomicSectors,
   generateSecurityCategories,
   generateDefenseBranches,
@@ -231,6 +232,7 @@ export function buildInitialState(preset: PresetKey, difficulty: Difficulty, see
     // TurnInput.proposeTreaties.
     treaties: [],
     laborSegments: generateLaborSegments(cfg).map((s, i) => ({ id: `labor-${i}`, ...s })),
+    scienceFields: generateScienceFields().map((f, i) => ({ id: `science-${i}`, ...f })),
   };
 
   return state;
@@ -285,6 +287,15 @@ function checkAnomalies(state: GameState, label: string): Anomaly[] {
   for (const seg of state.laborSegments ?? []) {
     if (isBadNumber(seg.share) || isBadNumber(seg.protectionCoverage) || isBadNumber(seg.productivity)) {
       push(`laborSegments.${seg.segment}`, `valor no finito (share=${seg.share}, protectionCoverage=${seg.protectionCoverage}, productivity=${seg.productivity})`);
+    }
+  }
+
+  for (const field of state.scienceFields ?? []) {
+    if (isBadNumber(field.outputIndex) || isBadNumber(field.commercializationRate)) {
+      push(`scienceFields.${field.field}`, `valor no finito (outputIndex=${field.outputIndex}, commercializationRate=${field.commercializationRate})`);
+    }
+    if (field.outputIndex < -0.01 || field.outputIndex > 100.01) {
+      push(`scienceFields.${field.field}`, `outputIndex fuera de [0,100]: ${field.outputIndex}`);
     }
   }
 

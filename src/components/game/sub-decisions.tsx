@@ -261,6 +261,20 @@ const LABOR_PROGRAM_TYPES = [
   { type: "VOCATIONAL_TRAINING_PROGRAM", label: "Formación vocacional" },
 ] as const;
 
+const SCIENCE_FIELD_LABEL: Record<string, string> = {
+  BASIC: "Básica",
+  APPLIED: "Aplicada",
+};
+
+/** Núcleo común de Ciencia y Tecnología (profundización de F5.3, sept 2026):
+ *  mismo patrón de los 7 ministerios de la Fase 3 — tocan el catálogo
+ *  persistente `scienceFields`. */
+const SCIENCE_TECH_PROGRAM_TYPES = [
+  { type: "RESEARCH_GRANTS_PROGRAM", label: "Subsidios a investigación básica" },
+  { type: "TECH_TRANSFER_OFFICE_PROGRAM", label: "Oficina de transferencia tecnológica" },
+  { type: "INTERNATIONAL_COLLABORATION_PROGRAM", label: "Colaboración internacional" },
+] as const;
+
 const SECURITY_CATEGORY_LABEL: Record<string, string> = {
   VIOLENT: "Crimen violento",
   PROPERTY: "Crimen contra la propiedad",
@@ -1107,6 +1121,15 @@ function ScienceTechDecisions({
   subDecisions: Record<string, number | boolean>;
   onChange: (key: string, value: number | boolean) => void;
 }) {
+  const gameState = useGameStore((s) => s.gameState);
+  const startProgram = useGameStore((s) => s.startProgram);
+  const cancelProgram = useGameStore((s) => s.cancelProgram);
+
+  const scienceFields = gameState?.scienceFields ?? [];
+  const scienceTechPrograms = (gameState?.programs ?? []).filter(
+    (p) => p.status === "ACTIVE" && p.ministryKey === "SCIENCE_TECH",
+  );
+
   return (
     <div className="space-y-5">
       <SliderControl
@@ -1125,9 +1148,52 @@ function ScienceTechDecisions({
         unit="%"
         onChange={(v) => onChange("vinculacionUniversidades", v)}
       />
+      <SliderControl
+        label="Enfoque de investigación"
+        value={(subDecisions.enfoqueAplicado as number) ?? 50}
+        min={0}
+        max={100}
+        onChange={(v) => onChange("enfoqueAplicado", v)}
+        leftLabel="Básica"
+        rightLabel="Aplicada"
+      />
       <p className="text-xs text-muted-foreground">
-        Forma ingenieros junto a Educación — mayor vinculación universitaria, mayor producción efectiva.
+        Forma ingenieros junto a Educación — mayor vinculación universitaria, mayor producción
+        efectiva. La investigación básica alimenta el techo de la aplicada: descuidarla mucho
+        tiempo termina limitando también lo aplicado.
       </p>
+
+      {scienceFields.length > 0 && (
+        <div className="space-y-2 rounded-md border border-border p-3">
+          <Label className="text-sm font-medium text-foreground">Catálogo por campo</Label>
+          {scienceFields.map((f) => (
+            <div key={f.field} className="flex items-center justify-between text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">{SCIENCE_FIELD_LABEL[f.field] ?? f.field}</span>
+              <span className="tabular-nums">
+                Rendimiento {f.outputIndex.toFixed(0)} · Comercialización {f.commercializationRate.toFixed(0)}%
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label className="text-sm font-medium text-foreground">Programas operativos</Label>
+        {SCIENCE_TECH_PROGRAM_TYPES.map(({ type, label }) => {
+          const active = scienceTechPrograms.find((p) => p.type === type);
+          return (
+            <ToggleControl
+              key={type}
+              label={label}
+              value={!!active}
+              onChange={(v) => {
+                if (v) startProgram(type);
+                else if (active) cancelProgram(active.id);
+              }}
+            />
+          );
+        })}
+      </div>
     </div>
   );
 }

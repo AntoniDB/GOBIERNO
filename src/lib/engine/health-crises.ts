@@ -21,6 +21,7 @@ import { INFRASTRUCTURE_CRISIS_DETECTORS } from "./infrastructure";
 import { GEOPOLITICS_CRISIS_DETECTORS } from "./geopolitics";
 import { ENVIRONMENT_CRISIS_DETECTORS } from "./environment";
 import { LABOR_CRISIS_DETECTORS } from "./labor";
+import { SCIENCE_TECH_CRISIS_DETECTORS } from "./science-tech";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -560,4 +561,5 @@ export const CRISIS_DETECTORS: Record<string, CrisisDetector[]> = {
   GEOPOLITICS: GEOPOLITICS_CRISIS_DETECTORS,
   ENVIRONMENT: ENVIRONMENT_CRISIS_DETECTORS,
   LABOR: LABOR_CRISIS_DETECTORS,
+  SCIENCE_TECH: SCIENCE_TECH_CRISIS_DETECTORS,
 };

@@ -121,6 +121,7 @@ function crearEstadoMinimo(): GameState {
     populationSegments: [],
     treaties: [],
     laborSegments: [],
+    scienceFields: [],
   };
 }
 

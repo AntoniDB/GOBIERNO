@@ -638,7 +638,7 @@ export function generateMinistries(): MinistryData[] {
     { key: "ENVIRONMENT", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.ENVIRONMENT, subDecisions: { regulacionAmbiental: 40, inversionEnergiasLimpias: 30 } },
     { key: "LABOR", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.LABOR, subDecisions: { regulacionLaboral: 50, inversionCapacitacion: 40 } },
     { key: "CULTURE", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.CULTURE, subDecisions: { inversionCultural: 30, preservacionPatrimonio: 40 } },
-    { key: "SCIENCE_TECH", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.SCIENCE_TECH, subDecisions: { inversionInvestigacion: 40, vinculacionUniversidades: 40 } },
+    { key: "SCIENCE_TECH", budgetPercent: BALANCE.PHASE2_MINISTRY_BUDGET.SCIENCE_TECH, subDecisions: { inversionInvestigacion: 40, vinculacionUniversidades: 40, enfoqueAplicado: 50 } },
   ];
 }
 
@@ -968,6 +968,25 @@ export function generateLaborSegments(cfg: PresetConfig): LaborSegmentSeed[] {
       protectionCoverage: Math.max(5, Math.round(15 - povertyPenalty * 0.2)),
       productivity: Math.max(15, Math.round(35 - povertyPenalty * 0.3)),
     },
+  ];
+}
+
+// ─── Catálogo de investigación (núcleo común de Ciencia y Tecnología, sept 2026) ─
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateScienceFields (science-tech.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface ScienceFieldSeed {
+  field: "BASIC" | "APPLIED";
+  outputIndex: number;
+  commercializationRate: number;
+}
+
+export function generateScienceFields(): ScienceFieldSeed[] {
+  return [
+    { field: "BASIC", outputIndex: 40, commercializationRate: 8 },
+    { field: "APPLIED", outputIndex: 40, commercializationRate: 20 },
   ];
 }
 
