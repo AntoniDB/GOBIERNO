@@ -308,6 +308,27 @@ function EconomyDecisions({
         hint="Más aranceles: más ingreso y protección industrial, pero encarecen las importaciones y los socios responden bajando tus exportaciones."
       />
       <SliderControl
+        label="Aranceles a la exportación (retenciones)"
+        value={(subDecisions.arancelesExportacion as number) ?? 0}
+        min={0}
+        max={30}
+        unit="%"
+        onChange={(v) => onChange("arancelesExportacion", v)}
+        hint="Dan ingreso al Estado y abaratan lo que se vende dentro del país, pero restan competitividad a tus exportaciones."
+      />
+      <SliderControl
+        label="Incentivos a la inversión extranjera"
+        value={(subDecisions.incentivosInversion as number) ?? 0}
+        min={0}
+        max={100}
+        step={5}
+        unit="%"
+        onChange={(v) => onChange("incentivosInversion", v)}
+        leftLabel="Sin incentivos"
+        rightLabel="Exenciones máximas"
+        hint="Atraen capital extranjero (más PIB y empleo, pero salen remesas de utilidades) y cuestan tesoro cada mes."
+      />
+      <SliderControl
         label="Intervención cambiaria"
         value={(subDecisions.intervencionCambiaria as number) ?? 0}
         min={0}

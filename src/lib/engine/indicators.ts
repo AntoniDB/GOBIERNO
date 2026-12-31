@@ -18,6 +18,7 @@ import { subDecisionIndicator } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
 import { cycleUnemployment } from "./business-cycle";
 import { projectFoodSecurity, projectUnemployment } from "./economy-projects";
+import { fdiUnemployment } from "./foreign-investment";
 import { regionBeds, regionBedDemand } from "./hospital-capacity";
 import type { DiseaseState } from "./diseases";
 
@@ -97,7 +98,7 @@ export function calculateUnemployment(state: GameState): number {
     BALANCE.UNEMPLOYMENT_ECONOMY_FACTOR * economyEfficiency +
     BALANCE.UNEMPLOYMENT_BASE;
 
-  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate") + cycleUnemployment(state) + projectUnemployment(state)));
+  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate") + cycleUnemployment(state) + projectUnemployment(state) + fdiUnemployment(state)));
 }
 
 /**

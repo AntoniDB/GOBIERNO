@@ -28,7 +28,7 @@ import { addEventShocks, decayIndicatorShocks, indicatorShock } from "./shocks";
 import { applyEventStateEffects } from "./event-effects";
 import {
   exchangeRateOf, exchangeRateTarget, interventionCost, interventionLevel, monthlyExports, monthlyOtherImports,
-  nextExchangeRate, tariffRevenueDelta,
+  nextExchangeRate, tariffRevenueDelta, exportTaxRevenue,
 } from "./foreign-trade";
 import { advanceDebtCrisis, applyDebtCrisisResponse, settleMonth, updateCreditScore } from "./debt-crisis";
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
@@ -66,6 +66,8 @@ import { createNewPrograms, advancePrograms, programNotifications } from "./prog
 import { processResourceBalance } from "./resource-balance";
 import { applyIndustrialSupply } from "./industry";
 import { projectIndustrySupply } from "./economy-projects";
+import { ftaCoverage } from "./free-trade";
+import { fdiIndexOf, fdiTarget, incentiveCost, monthlyRemittances, nextFdi } from "./foreign-investment";
 import { advanceBusinessCycle } from "./business-cycle";
 import { processTradeFlows } from "./trade";
 import {
@@ -746,11 +748,16 @@ export function processTurn(
   const monthlyGdp = calculateGDP(newState) / 12;
   const exportsValue = monthlyExports(newState, monthlyGdp);
   const otherImports = monthlyOtherImports(newState, monthlyGdp);
-  const totalImports = tradeFlowsSnapshot.totalImports + otherImports;
+  // Remesas de utilidades de la inversión extranjera (sobre el nivel inicial): suman a las importaciones y presionan el tipo de cambio
+  const remittances = monthlyRemittances(newState, monthlyGdp);
+  const totalImports = tradeFlowsSnapshot.totalImports + otherImports + remittances;
   newState.totalExports = exportsValue;
   newState.totalImports = totalImports;
   newState.tradeBalance = exportsValue - totalImports;
-  newState.treasury += tariffRevenueDelta(newState.ministries, otherImports);
+  // Aranceles de importación (rebajados por el libre comercio) y retenciones a la exportación (Fase 4, entrega C)
+  newState.treasury += tariffRevenueDelta(newState.ministries, otherImports, ftaCoverage(newState)) + exportTaxRevenue(newState.ministries, exportsValue);
+  // Exenciones a la inversión extranjera
+  newState.treasury -= incentiveCost(newState.ministries, monthlyGdp);
 
   const previousFx = exchangeRateOf(newState);
   const fxStep = nextExchangeRate(
@@ -766,6 +773,23 @@ export function processTurn(
       type: "warning",
       title: fxMovePct > 0 ? "Depreciación fuerte de la moneda" : "Apreciación fuerte de la moneda",
       description: `El tipo de cambio se movió ${fxMovePct > 0 ? "+" : ""}${fxMovePct.toFixed(1)}% este mes (índice ${fxStep.rate.toFixed(0)}). ${fxMovePct > 0 ? "Encarece lo importado y presiona la inflación, pero abarata tus exportaciones." : "Abarata lo importado, pero resta competitividad a tus exportaciones."}`,
+    });
+  }
+
+  // PASO 5e: Inversión extranjera acumulada: se acerca con inercia al objetivo que fija el clima de negocios (Fase 4, entrega C)
+  const previousFdi = fdiIndexOf(newState);
+  newState.foreignInvestment = nextFdi(previousFdi, fdiTarget(newState));
+  if (previousFdi >= BALANCE.FDI_WARN_LOW && newState.foreignInvestment < BALANCE.FDI_WARN_LOW) {
+    allNotifications.push({
+      type: "warning",
+      title: "Fuga de inversión extranjera",
+      description: `El clima de negocios (calificación, corrupción, apertura, impuestos) ahuyenta al capital extranjero: el índice cayó a ${newState.foreignInvestment.toFixed(0)} y frena el PIB y el empleo.`,
+    });
+  } else if (previousFdi <= BALANCE.FDI_WARN_HIGH && newState.foreignInvestment > BALANCE.FDI_WARN_HIGH) {
+    allNotifications.push({
+      type: "info",
+      title: "Boom de inversión extranjera",
+      description: `El capital extranjero fluye al país (índice ${newState.foreignInvestment.toFixed(0)}): más PIB y empleo, pero también remesas de utilidades al exterior.`,
     });
   }
 
@@ -1278,7 +1302,7 @@ export function processTurn(
   allNotifications.push(...advanceDebtCrisis(newState, { monthlyRevenue: income, monthlyExpenses: expenses }));
   if (!(newState.fiscalBaseReference && newState.fiscalBaseReference > 0)) {
     // La referencia es la economía "normal" del primer mes: sin el choque de un evento de ese mes (Issue 26) ni el ciclo
-    const gdpWithoutShock = calculateGDP({ ...newState, indicatorShocks: { ...newState.indicatorShocks, gdpPct: 0 }, businessCycle: null });
+    const gdpWithoutShock = calculateGDP({ ...newState, indicatorShocks: { ...newState.indicatorShocks, gdpPct: 0 }, businessCycle: null, foreignInvestment: BALANCE.FDI_BASE });
     const reference = collectibleBase(gdpWithoutShock, evasionRate(newState.officials, newState.organisms));
     newState.fiscalBaseReference = reference > 0 ? reference : null;
   }

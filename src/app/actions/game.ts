@@ -89,6 +89,7 @@ function buildGameState(
     monthsSinceDefault: game.monthsSinceDefault ?? null,
     indicatorShocks: (game.indicatorShocks ?? {}) as GameState["indicatorShocks"],
     exchangeRate: game.exchangeRate ?? 100,
+    foreignInvestment: game.foreignInvestment ?? 100,
     businessCycle: cycleFromJson(game.businessCycle),
     consecutiveLowApprovalMonths: (game as Record<string, unknown>).consecutiveLowApprovalMonths as number ?? 0,
     ministries: game.ministries.map((m: Record<string, unknown>) => ({

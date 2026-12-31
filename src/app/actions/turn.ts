@@ -244,6 +244,7 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
     monthsSinceDefault: (game.monthsSinceDefault as number | null) ?? null,
     indicatorShocks: (game.indicatorShocks ?? {}) as GameState["indicatorShocks"],
     exchangeRate: (game.exchangeRate as number) ?? 100,
+    foreignInvestment: (game.foreignInvestment as number) ?? 100,
     businessCycle: cycleFromJson(game.businessCycle),
     tradeGoods: (game.tradeGoods ?? []).map((tg: Record<string, unknown>) => ({
       id: tg.id as string,

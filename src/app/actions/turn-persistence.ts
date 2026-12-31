@@ -140,6 +140,7 @@ export async function persistTurn(tx: any, ctx: PersistTurnContext): Promise<voi
         monthsSinceDefault: newState.monthsSinceDefault ?? null,
         indicatorShocks: newState.indicatorShocks ?? {},
         exchangeRate: newState.exchangeRate ?? 100,
+        foreignInvestment: newState.foreignInvestment ?? 100,
         businessCycle: (newState.businessCycle ?? {}) as object,
       },
     });

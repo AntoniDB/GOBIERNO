@@ -33,7 +33,10 @@ import {
   monthlyOtherImports,
   nextExchangeRate,
   tariffRevenueDelta,
+  exportTaxRevenue,
 } from "./foreign-trade";
+import { ftaCoverage } from "./free-trade";
+import { fdiIndexOf, fdiTarget, incentiveCost, monthlyRemittances, nextFdi } from "./foreign-investment";
 import { debtToGdp, monthlyDebtInterest } from "./fiscal";
 import { ratingFromScore, type Rating } from "./rating";
 import { industryFactor, industryRatio } from "./industry";
@@ -56,9 +59,13 @@ export interface EconomyProjection {
   interest: number;
   /** Ingreso arancelario neto respecto del inicial */
   tariffNet: number;
+  /** Ingreso por aranceles de exportación (retenciones) */
+  exportTax: number;
+  /** Costo de las exenciones a la inversión extranjera */
+  incentivesCost: number;
   /** Costo de defender el tipo de cambio */
   interventionCost: number;
-  /** Caja del mes: ingresos + emisión + aranceles − gastos − otros − intervención */
+  /** Caja del mes: ingresos + emisión + aranceles − gastos − otros − intervención − incentivos */
   cashBalance: number;
   /** Deuda nueva, amortizada y déficit monetizado (mercados cerrados) */
   debtIssued: number;
@@ -80,6 +87,12 @@ export interface EconomyProjection {
   industryRatio: number;
   /** Factor sobre la eficiencia de Salud, Defensa y Agricultura por la industria (1 = sin efecto) */
   industryFactor: number;
+  /** Inversión extranjera (índice, 100 = inicial) al cierre del mes proyectado */
+  foreignInvestment: number;
+  /** Remesas de utilidades del mes (suman a las importaciones) */
+  remittances: number;
+  /** Cobertura del libre comercio (0-1) */
+  tradeCoverage: number;
 }
 
 /** Copia profunda del estado (el motor muta lo que recibe; el panel no puede tocar el estado del juego). */
@@ -119,9 +132,13 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
   const medicineImports = (s.tradeFlows ?? [])
     .filter((f) => f.isActive && f.direction === "IMPORT")
     .reduce((sum, f) => sum + f.monthlyCost, 0);
-  const imports = otherImports + medicineImports;
+  const remittances = monthlyRemittances(s, monthlyGdp);
+  const imports = otherImports + medicineImports + remittances;
   const tradeBalance = exports - imports;
-  const tariffNet = tariffRevenueDelta(s.ministries, otherImports);
+  const tradeCoverage = ftaCoverage(s);
+  const tariffNet = tariffRevenueDelta(s.ministries, otherImports, tradeCoverage);
+  const exportTax = exportTaxRevenue(s.ministries, exports);
+  const incentivesCost = incentiveCost(s.ministries, monthlyGdp);
   const fx = nextExchangeRate(
     exchangeRateOf(s),
     exchangeRateTarget({ tradeDeficit: -tradeBalance, monthlyGdp, inflation: s.inflation, creditScore: s.creditScore }),
@@ -129,9 +146,10 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
   );
   const intervention = interventionCost(fx.avoidedMove, monthlyGdp);
   s.exchangeRate = fx.rate;
+  s.foreignInvestment = nextFdi(fdiIndexOf(s), fdiTarget(s));
 
   // 4. Caja y 13b. Deuda del mes (nueva, amortizada o monetizada con los mercados cerrados)
-  const cashBalance = revenue + emission + tariffNet - expenses - otherOutflows - intervention;
+  const cashBalance = revenue + emission + tariffNet + exportTax - expenses - otherOutflows - intervention - incentivesCost;
   s.treasury += cashBalance;
   const settle = settleMonth(s, expenses, revenue);
 
@@ -152,6 +170,8 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
     otherOutflows,
     interest,
     tariffNet,
+    exportTax,
+    incentivesCost,
     interventionCost: intervention,
     cashBalance,
     debtIssued: settle.issued,
@@ -170,5 +190,8 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
     gdp: s.gdp,
     industryRatio: industryRatio(s.ministries, projectIndustrySupply(s)),
     industryFactor: industryFactor(industryRatio(s.ministries, projectIndustrySupply(s))),
+    foreignInvestment: s.foreignInvestment ?? BALANCE.FDI_BASE,
+    remittances,
+    tradeCoverage,
   };
 }

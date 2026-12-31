@@ -8,6 +8,7 @@ import { subDecisionDeltas, subDecisionContext } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
 import { cycleGdpPct } from "./business-cycle";
 import { projectEvasionReduction, projectGdpPct } from "./economy-projects";
+import { fdiGdpPct } from "./foreign-investment";
 import { exportCompetitiveness } from "./foreign-trade";
 import { collectibleBase, economyFactor, evasionRate, monthlyDebtInterest, taxMixFactor } from "./fiscal";
 
@@ -280,6 +281,9 @@ export function calculateGDP(state: GameState): number {
 
   // Competitividad exportadora (apertura, aranceles de represalia, tipo de cambio, sanciones): mueve el PIB (Fase 4)
   gdp += gdp * BALANCE.EXPORT_GDP_LINK * (exportCompetitiveness(state) - 1);
+
+  // Inversión extranjera acumulada respecto del nivel inicial: % del PIB (Fase 4, entrega C)
+  gdp += gdp * (fdiGdpPct(state) / 100);
 
   // Parques industriales y puertos completados (Fase 4, entrega B): % del PIB
   gdp += gdp * (projectGdpPct(state) / 100);

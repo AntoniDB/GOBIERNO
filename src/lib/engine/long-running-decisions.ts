@@ -13,6 +13,7 @@ import { BALANCE } from "../balance";
 import { scaleCost, costScaleFactor } from "./cost-scale";
 import { entityId } from "./ids";
 import { isEconomyProject, projectLimitReason } from "./economy-projects";
+import { FREE_TRADE_AGREEMENT, negotiationBlock, partnerById } from "./free-trade";
 
 /**
  * Avanza todas las LRD activas un mes:
@@ -100,7 +101,12 @@ type DecisionBuild =
  * Nombre, duración y costo salen de BALANCE y del estado: un cliente manipulado no
  * puede abaratar ni acortar una obra. Devuelve el motivo si la solicitud es inválida.
  */
-export function buildDecision(state: GameState, request: DecisionRequest, pendingTypes: readonly string[] = []): DecisionBuild {
+export function buildDecision(
+  state: GameState,
+  request: DecisionRequest,
+  pendingTypes: readonly string[] = [],
+  pendingParams: readonly unknown[] = [],
+): DecisionBuild {
   const params = (request?.parameters ?? {}) as Record<string, unknown>;
 
   switch (request?.type) {
@@ -140,6 +146,23 @@ export function buildDecision(state: GameState, request: DecisionRequest, pendin
         },
       };
     }
+    case FREE_TRADE_AGREEMENT: {
+      // Negociación de un acuerdo de libre comercio (Fase 4, entrega C): el socio exige una condición al empezar
+      const pending = pendingParams.filter((id): id is string => typeof id === "string");
+      const block = negotiationBlock(state, params.partnerId, pending);
+      if (block) return { ok: false, reason: block };
+      const partner = partnerById(params.partnerId)!;
+      return {
+        ok: true,
+        decision: {
+          type: FREE_TRADE_AGREEMENT,
+          name: `Acuerdo de libre comercio — ${partner.name}`,
+          totalMonths: partner.months,
+          monthlyCost: scaleCost(partner.monthlyCost, state.population),
+          parameters: { partnerId: partner.id },
+        },
+      };
+    }
     default: {
       // Proyectos de larga duración de Economía (Fase 4, entrega B): sin parámetros; costo y duración salen de BALANCE
       const type = request?.type;
@@ -174,7 +197,7 @@ export function createNewDecisions(
   const rejections: string[] = [];
 
   for (const request of input.newLongRunningDecisions ?? []) {
-    const built = buildDecision(state, request, decisions.map((d) => d.type));
+    const built = buildDecision(state, request, decisions.map((d) => d.type), decisions.map((d) => d.parameters.partnerId));
     if (!built.ok) {
       rejections.push(`Decisión rechazada: ${built.reason}.`);
       continue;

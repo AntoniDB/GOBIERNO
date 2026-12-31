@@ -61,6 +61,8 @@ export interface GameState {
   >>;
   /** Tipo de cambio real (índice, 100 = inicial; más alto = más depreciado). Ausente = 100. Ver engine/foreign-trade.ts. */
   exchangeRate?: number;
+  /** Inversión extranjera acumulada (índice, 100 = inicial). Ausente = 100. Ver engine/foreign-investment.ts. */
+  foreignInvestment?: number;
   /** Ciclo económico (engine/business-cycle.ts). Ausente = neutro (expansión con índice 0). */
   businessCycle?: import("./business-cycle").BusinessCycleState | null;
   /** Puntaje de calificación crediticia 0-100 (engine/rating.ts). null/ausente = aún sin calcular (primer turno). */
@@ -450,10 +452,10 @@ export interface TurnInput {
    * Nuevas LRD a iniciar este mes. Solo tipo y parámetros: el motor fija nombre,
    * duración y costo (el cliente no es de fiar) y rechaza lo inválido.
    * HOSPITAL_CONSTRUCTION: { regionId, level }. MEDICAL_RESEARCH: { diseaseIds } (1-2).
-   * Proyectos de Economía (INDUSTRIAL_PARK, LOGISTICS_PORT, STABILIZATION_FUND, TAX_REFORM, INDUSTRIAL_FISHING): sin parámetros.
+   * FREE_TRADE_AGREEMENT: { partnerId } (socio del catálogo). Proyectos de Economía (INDUSTRIAL_PARK, LOGISTICS_PORT, STABILIZATION_FUND, TAX_REFORM, INDUSTRIAL_FISHING): sin parámetros.
    */
   newLongRunningDecisions?: Array<{
-    type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH" | EconomyProjectType;
+    type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH" | EconomyProjectType | "FREE_TRADE_AGREEMENT";
     parameters?: Record<string, unknown>;
   }>;
   /**

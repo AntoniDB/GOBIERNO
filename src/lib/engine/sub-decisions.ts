@@ -28,6 +28,8 @@ export const SUB_DECISION_SPECS: Record<string, Record<string, SubDecisionSpec>>
     emisionMonetaria: { type: "number", min: 0, max: 30, step: 1 },
     aranceles: { type: "number", min: 0, max: 40, step: 1 },
     intervencionCambiaria: { type: "number", min: 0, max: 100, step: 5 },
+    arancelesExportacion: { type: "number", min: 0, max: 30, step: 1 },
+    incentivosInversion: { type: "number", min: 0, max: 100, step: 5 },
   },
   DEFENSE: {
     tropasActivas: { type: "number", min: 0, max: 2_000_000, step: 1000 },

@@ -241,8 +241,16 @@ export function EconomyPanel() {
           color={data.proposed.industryFactor < 1 ? BAD : data.proposed.industryFactor > 1 ? GOOD : undefined}
         />
         <Line label="Amortiguación de la recesión (tasa baja, Banco Central, fondo)" value={`${Math.round(data.damping * 100)}% (máx. ${Math.round(BALANCE.CYCLE_FUND_MAX_TOTAL * 100)}%)`} />
-        <Line label="Arancel promedio" value={`${data.tariff.toFixed(0)}%`} />
+        <Line label="Arancel de importación" value={`${data.tariff.toFixed(0)}%`} />
         <Line label="Ingreso arancelario neto vs. inicial" value={`${signed(data.proposed.tariffNet, money)}/mes`} />
+        <Line label="Ingreso por aranceles de exportación" value={`${money(data.proposed.exportTax)}/mes`} />
+        <Line label="Cobertura del libre comercio" value={`${Math.round(data.proposed.tradeCoverage * 100)}%`} color={data.proposed.tradeCoverage > 0 ? GOOD : undefined} />
+        <Line
+          label="Inversión extranjera (100 = inicial)"
+          value={`${data.proposed.foreignInvestment.toFixed(0)} · remesas ${money(data.proposed.remittances)}/mes`}
+          color={data.proposed.foreignInvestment > 105 ? GOOD : data.proposed.foreignInvestment < 95 ? BAD : undefined}
+        />
+        <Line label="Costo de los incentivos a la inversión" value={`${money(data.proposed.incentivesCost)}/mes`} />
         <Line label="Costo de defender la moneda" value={`${money(data.proposed.interventionCost)}/mes`} />
         <Line label="Exportaciones / importaciones proyectadas" value={`${money(data.proposed.exports)} / ${money(data.proposed.imports)}`} />
       </Card>

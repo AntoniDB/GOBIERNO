@@ -573,6 +573,48 @@ Cinco obras que el jugador inicia desde la ficha de Economía (panel "Proyectos 
 - **Calibración**: el retorno se midió con las funciones del motor (PIB e ingreso con y sin obra, estado inicial de 10 millones de habitantes): ninguna obra se paga en menos de ~4 años de juego, para que no dominen. Para ajustar: la tabla está en `BALANCE.ECONOMY_PROJECTS`.
 - Se descartan por simplicidad: bono de calificación del fondo y ahorro real acumulado (el fondo es una obra, no una cuenta).
 
+## Aranceles separados, libre comercio e inversión extranjera (Economía, Fase 4: entrega C)
+Completa el comercio exterior (`engine/foreign-trade.ts`, `free-trade.ts`, `foreign-investment.ts`). Con todo en su valor inicial (arancel de exportación 0, sin acuerdos, incentivos 0, inversión en 100) nada cambia.
+
+**Aranceles de importación y de exportación separados.** `aranceles` (inicial 10 %) es el arancel de importación (misma clave que antes: no hay migración de datos). Nueva sub-decisión `arancelesExportacion` (0–30 %, inicial 0, retenciones):
+```
+ingreso por aranceles de exportación = exportaciones × tasa/100                (al tesoro)
+competitividad × (1 − EXPORT_TAX_ELASTICITY × tasa/100)
+```
+- `EXPORT_TAX_ELASTICITY` (2): con 10 % las exportaciones caen 20 % (PIB ≈ −2 %) y la recaudación neta sube ≈ 5,7 %; con 30 % el PIB cae ≈ 6 % y la recaudación neta sube ≈ 8,3 % (rendimientos decrecientes: casi todo el costo recae en el PIB y en la élite). La represalia de los socios sigue atada solo al arancel de importación.
+
+**Libre comercio con 6 socios ficticios** (catálogo `BALANCE.FREE_TRADE_PARTNERS`; reparten el 100 % del comercio). Firmar un acuerdo es una negociación de varios meses (LRD `FREE_TRADE_AGREEMENT`, costo mensual escalado por población) y cada socio exige una condición al empezar (se evalúa solo al iniciar):
+
+| Socio | Peso | Negociación | Costo mensual | Condición |
+|---|---|---|---|---|
+| Unión Austral | 28 % | 24 meses | 12 M$ | apertura comercial ≥ 60 |
+| Liga Boreal | 22 % | 20 meses | 10 M$ | arancel de importación ≤ 8 % |
+| Pacto del Pacífico | 18 % | 18 meses | 8 M$ | calificación crediticia ≥ 55 |
+| Confederación Meridional | 14 % | 15 meses | 7 M$ | corrupción global ≤ 40 |
+| Mancomunidad Andina | 11 % | 12 meses | 5 M$ | arancel de exportación ≤ 5 % |
+| Alianza del Mar Interior | 7 % | 10 meses | 4 M$ | intervención cambiaria ≤ 30 % |
+
+Un acuerdo firmado es una LRD completada (sin estado nuevo). Con cobertura c = Σ peso de los firmados (0–1):
+```
+exportaciones × (1 + FTA_EXPORT_BOOST × c)        otras importaciones × (1 + FTA_IMPORT_BOOST × c)
+represalia × (1 − c)                              arancel de importación efectivo = arancel × (1 − FTA_TARIFF_CUT × c)
+```
+- `FTA_EXPORT_BOOST` (0.5), `FTA_IMPORT_BOOST` (0.15), `FTA_TARIFF_CUT` (0.3). Con los 6 socios el PIB sube ≈ 5 % (por `EXPORT_GDP_LINK`) y la recaudación neta ≈ +10 M$/mes (a 10 millones de habitantes), descontada la rebaja de aranceles. Retorno de cada negociación (midiendo con el motor): ≈ 4 años (los socios pequeños) a ≈ 7 años (Unión Austral).
+
+**Inversión extranjera** (`GameState.foreignInvestment`, `Game.foreignInvestment`; índice, 100 = inicial). Se acerca con inercia a un objetivo que fija el clima de negocios:
+```
+clima    = 1 + FDI_W_RATING × (calificación − FDI_RATING_REF)/100 + FDI_W_CORRUPTION × (FDI_CORRUPTION_REF − corrupción)/100
+             + FDI_W_OPENNESS × (politicaIndustrial − 50)/50 + FDI_W_TAX × (25 − impuestoSociedades)/100 + FDI_W_INCENTIVE × incentivos/100
+objetivo = clamp(100 × clima, FDI_MIN, FDI_MAX);   índice += FDI_ADJUST × (objetivo − índice)
+con d = índice/100 − 1:  PIB × (1 + FDI_GDP_EFFECT × d)   desempleo −FDI_UNEMPLOYMENT_EFFECT × d
+remesas de utilidades = FDI_YIELD × d × PIB/12 (suman a las importaciones: empeoran la balanza y presionan el tipo de cambio)
+costo de los incentivos = FDI_INCENTIVE_COST × incentivos/100 × PIB/12   (al tesoro)
+```
+- `FDI_BASE` (100), `FDI_MIN` (40), `FDI_MAX` (220), `FDI_ADJUST` (0.1), `FDI_RATING_REF` (70), `FDI_CORRUPTION_REF` (15), `FDI_W_RATING` (0.4), `FDI_W_CORRUPTION` (0.4), `FDI_W_OPENNESS` (0.3), `FDI_W_TAX` (0.3), `FDI_W_INCENTIVE` (0.5), `FDI_GDP_EFFECT` (0.06), `FDI_UNEMPLOYMENT_EFFECT` (3), `FDI_YIELD` (0.03), `FDI_INCENTIVE_COST` (0.006).
+- Avisos al cruzar `FDI_WARN_LOW` (70, "Fuga de inversión extranjera") y `FDI_WARN_HIGH` (140, "Boom de inversión extranjera").
+- Calibración (e2e, 24 partidas pasivas de 36 meses): el índice termina en ≈ 108 (`estable_democratico`), ≈ 98 (`pobre_con_potencial`), ≈ 96 (`crisis_economica`) y ≈ 91 (`post_conflicto`) — un clima mejor atrae más capital —, con PIB t36/t1 entre 0,98 y 1,10 (promedio ≈ 1,02) y sin causas nuevas de fin de partida. Con incentivos al 100 % el objetivo ronda 155: PIB ≈ +3 %, desempleo ≈ −1,5 puntos, remesas ≈ 45 M$/mes y un costo neto para el tesoro (no es gratis).
+- La referencia fiscal del primer mes se calcula con la inversión en 100 (como sin ciclo y sin choque de eventos).
+
 ## Comercio exterior y tipo de cambio (Economía, Fase 4)
 
 Antes el único comercio eran los medicamentos importados (`trade.ts`), `totalExports` valía siempre 0 y la política industrial no tenía efecto comercial.

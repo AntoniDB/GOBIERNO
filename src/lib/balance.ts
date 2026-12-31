@@ -957,6 +957,62 @@ export const BALANCE = {
   /** Puntos de inflación de equilibrio por cada punto de depreciación sobre 100 (inflación importada) */
   INFLATION_FX_PASSTHROUGH: 0.1,
 
+  // ─── Aranceles separados, libre comercio e inversión extranjera (Economía, Fase 4: entrega C) ──────────────────
+  // Arancel de importación = sub-decisión `aranceles` (inicial 10 %); arancel de exportación = `arancelesExportacion` (retenciones, inicial 0).
+  //   ingreso por aranceles de exportación = exportaciones × tasa/100 (al tesoro)
+  //   competitividad × (1 − EXPORT_TAX_ELASTICITY × tasa/100)
+  /** Fracción de competitividad exportadora que se pierde por cada 100 puntos de arancel de exportación */
+  EXPORT_TAX_ELASTICITY: 2,
+
+  // Libre comercio: cada socio firmado (negociación de varios meses, LRD) cubre una parte `share` del comercio. Con cobertura c = Σ share firmados (0-1):
+  //   exportaciones × (1 + FTA_EXPORT_BOOST × c)      otras importaciones × (1 + FTA_IMPORT_BOOST × c)
+  //   represalia por aranceles × (1 − c)               arancel de importación efectivo = arancel × (1 − FTA_TARIFF_CUT × c)
+  FTA_EXPORT_BOOST: 0.5,
+  FTA_IMPORT_BOOST: 0.15,
+  FTA_TARIFF_CUT: 0.3,
+  /**
+   * Catálogo fijo de socios ficticios: `share` = parte del comercio (suma 1), `months` y `monthlyCost` (a 10 M de habitantes) de la negociación,
+   * y una condición que debe cumplirse para empezar a negociar (kind: openness_min = politicaIndustrial ≥, import_tariff_max / export_tariff_max =
+   * aranceles ≤, rating_min = calificación ≥, corruption_max = corrupción global ≤, intervention_max = intervención cambiaria ≤).
+   */
+  FREE_TRADE_PARTNERS: [
+    { id: "UNION_AUSTRAL", name: "Unión Austral", share: 0.28, months: 24, monthlyCost: 12_000_000, condition: { kind: "openness_min", value: 60, label: "apertura comercial de 60 o más" } },
+    { id: "LIGA_BOREAL", name: "Liga Boreal", share: 0.22, months: 20, monthlyCost: 10_000_000, condition: { kind: "import_tariff_max", value: 8, label: "aranceles de importación de 8 % o menos" } },
+    { id: "PACTO_PACIFICO", name: "Pacto del Pacífico", share: 0.18, months: 18, monthlyCost: 8_000_000, condition: { kind: "rating_min", value: 55, label: "calificación crediticia de 55 o más" } },
+    { id: "CONFEDERACION_MERIDIONAL", name: "Confederación Meridional", share: 0.14, months: 15, monthlyCost: 7_000_000, condition: { kind: "corruption_max", value: 40, label: "corrupción global de 40 o menos" } },
+    { id: "MANCOMUNIDAD_ANDINA", name: "Mancomunidad Andina", share: 0.11, months: 12, monthlyCost: 5_000_000, condition: { kind: "export_tariff_max", value: 5, label: "aranceles de exportación de 5 % o menos" } },
+    { id: "ALIANZA_MAR_INTERIOR", name: "Alianza del Mar Interior", share: 0.07, months: 10, monthlyCost: 4_000_000, condition: { kind: "intervention_max", value: 30, label: "intervención cambiaria de 30 % o menos" } },
+  ] as ReadonlyArray<{
+    id: string; name: string; share: number; months: number; monthlyCost: number;
+    condition: { kind: "openness_min" | "import_tariff_max" | "export_tariff_max" | "rating_min" | "corruption_max" | "intervention_max"; value: number; label: string };
+  }>,
+
+  // Inversión extranjera: índice (100 = inicial) que se acerca con inercia a un objetivo según el clima de negocios:
+  //   clima  = 1 + FDI_W_RATING × (calificación − FDI_RATING_REF)/100 + FDI_W_CORRUPTION × (FDI_CORRUPTION_REF − corrupción)/100
+  //              + FDI_W_OPENNESS × (politicaIndustrial − 50)/50 + FDI_W_TAX × (25 − impuestoSociedades)/100 + FDI_W_INCENTIVE × incentivos/100
+  //   objetivo = clamp(100 × clima, FDI_MIN, FDI_MAX);  índice += FDI_ADJUST × (objetivo − índice)
+  // Efectos, con d = índice/100 − 1 (0 en el estado inicial, así que el equilibrio no cambia):
+  //   PIB × (1 + FDI_GDP_EFFECT × d);  desempleo −FDI_UNEMPLOYMENT_EFFECT × d (puntos);  remesas de utilidades = FDI_YIELD × d × PIB/12 (suman a las importaciones)
+  //   incentivos: costo mensual = FDI_INCENTIVE_COST × incentivos/100 × PIB/12 (al tesoro)
+  FDI_BASE: 100,
+  FDI_MIN: 40,
+  FDI_MAX: 220,
+  FDI_ADJUST: 0.1,
+  FDI_RATING_REF: 70,
+  FDI_CORRUPTION_REF: 15,
+  FDI_W_RATING: 0.4,
+  FDI_W_CORRUPTION: 0.4,
+  FDI_W_OPENNESS: 0.3,
+  FDI_W_TAX: 0.3,
+  FDI_W_INCENTIVE: 0.5,
+  FDI_GDP_EFFECT: 0.06,
+  FDI_UNEMPLOYMENT_EFFECT: 3,
+  FDI_YIELD: 0.03,
+  FDI_INCENTIVE_COST: 0.006,
+  /** El índice cae bajo este valor / sube sobre este otro: aviso al jugador (una vez al cruzarlo) */
+  FDI_WARN_LOW: 70,
+  FDI_WARN_HIGH: 140,
+
   // ─── Producción industrial (Economía, Fase 4: entrega A) ────────────────────
   // Economía produce `industrial_output` y Salud, Defensa y Agricultura lo consumen (equipamiento, maquinaria, insumos).
   //   oferta/demanda = INDUSTRY_SUPPLY_FACTOR × (eficiencia Economía / EXPORT_REFERENCE_EFFICIENCY) × protección
@@ -1167,6 +1223,11 @@ export const SUB_DECISION_EFFECTS: Record<string, Record<string, SubDecisionEffe
     aranceles: { neutral: 10, range: [0, 40], indicators: { inflation: 0.05, unemploymentRate: -0.03 }, approval: { POVERTY: -0.03, MIDDLE: -0.02, ELITE: 0.02 } },
     // Intervención cambiaria (0 = flotación libre, 100 = tipo de cambio fijo; su costo lo calcula foreign-trade.ts): estabilidad a quien ahorra
     intervencionCambiaria: { neutral: 0, range: [0, 100], approval: { MIDDLE: 0.005, ELITE: 0.01 } },
+    // Aranceles a la exportación (retenciones, %; su ingreso y su efecto en las exportaciones los calcula foreign-trade.ts): abaratan lo
+    // que se vende en el país (algo menos de inflación) pero molestan a los exportadores (élite). Entrega C de la Fase 4.
+    arancelesExportacion: { neutral: 0, range: [0, 30], indicators: { inflation: -0.02 }, approval: { ELITE: -0.03 } },
+    // Incentivos a la inversión extranjera (0-100: exenciones y zonas francas; su costo y su efecto en el clima los calcula foreign-investment.ts)
+    incentivosInversion: { neutral: 0, range: [0, 100], approval: { POVERTY: -0.005, ELITE: 0.015 } },
   },
   DEFENSE: {
     // Cabezas de tropa (rango 10.000-200.000): absorben desempleo y crimen; cuestan 150 USD/soldado/mes

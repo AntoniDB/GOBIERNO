@@ -9,30 +9,30 @@
 //   ingreso arancelario neto = otras importaciones × (arancel − arancelInicial)/100  (el inicial ya está en la recaudación base)
 //   tipo de cambio: se acerca con inercia a un objetivo que sube con el déficit comercial, la inflación y una mala calificación;
 //   la intervención cambiaria frena el movimiento a cambio de tesoro.
+// Entrega C: el arancel de exportación (retenciones) es independiente del de importación, y los acuerdos de libre comercio
+// firmados (free-trade.ts, cobertura 0-1) aumentan el comercio con los socios, evitan su represalia y rebajan su arancel.
 
 import { BALANCE, SUB_DECISION_EFFECTS } from "../balance";
+import { economyDecision, type EconomyMinistryLike } from "./economy-decisions";
+import { ftaCoverage } from "./free-trade";
 import { industryExportEffect } from "./industry";
 import { projectExportEffect, projectIndustrySupply } from "./economy-projects";
-import type { GameState, MinistryState } from "./types";
+import type { GameState } from "./types";
 
-type MinistryLike = Pick<MinistryState, "key" | "subDecisions"> & { efficiency?: number };
+type MinistryLike = EconomyMinistryLike;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
-const economyMinistry = (ministries: readonly MinistryLike[]) =>
-  ministries.find((m) => m.key === "ECONOMY" || m.key === "economia");
-
-/** Valor vigente de una sub-decisión de Economía, acotado a su rango; sin valor, el neutral (sembrado). */
-function economyDecision(ministries: readonly MinistryLike[], key: "aranceles" | "intervencionCambiaria" | "politicaIndustrial"): number {
-  const effect = SUB_DECISION_EFFECTS.ECONOMY[key];
-  const [lo, hi] = effect.range ?? [0, 100];
-  const value = economyMinistry(ministries)?.subDecisions?.[key];
-  return typeof value === "number" && Number.isFinite(value) ? clamp(value, lo, hi) : (effect.neutral as number);
-}
-
-/** Arancel vigente (%) y el inicial (el sembrado). */
+/** Arancel de importación vigente (%) y el inicial (el sembrado). */
 export const tariffRate = (ministries: readonly MinistryLike[]) => economyDecision(ministries, "aranceles");
 export const neutralTariff = () => SUB_DECISION_EFFECTS.ECONOMY.aranceles.neutral as number;
+
+/** Arancel de exportación vigente (%; retenciones, inicial 0). */
+export const exportTariffRate = (ministries: readonly MinistryLike[]) => economyDecision(ministries, "arancelesExportacion");
+
+/** Arancel de importación efectivo: el libre comercio rebaja el arancel de la parte del comercio cubierta (FTA_TARIFF_CUT × cobertura). */
+const effectiveTariff = (ministries: readonly MinistryLike[], coverage: number) =>
+  tariffRate(ministries) * (1 - BALANCE.FTA_TARIFF_CUT * coverage);
 
 /** Intervención cambiaria (0 = flotación libre … 100 = tipo de cambio fijo). */
 export const interventionLevel = (ministries: readonly MinistryLike[]) => economyDecision(ministries, "intervencionCambiaria");
@@ -61,16 +61,21 @@ function productivity(ministries: readonly MinistryLike[]): number {
 export function exportCompetitiveness(
   state: Pick<GameState, "ministries" | "exchangeRate" | "sanctionsMultiplier"> & Partial<Pick<GameState, "longRunningDecisions">>,
 ): number {
+  const coverage = ftaCoverage(state);
   const ministries = state.ministries ?? [];
   const opening = 1 + BALANCE.EXPORT_OPENNESS_EFFECT * opennessIndex(ministries);
   const fx = Math.pow(exchangeRateOf(state) / BALANCE.FX_BASE, BALANCE.EXPORT_FX_ELASTICITY);
-  const retaliation = 1 - BALANCE.EXPORT_RETALIATION * Math.max(0, tariffRate(ministries) - neutralTariff()) / 100;
+  // Los socios con acuerdo firmado no responden a tus aranceles: la represalia cae con la cobertura
+  const retaliation = 1 - BALANCE.EXPORT_RETALIATION * Math.max(0, tariffRate(ministries) - neutralTariff()) / 100 * (1 - coverage);
+  // Retenciones a la exportación (arancel de exportación) y comercio preferencial con los socios firmados
+  const exportTax = 1 - BALANCE.EXPORT_TAX_ELASTICITY * exportTariffRate(ministries) / 100;
+  const agreements = 1 + BALANCE.FTA_EXPORT_BOOST * coverage;
   const sanctions = Math.max(1, state.sanctionsMultiplier ?? 1);
   // La industria sobrante (o faltante) respecto del equilibrio inicial abarata (o encarece) lo que se exporta (Fase 4, entrega A)
   const industry = industryExportEffect(ministries, projectIndustrySupply(state));
   // Puertos y corredores, y la pesca industrial, completados (Fase 4, entrega B): multiplican la competitividad
   const projects = projectExportEffect(state);
-  return Math.max(0, productivity(ministries) * opening * fx * retaliation * industry * projects / sanctions);
+  return Math.max(0, productivity(ministries) * opening * fx * retaliation * exportTax * agreements * industry * projects / sanctions);
 }
 
 /** Exportaciones del mes (PIB mensual × participación × competitividad). */
@@ -83,19 +88,25 @@ export function monthlyExports(
 
 /** Importaciones del mes distintas de los medicamentos: crecen con la apertura y bajan con el arancel y la depreciación. */
 export function monthlyOtherImports(
-  state: Pick<GameState, "ministries" | "exchangeRate">,
+  state: Pick<GameState, "ministries" | "exchangeRate"> & Partial<Pick<GameState, "longRunningDecisions">>,
   monthlyGdp: number,
 ): number {
   const ministries = state.ministries ?? [];
+  const coverage = ftaCoverage(state);
   const opening = 1 + BALANCE.IMPORT_OPENNESS_EFFECT * opennessIndex(ministries);
   const fx = Math.pow(exchangeRateOf(state) / BALANCE.FX_BASE, -BALANCE.IMPORT_FX_ELASTICITY);
-  const tariff = Math.pow((1 + tariffRate(ministries) / 100) / (1 + neutralTariff() / 100), -BALANCE.IMPORT_TARIFF_ELASTICITY);
-  return Math.max(0, monthlyGdp) * BALANCE.IMPORT_GDP_SHARE * opening * fx * tariff;
+  const tariff = Math.pow((1 + effectiveTariff(ministries, coverage) / 100) / (1 + neutralTariff() / 100), -BALANCE.IMPORT_TARIFF_ELASTICITY);
+  return Math.max(0, monthlyGdp) * BALANCE.IMPORT_GDP_SHARE * opening * fx * tariff * (1 + BALANCE.FTA_IMPORT_BOOST * coverage);
 }
 
 /** Ingreso arancelario neto respecto del inicial: positivo con aranceles sobre el inicial, negativo si se bajan. */
-export function tariffRevenueDelta(ministries: readonly MinistryLike[], otherImports: number): number {
-  return Math.max(0, otherImports) * (tariffRate(ministries) - neutralTariff()) / 100;
+export function tariffRevenueDelta(ministries: readonly MinistryLike[], otherImports: number, coverage = 0): number {
+  return Math.max(0, otherImports) * (effectiveTariff(ministries, coverage) - neutralTariff()) / 100;
+}
+
+/** Ingreso por aranceles de exportación (retenciones): exportaciones × tasa. Con tasa 0 (inicial) no hay ingreso. */
+export function exportTaxRevenue(ministries: readonly MinistryLike[], exportsValue: number): number {
+  return Math.max(0, exportsValue) * exportTariffRate(ministries) / 100;
 }
 
 export interface FxInputs {
