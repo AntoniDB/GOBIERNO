@@ -555,6 +555,24 @@ meses sorteado y el índice se acerca al objetivo de la fase: índice(t+1) = ín
 - Avisos al jugador al entrar en recesión, en depresión y al recuperarse. El panel de Economía muestra la fase, el índice y la amortiguación.
 - Medición (Postgres, 24 partidas × 36 meses sin intervención): todas sobreviven, aprobación 31–56; PIB t36/t1 entre 0,97 y 1,13 con promedio ≈ 1,03 (oscila alrededor, sin deriva negativa), y las partidas están en fases distintas al mes 36. Industria (mismo estado, solo cambia la decisión, test de turno): Defensa al 35 % o apertura total restan eficiencia a Defensa, Salud y Agricultura y el proteccionismo no la baja.
 
+## Proyectos de larga duración de Economía (Fase 4: entrega B)
+Cinco obras que el jugador inicia desde la ficha de Economía (panel "Proyectos de largo plazo") y que usan las decisiones de varios meses (LRD) ya existentes (`engine/long-running-decisions.ts`, `engine/economy-projects.ts`). Cuestan un monto por mes durante la obra (se descuenta del tesoro y cuenta como gasto comprometido) y, **al completarse**, dejan un efecto permanente.
+- **Sin estado nuevo en la partida**: los efectos se derivan de las LRD con estado COMPLETADA que ya viajan en la partida. Una partida que no construye nada no cambia (el equilibrio inicial queda intacto; un test lo comprueba con y sin la lista). La única migración (`20261105000000_economy_projects`) solo añade los cinco tipos al enum `LRDecisionType` de la base. Las obras en curso o canceladas no dan efecto.
+- **Costo y duración los fija el motor** (el cliente solo manda el tipo); el costo mensual se escala por población como los hospitales. Valores a 10 millones de habitantes (≈ 450 M$ de recaudación mensual):
+
+| Obra | Duración | Costo mensual | Máx. | Efecto al completarse | Retorno fiscal |
+|---|---|---|---|---|---|
+| Parque industrial | 18 meses | 14 M$ | 3 | PIB +0,8 %, desempleo −0,4 pts, oferta industrial +8 % | ≈ 5 años |
+| Puerto y corredor logístico | 24 meses | 12 M$ | 3 | competitividad exportadora +6 % y PIB +0,2 % | ≈ 7 años |
+| Fondo de estabilización fiscal | 12 meses | 10 M$ | 1 | amortigua la recesión del ciclo +20 % | sin retorno fiscal directo (es un seguro) |
+| Reforma tributaria y modernización de la agencia | 12 meses | 16 M$ | 1 | evasión fiscal −0,6 pts | ≈ 5 años |
+| Pesca industrial | 12 meses | 10 M$ | 1 | competitividad exportadora +5 % y seguridad alimentaria +3 | ≈ 4,5 años |
+
+- **Rendimientos decrecientes** en las repetibles: con n obras completadas el factor es Σ `PROJECT_DECAY` (0.6)^i (i < n), es decir 1, 1,6 y 1,96. El tope por tipo (columna "Máx.") cuenta las obras completadas y las en curso, y en un mismo mes no se acepta más de lo permitido.
+- **Dónde actúa cada efecto**: PIB (`calculateGDP`, % aditivo) y desempleo (`calculateUnemployment`); oferta industrial (razón oferta/demanda de "Producción industrial"); competitividad exportadora (`exportCompetitiveness`, multiplicador) y, por ella, el PIB; evasión fiscal (`evasionRate`, resta); seguridad alimentaria (`calculateFoodSecurity`); amortiguación del ciclo (`cycleDamping`): suma el fondo a la política (tasa baja y Banco Central) y el total se acota a `CYCLE_FUND_MAX_TOTAL` (0.7), por encima del tope de política `CYCLE_MAX_DAMPING`.
+- **Calibración**: el retorno se midió con las funciones del motor (PIB e ingreso con y sin obra, estado inicial de 10 millones de habitantes): ninguna obra se paga en menos de ~4 años de juego, para que no dominen. Para ajustar: la tabla está en `BALANCE.ECONOMY_PROJECTS`.
+- Se descartan por simplicidad: bono de calificación del fondo y ahorro real acumulado (el fondo es una obra, no una cuenta).
+
 ## Comercio exterior y tipo de cambio (Economía, Fase 4)
 
 Antes el único comercio eran los medicamentos importados (`trade.ts`), `totalExports` valía siempre 0 y la política industrial no tenía efecto comercial.

@@ -240,7 +240,7 @@ export function EconomyPanel() {
           value={`${data.proposed.industryFactor >= 1 ? "+" : "−"}${Math.abs((data.proposed.industryFactor - 1) * 100).toFixed(1)}% de eficiencia`}
           color={data.proposed.industryFactor < 1 ? BAD : data.proposed.industryFactor > 1 ? GOOD : undefined}
         />
-        <Line label="Amortiguación de la recesión (tasa baja, Banco Central)" value={`${Math.round(data.damping * 100)}% (máx. ${Math.round(BALANCE.CYCLE_MAX_DAMPING * 100)}%)`} />
+        <Line label="Amortiguación de la recesión (tasa baja, Banco Central, fondo)" value={`${Math.round(data.damping * 100)}% (máx. ${Math.round(BALANCE.CYCLE_FUND_MAX_TOTAL * 100)}%)`} />
         <Line label="Arancel promedio" value={`${data.tariff.toFixed(0)}%`} />
         <Line label="Ingreso arancelario neto vs. inicial" value={`${signed(data.proposed.tariffNet, money)}/mes`} />
         <Line label="Costo de defender la moneda" value={`${money(data.proposed.interventionCost)}/mes`} />

@@ -12,6 +12,7 @@
 
 import { BALANCE, SUB_DECISION_EFFECTS } from "../balance";
 import { industryExportEffect } from "./industry";
+import { projectExportEffect, projectIndustrySupply } from "./economy-projects";
 import type { GameState, MinistryState } from "./types";
 
 type MinistryLike = Pick<MinistryState, "key" | "subDecisions"> & { efficiency?: number };
@@ -58,7 +59,7 @@ function productivity(ministries: readonly MinistryLike[]): number {
  * depreciado; baja con la represalia por aranceles altos y con las sanciones del default (sanctionsMultiplier > 1).
  */
 export function exportCompetitiveness(
-  state: Pick<GameState, "ministries" | "exchangeRate" | "sanctionsMultiplier">,
+  state: Pick<GameState, "ministries" | "exchangeRate" | "sanctionsMultiplier"> & Partial<Pick<GameState, "longRunningDecisions">>,
 ): number {
   const ministries = state.ministries ?? [];
   const opening = 1 + BALANCE.EXPORT_OPENNESS_EFFECT * opennessIndex(ministries);
@@ -66,13 +67,15 @@ export function exportCompetitiveness(
   const retaliation = 1 - BALANCE.EXPORT_RETALIATION * Math.max(0, tariffRate(ministries) - neutralTariff()) / 100;
   const sanctions = Math.max(1, state.sanctionsMultiplier ?? 1);
   // La industria sobrante (o faltante) respecto del equilibrio inicial abarata (o encarece) lo que se exporta (Fase 4, entrega A)
-  const industry = industryExportEffect(ministries);
-  return Math.max(0, productivity(ministries) * opening * fx * retaliation * industry / sanctions);
+  const industry = industryExportEffect(ministries, projectIndustrySupply(state));
+  // Puertos y corredores, y la pesca industrial, completados (Fase 4, entrega B): multiplican la competitividad
+  const projects = projectExportEffect(state);
+  return Math.max(0, productivity(ministries) * opening * fx * retaliation * industry * projects / sanctions);
 }
 
 /** Exportaciones del mes (PIB mensual × participación × competitividad). */
 export function monthlyExports(
-  state: Pick<GameState, "ministries" | "exchangeRate" | "sanctionsMultiplier">,
+  state: Pick<GameState, "ministries" | "exchangeRate" | "sanctionsMultiplier"> & Partial<Pick<GameState, "longRunningDecisions">>,
   monthlyGdp: number,
 ): number {
   return Math.max(0, monthlyGdp) * BALANCE.EXPORT_GDP_SHARE * exportCompetitiveness(state);

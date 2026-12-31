@@ -37,6 +37,7 @@ import {
 import { debtToGdp, monthlyDebtInterest } from "./fiscal";
 import { ratingFromScore, type Rating } from "./rating";
 import { industryFactor, industryRatio } from "./industry";
+import { projectIndustrySupply } from "./economy-projects";
 
 export interface EconomyProjection {
   /** Recaudación tributaria del mes */
@@ -167,7 +168,7 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
     creditScore: s.creditScore ?? null,
     rating: ratingFromScore(s.creditScore),
     gdp: s.gdp,
-    industryRatio: industryRatio(s.ministries),
-    industryFactor: industryFactor(industryRatio(s.ministries)),
+    industryRatio: industryRatio(s.ministries, projectIndustrySupply(s)),
+    industryFactor: industryFactor(industryRatio(s.ministries, projectIndustrySupply(s))),
   };
 }

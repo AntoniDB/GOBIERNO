@@ -158,6 +158,12 @@ enum LRDecisionType {
   OBRA_DE_PRUEBA
   HOSPITAL_CONSTRUCTION
   MEDICAL_RESEARCH
+  // Proyectos de larga duración de Economía (Fase 4, entrega B)
+  INDUSTRIAL_PARK
+  LOGISTICS_PORT
+  STABILIZATION_FUND
+  TAX_REFORM
+  INDUSTRIAL_FISHING
 }
 
 enum ProgramType {

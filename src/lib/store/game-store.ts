@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import type { GameState, TurnInput, TurnOutput, TurnNotification, GameOverResult, MonthSnapshotData } from "@/lib/engine/types";
+import type { EconomyProjectType } from "@/lib/engine/economy-projects";
 import { advanceMonth as advanceMonthAction } from "@/app/actions/turn";
 
 export interface GameStore {
@@ -38,7 +39,7 @@ export interface GameStore {
   dissolveOrganism: (organismId: string) => void;
   /** Respuesta a una crisis de deuda abierta (se envía al avanzar el mes); null la retira */
   setDebtCrisisResponse: (response: "AUSTERITY" | "DEFAULT" | null) => void;
-  startLongRunningDecision: (type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH", parameters: Record<string, unknown>) => void;
+  startLongRunningDecision: (type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH" | EconomyProjectType, parameters?: Record<string, unknown>) => void;
   cancelLongRunningDecision: (lrdId: string) => void;
   startProgram: (type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM", parameters?: Record<string, unknown>) => void;
   cancelProgram: (programId: string) => void;

@@ -65,6 +65,7 @@ import { advanceDecisions, createNewDecisions, applyDecisionEffects } from "./lo
 import { createNewPrograms, advancePrograms, programNotifications } from "./programs";
 import { processResourceBalance } from "./resource-balance";
 import { applyIndustrialSupply } from "./industry";
+import { projectIndustrySupply } from "./economy-projects";
 import { advanceBusinessCycle } from "./business-cycle";
 import { processTradeFlows } from "./trade";
 import {
@@ -718,7 +719,7 @@ export function processTurn(
   processResourceBalance(newState);
 
   // Producción industrial (Economía, Fase 4): la razón oferta/demanda mueve la eficiencia de Salud, Defensa y Agricultura
-  const industrialRatio = applyIndustrialSupply(newState.ministries);
+  const industrialRatio = applyIndustrialSupply(newState.ministries, projectIndustrySupply(newState));
   if (industrialRatio < BALANCE.INDUSTRY_BAND_LOW - 0.1) {
     allNotifications.push({
       type: "warning",

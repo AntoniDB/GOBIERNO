@@ -11,6 +11,7 @@ import { ResourcePanel } from "@/components/game/health/resource-panel";
 import { DiseasePrevalencesPanel } from "@/components/game/health/disease-prevalences-panel";
 import { TradePanel } from "@/components/game/trade-panel";
 import { EconomyPanel } from "@/components/game/economy/economy-panel";
+import { ProjectsPanel } from "@/components/game/economy/projects-panel";
 
 const FF  = "var(--font-barlow-condensed,'Barlow Condensed',sans-serif)";
 const FFM = "var(--font-share-tech-mono,'Share Tech Mono',monospace)";
@@ -139,6 +140,9 @@ export function MinistryView({ ministry }: { ministry: MinistryState }) {
 
           {/* Panel de Economía: situación fiscal/monetaria/comercial y proyección del próximo mes */}
           {ministry.key === "ECONOMY" && <EconomyPanel />}
+
+          {/* Proyectos de larga duración de Economía (Fase 4, entrega B) */}
+          {ministry.key === "ECONOMY" && <ProjectsPanel />}
 
           {/* Paneles especificos del Ministerio de Salud (Sesion Salud-3A) */}
           {ministry.key === "HEALTH" && (

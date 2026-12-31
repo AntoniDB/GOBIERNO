@@ -10,6 +10,7 @@
 import { BALANCE, SUB_DECISION_EFFECTS } from "../balance";
 import { createRNG } from "../rng";
 import { monetaryCredibility, policyRate } from "./monetary";
+import { projectCycleDamping } from "./economy-projects";
 import type { GameState, TurnNotification } from "./types";
 
 export type CyclePhase = "EXPANSION" | "AUGE" | "RECESION" | "DEPRESION";
@@ -67,31 +68,35 @@ export function drawPhaseLength(phase: CyclePhase, rng: () => number): number {
 
 /**
  * Amortiguación de la recesión (0 … CYCLE_MAX_DAMPING): una tasa de interés por debajo de la neutral y un Banco Central creíble
- * suavizan la caída; con la tasa neutral o más alta y sin banco no hay amortiguación.
+ * suavizan la caída; con la tasa neutral o más alta y sin banco no hay amortiguación. Un Fondo de estabilización completado
+ * (economy-projects.ts) suma su aporte por encima de ese tope, hasta CYCLE_FUND_MAX_TOTAL.
  */
-export function cycleDamping(state: Pick<GameState, "ministries" | "organisms">): number {
+type CycleEconomy = Pick<GameState, "ministries" | "organisms"> & Partial<Pick<GameState, "longRunningDecisions">>;
+
+export function cycleDamping(state: CycleEconomy): number {
   const rateRoom = clamp((NEUTRAL_RATE - policyRate(state.ministries ?? [])) / NEUTRAL_RATE, 0, 1);
   const credibility = clamp(
     (monetaryCredibility(state.organisms ?? []) - BALANCE.MONETARY_CRED_MIN) / (BALANCE.MONETARY_CRED_MAX - BALANCE.MONETARY_CRED_MIN),
     0,
     1,
   );
-  return clamp(BALANCE.CYCLE_RATE_DAMPING * rateRoom + BALANCE.CYCLE_CREDIBILITY_DAMPING * credibility, 0, BALANCE.CYCLE_MAX_DAMPING);
+  const policy = clamp(BALANCE.CYCLE_RATE_DAMPING * rateRoom + BALANCE.CYCLE_CREDIBILITY_DAMPING * credibility, 0, BALANCE.CYCLE_MAX_DAMPING);
+  return clamp(policy + projectCycleDamping(state), 0, BALANCE.CYCLE_FUND_MAX_TOTAL);
 }
 
 /** Índice con el que el ciclo golpea a la economía: la recesión se amortigua con la política; el auge, no. */
-export function effectiveCycleIndex(state: Pick<GameState, "businessCycle" | "ministries" | "organisms">): number {
+export function effectiveCycleIndex(state: Pick<GameState, "businessCycle"> & CycleEconomy): number {
   const index = cycleOf(state).index;
   return index < 0 ? index * (1 - cycleDamping(state)) : index;
 }
 
 /** Efecto del ciclo sobre el PIB (%). */
-export function cycleGdpPct(state: Pick<GameState, "businessCycle" | "ministries" | "organisms">): number {
+export function cycleGdpPct(state: Pick<GameState, "businessCycle"> & CycleEconomy): number {
   return BALANCE.CYCLE_GDP_AMPLITUDE * effectiveCycleIndex(state);
 }
 
 /** Efecto del ciclo sobre el desempleo (puntos): sube con la recesión y baja con el auge. */
-export function cycleUnemployment(state: Pick<GameState, "businessCycle" | "ministries" | "organisms">): number {
+export function cycleUnemployment(state: Pick<GameState, "businessCycle"> & CycleEconomy): number {
   return -BALANCE.CYCLE_UNEMPLOYMENT_AMPLITUDE * effectiveCycleIndex(state);
 }
 

@@ -65,12 +65,13 @@ export function taxAgencyReduction(organisms: readonly OrganismState[]): number 
   return BALANCE.TAX_AGENCY_MAX_EVASION_REDUCTION * effectiveness * (0.5 + autonomy / 200);
 }
 
-/** Fracción de la recaudación que se evade: crece con la corrupción, baja con una Agencia Tributaria. */
-export function evasionRate(officials: readonly OfficialState[], organisms: readonly OrganismState[]): number {
+/** Fracción de la recaudación que se evade: crece con la corrupción, baja con una Agencia Tributaria y con la reforma tributaria (`extraReduction`, economy-projects.ts). */
+export function evasionRate(officials: readonly OfficialState[], organisms: readonly OrganismState[], extraReduction = 0): number {
   const corruption = calculateGlobalCorruption(officials as OfficialState[]);
   const raw = BALANCE.TAX_EVASION_BASE
     + BALANCE.TAX_EVASION_CORRUPTION_FACTOR * (corruption / 100)
-    - taxAgencyReduction(organisms);
+    - taxAgencyReduction(organisms)
+    - extraReduction;
   return Math.min(BALANCE.TAX_EVASION_MAX, Math.max(BALANCE.TAX_EVASION_MIN, raw));
 }
 

@@ -12,6 +12,7 @@ import type { GameState, LongRunningDecisionState, TurnInput } from "./types";
 import { BALANCE } from "../balance";
 import { scaleCost, costScaleFactor } from "./cost-scale";
 import { entityId } from "./ids";
+import { isEconomyProject, projectLimitReason } from "./economy-projects";
 
 /**
  * Avanza todas las LRD activas un mes:
@@ -99,7 +100,7 @@ type DecisionBuild =
  * Nombre, duración y costo salen de BALANCE y del estado: un cliente manipulado no
  * puede abaratar ni acortar una obra. Devuelve el motivo si la solicitud es inválida.
  */
-export function buildDecision(state: GameState, request: DecisionRequest): DecisionBuild {
+export function buildDecision(state: GameState, request: DecisionRequest, pendingTypes: readonly string[] = []): DecisionBuild {
   const params = (request?.parameters ?? {}) as Record<string, unknown>;
 
   switch (request?.type) {
@@ -139,8 +140,24 @@ export function buildDecision(state: GameState, request: DecisionRequest): Decis
         },
       };
     }
-    default:
-      return { ok: false, reason: "tipo de decisión no reconocido" };
+    default: {
+      // Proyectos de larga duración de Economía (Fase 4, entrega B): sin parámetros; costo y duración salen de BALANCE
+      const type = request?.type;
+      if (!isEconomyProject(type)) return { ok: false, reason: "tipo de decisión no reconocido" };
+      const limit = projectLimitReason(state, type, pendingTypes);
+      if (limit) return { ok: false, reason: limit };
+      const def = BALANCE.ECONOMY_PROJECTS[type];
+      return {
+        ok: true,
+        decision: {
+          type,
+          name: def.name,
+          totalMonths: def.months,
+          monthlyCost: scaleCost(def.monthlyCost, state.population),
+          parameters: {},
+        },
+      };
+    }
   }
 }
 
@@ -157,7 +174,7 @@ export function createNewDecisions(
   const rejections: string[] = [];
 
   for (const request of input.newLongRunningDecisions ?? []) {
-    const built = buildDecision(state, request);
+    const built = buildDecision(state, request, decisions.map((d) => d.type));
     if (!built.ok) {
       rejections.push(`Decisión rechazada: ${built.reason}.`);
       continue;

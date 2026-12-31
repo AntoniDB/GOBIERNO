@@ -7,6 +7,7 @@ import { scaleLawCost } from "./cost-scale";
 import { subDecisionDeltas, subDecisionContext } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
 import { cycleGdpPct } from "./business-cycle";
+import { projectEvasionReduction, projectGdpPct } from "./economy-projects";
 import { exportCompetitiveness } from "./foreign-trade";
 import { collectibleBase, economyFactor, evasionRate, monthlyDebtInterest, taxMixFactor } from "./fiscal";
 
@@ -53,7 +54,7 @@ export function calculateTaxRevenue(state: GameState): TaxRevenueBreakdown {
   const taxRate = BALANCE.TAX_RATE_BASE * taxMix + lawTaxRateModifier(state);
   const potential = activePopulation * BALANCE.BASE_MONTHLY_INCOME_PER_CAPITA * taxRate;
 
-  const evasion = evasionRate(state.officials ?? [], state.organisms ?? []);
+  const evasion = evasionRate(state.officials ?? [], state.organisms ?? [], projectEvasionReduction(state));
   const reference = state.fiscalBaseReference;
   const factor = reference && reference > 0 && ministries.length > 0
     ? economyFactor(collectibleBase(calculateGDP(state), evasion), reference)
@@ -279,6 +280,9 @@ export function calculateGDP(state: GameState): number {
 
   // Competitividad exportadora (apertura, aranceles de represalia, tipo de cambio, sanciones): mueve el PIB (Fase 4)
   gdp += gdp * BALANCE.EXPORT_GDP_LINK * (exportCompetitiveness(state) - 1);
+
+  // Parques industriales y puertos completados (Fase 4, entrega B): % del PIB
+  gdp += gdp * (projectGdpPct(state) / 100);
 
   // Ciclo económico (expansión/auge/recesión/depresión): % del PIB, con la recesión amortiguada por la política (Fase 4)
   gdp += gdp * (cycleGdpPct(state) / 100);

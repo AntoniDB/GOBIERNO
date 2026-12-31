@@ -1005,6 +1005,44 @@ export const BALANCE = {
   CYCLE_CREDIBILITY_DAMPING: 0.25,
   CYCLE_MAX_DAMPING: 0.5,
 
+  // ─── Proyectos de larga duración de Economía (Fase 4: entrega B) ────────────
+  // Obras que el jugador inicia (LRD): cuestan `costo` por mes (a la población de referencia, escalado por población como los
+  // hospitales) durante `meses` y, al completarse, dan un efecto permanente que se DERIVA de las obras completadas (sin estado
+  // nuevo). Una partida que no construye nada no cambia (equilibrio inicial intacto). Los repetibles (`max` > 1) rinden menos
+  // cada vez: con n obras el factor es Σ PROJECT_DECAY^i (i < n) = 1 + 0,6 + 0,36.
+  //   PIB (%)        = Σ proyectos × gdpPct × factor              desempleo (puntos) = −unemployment × factor
+  //   oferta industrial × (1 + industrySupply × factor)            exportaciones: competitividad × (1 + exportEffect × factor)
+  //   evasión −= evasionReduction × factor                         seguridad alimentaria += foodSecurity × factor
+  //   amortiguación del ciclo += fundDamping (tope total CYCLE_FUND_MAX_TOTAL)
+  PROJECT_DECAY: 0.6,
+  /** Tope de la amortiguación del ciclo sumando política (tasa, Banco Central) y Fondo de estabilización */
+  CYCLE_FUND_MAX_TOTAL: 0.7,
+  ECONOMY_PROJECTS: {
+    INDUSTRIAL_PARK: {
+      name: "Parque industrial", months: 18, monthlyCost: 14_000_000, max: 3,
+      effects: { gdpPct: 0.8, unemployment: 0.4, industrySupply: 0.08 },
+    },
+    LOGISTICS_PORT: {
+      name: "Puerto y corredor logístico", months: 24, monthlyCost: 12_000_000, max: 3,
+      effects: { exportEffect: 0.06, gdpPct: 0.2 },
+    },
+    STABILIZATION_FUND: {
+      name: "Fondo de estabilización fiscal", months: 12, monthlyCost: 10_000_000, max: 1,
+      effects: { fundDamping: 0.2 },
+    },
+    TAX_REFORM: {
+      name: "Reforma tributaria y modernización de la agencia", months: 12, monthlyCost: 16_000_000, max: 1,
+      effects: { evasionReduction: 0.006 },
+    },
+    INDUSTRIAL_FISHING: {
+      name: "Pesca industrial", months: 12, monthlyCost: 10_000_000, max: 1,
+      effects: { exportEffect: 0.05, foodSecurity: 3 },
+    },
+  } as Record<string, {
+    name: string; months: number; monthlyCost: number; max: number;
+    effects: Partial<Record<"gdpPct" | "unemployment" | "industrySupply" | "exportEffect" | "evasionReduction" | "foodSecurity" | "fundDamping", number>>;
+  }>,
+
   // ─── Crisis Sanitarias (Salud-3B-ii) ──────────────────────────────────────
   // 5 crisis específicas del Ministerio de Salud conectadas al catálogo de
   // enfermedades, saturación hospitalaria, comercio exterior y corrupción.

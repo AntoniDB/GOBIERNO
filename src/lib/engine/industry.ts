@@ -28,11 +28,11 @@ export function industryProtection(ministries: readonly MinistryLike[]): number 
   return 1 + BALANCE.INDUSTRY_PROTECTION_EFFECT * (50 - policy) / 50;
 }
 
-/** Oferta industrial en unidades de PIB mensual (PIB/12 × esto = producción del mes). */
-export function industrySupplyShare(ministries: readonly MinistryLike[]): number {
+/** Oferta industrial en unidades de PIB mensual (PIB/12 × esto = producción del mes). `supplyBoost` = parques industriales (economy-projects.ts), 1 sin obras. */
+export function industrySupplyShare(ministries: readonly MinistryLike[], supplyBoost = 1): number {
   const eco = ministries.find((m) => m.key === "ECONOMY" || m.key === "economia");
   const efficiency = eco?.efficiency ?? BALANCE.EXPORT_REFERENCE_EFFICIENCY;
-  return BALANCE.INDUSTRY_SUPPLY_FACTOR * (Math.max(0, efficiency) / BALANCE.EXPORT_REFERENCE_EFFICIENCY) * industryProtection(ministries);
+  return BALANCE.INDUSTRY_SUPPLY_FACTOR * (Math.max(0, efficiency) / BALANCE.EXPORT_REFERENCE_EFFICIENCY) * industryProtection(ministries) * supplyBoost;
 }
 
 /** Demanda industrial en unidades de PIB mensual: Σ presupuesto del consumidor × su participación. */
@@ -52,11 +52,11 @@ const NEUTRAL_RATIO = (BALANCE.INDUSTRY_BAND_LOW + BALANCE.INDUSTRY_BAND_HIGH) /
  * Razón oferta/demanda. Sin ministerios o sin demanda (estados mínimos de tests, partidas viejas) vale el
  * centro de la banda neutral: ni bono ni penalización.
  */
-export function industryRatio(ministries: readonly MinistryLike[]): number {
+export function industryRatio(ministries: readonly MinistryLike[], supplyBoost = 1): number {
   if (ministries.length === 0) return NEUTRAL_RATIO;
   const demand = industryDemandShare(ministries);
   if (demand <= 0) return NEUTRAL_RATIO;
-  return industrySupplyShare(ministries) / demand;
+  return industrySupplyShare(ministries, supplyBoost) / demand;
 }
 
 /** Desviación de la razón respecto de la banda neutral: negativa bajo la banda, positiva sobre ella, 0 dentro. */
@@ -81,8 +81,8 @@ export function industryFactor(ratio: number): number {
 }
 
 /** Efecto sobre la competitividad exportadora: 1 dentro de la banda neutral; ±INDUSTRY_EXPORT_EFFECT por punto de razón fuera de ella. */
-export function industryExportEffect(ministries: readonly MinistryLike[]): number {
-  const ratio = clamp(industryRatio(ministries), 0.5, 1.5);
+export function industryExportEffect(ministries: readonly MinistryLike[], supplyBoost = 1): number {
+  const ratio = clamp(industryRatio(ministries, supplyBoost), 0.5, 1.5);
   return Math.max(0, 1 + BALANCE.INDUSTRY_EXPORT_EFFECT * industryDeviation(ratio));
 }
 
@@ -90,8 +90,8 @@ export function industryExportEffect(ministries: readonly MinistryLike[]): numbe
  * Aplica el factor industrial a la eficiencia de Salud, Defensa y Agricultura (paso 5b del turno, después de
  * calcular las eficiencias). Muta los ministerios. Devuelve la razón usada.
  */
-export function applyIndustrialSupply(ministries: MinistryState[]): number {
-  const ratio = industryRatio(ministries);
+export function applyIndustrialSupply(ministries: MinistryState[], supplyBoost = 1): number {
+  const ratio = industryRatio(ministries, supplyBoost);
   const factor = industryFactor(ratio);
   if (factor !== 1) {
     for (const m of ministries) {

@@ -2,6 +2,8 @@
 // Estos tipos son independientes de Prisma. El motor recibe y devuelve
 // objetos planos, haciéndolo puro, testeable y serializable.
 
+import type { EconomyProjectType } from "./economy-projects";
+
 export interface GameState {
   /** Id de la partida (Game.id). Lo usan los ids que crea el motor para ser únicos entre partidas (ids.ts). */
   gameId?: string;
@@ -448,9 +450,10 @@ export interface TurnInput {
    * Nuevas LRD a iniciar este mes. Solo tipo y parámetros: el motor fija nombre,
    * duración y costo (el cliente no es de fiar) y rechaza lo inválido.
    * HOSPITAL_CONSTRUCTION: { regionId, level }. MEDICAL_RESEARCH: { diseaseIds } (1-2).
+   * Proyectos de Economía (INDUSTRIAL_PARK, LOGISTICS_PORT, STABILIZATION_FUND, TAX_REFORM, INDUSTRIAL_FISHING): sin parámetros.
    */
   newLongRunningDecisions?: Array<{
-    type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH";
+    type: "HOSPITAL_CONSTRUCTION" | "MEDICAL_RESEARCH" | EconomyProjectType;
     parameters?: Record<string, unknown>;
   }>;
   /**

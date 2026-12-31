@@ -17,6 +17,7 @@ import { isMedicationShortage } from "./trade";
 import { subDecisionIndicator } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
 import { cycleUnemployment } from "./business-cycle";
+import { projectFoodSecurity, projectUnemployment } from "./economy-projects";
 import { regionBeds, regionBedDemand } from "./hospital-capacity";
 import type { DiseaseState } from "./diseases";
 
@@ -96,7 +97,7 @@ export function calculateUnemployment(state: GameState): number {
     BALANCE.UNEMPLOYMENT_ECONOMY_FACTOR * economyEfficiency +
     BALANCE.UNEMPLOYMENT_BASE;
 
-  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate") + cycleUnemployment(state)));
+  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate") + cycleUnemployment(state) + projectUnemployment(state)));
 }
 
 /**
@@ -125,7 +126,7 @@ export function calculateFoodSecurity(state: GameState): number {
     BALANCE.FOOD_AGRICULTURE_FACTOR * agricultureEfficiency +
     BALANCE.FOOD_BASE;
 
-  return Math.max(0, Math.min(100, raw + sumLawEffects(state, "foodSecurity") + subDecisionIndicator(state, "foodSecurity") + indicatorShock(state, "foodSecurity")));
+  return Math.max(0, Math.min(100, raw + sumLawEffects(state, "foodSecurity") + subDecisionIndicator(state, "foodSecurity") + indicatorShock(state, "foodSecurity") + projectFoodSecurity(state)));
 }
 
 /**
