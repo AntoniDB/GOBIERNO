@@ -64,6 +64,8 @@ import { applySubDecisionChanges } from "./sub-decisions";
 import { advanceDecisions, createNewDecisions, applyDecisionEffects } from "./long-running-decisions";
 import { createNewPrograms, advancePrograms, programNotifications } from "./programs";
 import { processResourceBalance } from "./resource-balance";
+import { applyIndustrialSupply } from "./industry";
+import { advanceBusinessCycle } from "./business-cycle";
 import { processTradeFlows } from "./trade";
 import {
   detectDiseaseOutbreak,
@@ -566,6 +568,8 @@ export function processTurn(
   // Los choques de eventos de meses anteriores se disipan al inicio, antes de calcular ingresos, eficiencias e
   // indicadores: todos ven el mismo choque vigente (Issues 25 y 26)
   decayIndicatorShocks(newState);
+  // El ciclo económico avanza en el mismo punto: PIB, desempleo e ingresos del mes lo ven igual (Fase 4)
+  allNotifications.push(...advanceBusinessCycle(newState));
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 1i: Banco Central autónomo (Economía, Fase 2)
@@ -712,6 +716,16 @@ export function processTurn(
   // - Ajusta eficiencia de ministerios con deficit/bonus de recursos
   // ═══════════════════════════════════════════════════════════════════════
   processResourceBalance(newState);
+
+  // Producción industrial (Economía, Fase 4): la razón oferta/demanda mueve la eficiencia de Salud, Defensa y Agricultura
+  const industrialRatio = applyIndustrialSupply(newState.ministries);
+  if (industrialRatio < BALANCE.INDUSTRY_BAND_LOW - 0.1) {
+    allNotifications.push({
+      type: "warning",
+      title: "Escasez de producción industrial",
+      description: `La industria produce ${Math.round(industrialRatio * 100)}% de lo que piden Salud, Defensa y Agricultura (equipamiento, maquinaria, insumos): su eficiencia cae. Sube la eficiencia de Economía o el proteccionismo, o recorta esos presupuestos.`,
+    });
+  }
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 5c: Procesar flujos de comercio exterior (Salud-3B-i)
@@ -1262,8 +1276,8 @@ export function processTurn(
   updateCreditScore(newState, { monthlyRevenue: income, monthlyExpenses: expenses });
   allNotifications.push(...advanceDebtCrisis(newState, { monthlyRevenue: income, monthlyExpenses: expenses }));
   if (!(newState.fiscalBaseReference && newState.fiscalBaseReference > 0)) {
-    // La referencia es la economía "normal" del primer mes: sin el choque de un evento de ese mes (Issue 26)
-    const gdpWithoutShock = calculateGDP({ ...newState, indicatorShocks: { ...newState.indicatorShocks, gdpPct: 0 } });
+    // La referencia es la economía "normal" del primer mes: sin el choque de un evento de ese mes (Issue 26) ni el ciclo
+    const gdpWithoutShock = calculateGDP({ ...newState, indicatorShocks: { ...newState.indicatorShocks, gdpPct: 0 }, businessCycle: null });
     const reference = collectibleBase(gdpWithoutShock, evasionRate(newState.officials, newState.organisms));
     newState.fiscalBaseReference = reference > 0 ? reference : null;
   }

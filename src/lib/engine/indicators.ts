@@ -16,6 +16,7 @@ import { calculateHospitalOperationalFactor } from "./medical-professionals";
 import { isMedicationShortage } from "./trade";
 import { subDecisionIndicator } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
+import { cycleUnemployment } from "./business-cycle";
 import { regionBeds, regionBedDemand } from "./hospital-capacity";
 import type { DiseaseState } from "./diseases";
 
@@ -95,7 +96,7 @@ export function calculateUnemployment(state: GameState): number {
     BALANCE.UNEMPLOYMENT_ECONOMY_FACTOR * economyEfficiency +
     BALANCE.UNEMPLOYMENT_BASE;
 
-  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate")));
+  return Math.max(2, Math.min(50, raw + sumLawEffects(state, "unemploymentRate") + subDecisionIndicator(state, "unemploymentRate") + indicatorShock(state, "unemploymentRate") + cycleUnemployment(state)));
 }
 
 /**

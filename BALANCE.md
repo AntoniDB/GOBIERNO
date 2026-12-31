@@ -518,6 +518,43 @@ inflación (8) y calificación (13b). El panel compara "sin cambios" (la misma p
   eficiencias en el paso 5, lo que mueve el PIB y el comercio unos puntos). Un test compara la caja proyectada con la de `processTurn` (tolerancia 3 % de la recaudación).
 - Reemplaza al resumen fiscal que vivía dentro de las decisiones de Economía; muestra además la crisis de deuda con sus botones, indicadores clave y el detalle fiscal, monetario y comercial.
 
+## Producción industrial (Economía, Fase 4: entrega A)
+Economía produce `industrial_output`; Salud, Defensa y Agricultura lo consumen (equipamiento, maquinaria, insumos). Es un recurso de **flujo** (como los
+profesionales médicos de Salud): no hay stock, cada mes se compara la oferta con la demanda (`engine/industry.ts`, paso 5b del turno).
+```
+oferta  = INDUSTRY_SUPPLY_FACTOR × (eficiencia de Economía / EXPORT_REFERENCE_EFFICIENCY) × protección
+protección = 1 + INDUSTRY_PROTECTION_EFFECT × (50 − politicaIndustrial) / 50
+demanda = Σ (presupuesto% del consumidor / 100 × INDUSTRY_DEMAND_SHARE)      Salud, Defensa y Agricultura
+razón   = oferta / demanda
+```
+- `INDUSTRY_SUPPLY_FACTOR` (0.142), `INDUSTRY_PROTECTION_EFFECT` (0.2) y `INDUSTRY_DEMAND_SHARE` (Salud 0,25, Defensa 0,6, Agricultura 0,5). El PIB y la
+  recaudación se cancelan entre oferta y demanda, así que la razón no depende del PIB (no hay círculo con `calculateGDP`).
+- **Equilibrio inicial**: con los presupuestos iniciales, Economía al 55 % y política industrial 50, la razón vale ≈ 1,05 (probado para 2, 10 y 60 millones de habitantes). Cae
+  dentro de la banda neutral [`INDUSTRY_BAND_LOW` (1), `INDUSTRY_BAND_HIGH` (1.1)], donde ni los consumidores ni las exportaciones cambian: la partida nueva no se mueve.
+- **Déficit** (razón < 1): la eficiencia del consumidor se multiplica por razón^`INDUSTRY_DEFICIT_EXPONENT` (0.6), con piso `RESOURCE_EFFICIENCY_FLOOR`. El turno avisa
+  ("Escasez de producción industrial") cuando la razón baja de 0,9.
+- **Excedente** (razón > 1,1): bono = `INDUSTRY_SURPLUS_BONUS_CAP` (0.1) × (1 − exp(−(razón − 1,1)/`INDUSTRY_SURPLUS_X` (0.3))).
+- **Exportaciones**: la competitividad exportadora se multiplica por 1 + `INDUSTRY_EXPORT_EFFECT` (0.3) × desviación de la razón fuera de la banda neutral (acotada a [0,5; 1,5]).
+- Tensión de la política industrial: el proteccionismo (0) sube la oferta (+20 %) y da bono a los consumidores, pero resta 25 % de apertura a las exportaciones; la apertura total
+  (100) hace lo contrario. Un presupuesto militar enorme (p. ej. Defensa 30–35 %) crea escasez y resta eficiencia a los tres consumidores.
+- Ajustes: sube `INDUSTRY_SUPPLY_FACTOR` si quieres una industria más holgada; sube `INDUSTRY_DEFICIT_EXPONENT` para castigar más la escasez.
+
+## Ciclo económico (Economía, Fase 4: entrega A)
+Un índice cíclico en [−1, 1] recorre las fases EXPANSIÓN → AUGE → RECESIÓN → DEPRESIÓN (`engine/business-cycle.ts`, `Game.businessCycle`). Cada fase dura un número de
+meses sorteado y el índice se acerca al objetivo de la fase: índice(t+1) = índice + `CYCLE_SPEED` (0.25) × (objetivo − índice).
+- Objetivos `CYCLE_TARGETS`: expansión +0,5, auge +0,9, recesión −0,5, depresión −0,9. Duraciones `CYCLE_PHASE_MONTHS` (meses): expansión 12–28, auge 3–8, recesión 8–18,
+  depresión 4–10. Equilibrados para que el índice medio sea ≈ 0 (un test lo comprueba con 40 partidas de 20 años): el ciclo oscila, no desplaza el equilibrio.
+- **Azar sembrado**: el sorteo de cada duración usa un RNG propio derivado de la semilla, el año y el mes (`createRNG`), independiente del RNG del turno: es reproducible y no
+  desplaza los sorteos de eventos. La primera expansión dura `CYCLE_FIRST_EXPANSION_MONTHS` (4–28) para que la primera recesión no llegue en el mismo mes a todas las partidas.
+  Una partida nueva arranca neutra (expansión, índice 0). Las partidas anteriores al ciclo (`{}`) se tratan igual.
+- **Sobrecalentamiento**: con inflación anual sobre la meta + `CYCLE_OVERHEAT_MARGIN` (5) el auge se agota al doble de velocidad.
+- **Efectos** (índice efectivo = índice; en recesión, índice × (1 − amortiguación)): PIB = `CYCLE_GDP_AMPLITUDE` (3) % × índice efectivo y desempleo = −`CYCLE_UNEMPLOYMENT_AMPLITUDE` (2.5)
+  puntos × índice efectivo. La recaudación y la calificación lo reciben a través del PIB. La referencia fiscal del primer mes se calcula sin el ciclo (como sin el choque de un evento).
+- **Amortiguación** (solo recesión, nunca el auge): min(`CYCLE_MAX_DAMPING` (0.5), `CYCLE_RATE_DAMPING` (0.35) × (tasa neutral − tasa)/tasa neutral + `CYCLE_CREDIBILITY_DAMPING` (0.25) ×
+  credibilidad normalizada del Banco Central). Una tasa baja y un Banco Central autónomo suavizan la caída; tienen costo en inflación (Fase 2).
+- Avisos al jugador al entrar en recesión, en depresión y al recuperarse. El panel de Economía muestra la fase, el índice y la amortiguación.
+- Medición (Postgres, 24 partidas × 36 meses sin intervención): todas sobreviven, aprobación 31–56; PIB t36/t1 entre 0,97 y 1,13 con promedio ≈ 1,03 (oscila alrededor, sin deriva negativa), y las partidas están en fases distintas al mes 36. Industria (mismo estado, solo cambia la decisión, test de turno): Defensa al 35 % o apertura total restan eficiencia a Defensa, Salud y Agricultura y el proteccionismo no la baja.
+
 ## Comercio exterior y tipo de cambio (Economía, Fase 4)
 
 Antes el único comercio eran los medicamentos importados (`trade.ts`), `totalExports` valía siempre 0 y la política industrial no tenía efecto comercial.

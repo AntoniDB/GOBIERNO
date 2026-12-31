@@ -231,7 +231,9 @@ describe("processTurn y la política fiscal", () => {
     const out = processTurn(estadoInicial(), {}, createRNG("fiscal-1"));
     const ref = out.newState.fiscalBaseReference;
     expect(ref).toBeGreaterThan(0);
-    expect(ref).toBeCloseTo(collectibleBase(out.newState.gdp, evasionRate(out.newState.officials, out.newState.organisms)), 4);
+    // La referencia es la economía normal: sin el ciclo económico del mes (Fase 4), que sí está en el PIB del estado
+    const sinCiclo = calculateGDP({ ...out.newState, businessCycle: null });
+    expect(ref).toBeCloseTo(collectibleBase(sinCiclo, evasionRate(out.newState.officials, out.newState.organisms)), 4);
 
     const out2 = processTurn(out.newState, {}, createRNG("fiscal-2"));
     expect(out2.newState.fiscalBaseReference).toBe(ref);

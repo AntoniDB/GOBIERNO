@@ -8,7 +8,7 @@
  *
  * Es una estimación, no una promesa: no incluye el azar (eventos), ni leyes o organismos nuevos, ni los
  * cambios de eficiencia o corrupción del mes (se toman los valores vigentes), ni el costo de obras y programas
- * nuevos. Como "actual" se usa la misma proyección sin decisiones pendientes, así la diferencia mide solo
+ * nuevos. El ciclo económico se toma en su índice vigente (el mes siguiente puede moverlo). Como "actual" se usa la misma proyección sin decisiones pendientes, así la diferencia mide solo
  * el efecto de lo que el jugador cambió.
  */
 
@@ -36,6 +36,7 @@ import {
 } from "./foreign-trade";
 import { debtToGdp, monthlyDebtInterest } from "./fiscal";
 import { ratingFromScore, type Rating } from "./rating";
+import { industryFactor, industryRatio } from "./industry";
 
 export interface EconomyProjection {
   /** Recaudación tributaria del mes */
@@ -74,6 +75,10 @@ export interface EconomyProjection {
   creditScore: number | null;
   rating: Rating | null;
   gdp: number;
+  /** Razón oferta/demanda de producción industrial con las decisiones aplicadas (banda neutral: 1,0–1,1) */
+  industryRatio: number;
+  /** Factor sobre la eficiencia de Salud, Defensa y Agricultura por la industria (1 = sin efecto) */
+  industryFactor: number;
 }
 
 /** Copia profunda del estado (el motor muta lo que recibe; el panel no puede tocar el estado del juego). */
@@ -162,5 +167,7 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
     creditScore: s.creditScore ?? null,
     rating: ratingFromScore(s.creditScore),
     gdp: s.gdp,
+    industryRatio: industryRatio(s.ministries),
+    industryFactor: industryFactor(industryRatio(s.ministries)),
   };
 }

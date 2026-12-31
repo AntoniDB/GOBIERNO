@@ -371,7 +371,7 @@ export function generateMinistryResources(): Record<string, { produced: Record<s
   // TODO Salud-3: HEALTH produce medical_professionals
   // TODO Educacion-3: EDUCATION produce teachers, engineers
   // TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
-  // TODO Economia-3: ECONOMY produce industrial_output
+  // Economía produce industrial_output y Salud/Defensa/Agricultura lo consumen: flujo calculado en engine/industry.ts (no usa stocks)
   return {};
 }
 

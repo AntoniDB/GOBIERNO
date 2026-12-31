@@ -11,6 +11,7 @@
 //   la intervención cambiaria frena el movimiento a cambio de tesoro.
 
 import { BALANCE, SUB_DECISION_EFFECTS } from "../balance";
+import { industryExportEffect } from "./industry";
 import type { GameState, MinistryState } from "./types";
 
 type MinistryLike = Pick<MinistryState, "key" | "subDecisions"> & { efficiency?: number };
@@ -64,7 +65,9 @@ export function exportCompetitiveness(
   const fx = Math.pow(exchangeRateOf(state) / BALANCE.FX_BASE, BALANCE.EXPORT_FX_ELASTICITY);
   const retaliation = 1 - BALANCE.EXPORT_RETALIATION * Math.max(0, tariffRate(ministries) - neutralTariff()) / 100;
   const sanctions = Math.max(1, state.sanctionsMultiplier ?? 1);
-  return Math.max(0, productivity(ministries) * opening * fx * retaliation / sanctions);
+  // La industria sobrante (o faltante) respecto del equilibrio inicial abarata (o encarece) lo que se exporta (Fase 4, entrega A)
+  const industry = industryExportEffect(ministries);
+  return Math.max(0, productivity(ministries) * opening * fx * retaliation * industry / sanctions);
 }
 
 /** Exportaciones del mes (PIB mensual × participación × competitividad). */

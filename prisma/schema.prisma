@@ -215,6 +215,8 @@ model Game {
   indicatorShocks     Json   @default("{}")
   // Tipo de cambio real (índice, 100 = inicial; lib/engine/foreign-trade.ts)
   exchangeRate        Float  @default(100)
+  // Ciclo económico (lib/engine/business-cycle.ts): { phase, monthsInPhase, phaseLength, index }; {} = neutro
+  businessCycle       Json   @default("{}")
   createdAt     DateTime  @default(now())
 
   user          User            @relation(fields: [userId], references: [id], onDelete: Cascade)

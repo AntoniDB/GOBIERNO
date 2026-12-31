@@ -6,6 +6,7 @@ import { BALANCE } from "../balance";
 import { scaleLawCost } from "./cost-scale";
 import { subDecisionDeltas, subDecisionContext } from "./sub-decision-effects";
 import { indicatorShock } from "./shocks";
+import { cycleGdpPct } from "./business-cycle";
 import { exportCompetitiveness } from "./foreign-trade";
 import { collectibleBase, economyFactor, evasionRate, monthlyDebtInterest, taxMixFactor } from "./fiscal";
 
@@ -278,6 +279,9 @@ export function calculateGDP(state: GameState): number {
 
   // Competitividad exportadora (apertura, aranceles de represalia, tipo de cambio, sanciones): mueve el PIB (Fase 4)
   gdp += gdp * BALANCE.EXPORT_GDP_LINK * (exportCompetitiveness(state) - 1);
+
+  // Ciclo económico (expansión/auge/recesión/depresión): % del PIB, con la recesión amortiguada por la política (Fase 4)
+  gdp += gdp * (cycleGdpPct(state) / 100);
 
   // Choque de eventos (crisis económica, protesta, desastre): % del PIB que se pierde y se recupera solo (Issue 26)
   gdp += gdp * (indicatorShock(state, "gdpPct") / 100);

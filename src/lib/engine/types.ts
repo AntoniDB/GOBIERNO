@@ -59,6 +59,8 @@ export interface GameState {
   >>;
   /** Tipo de cambio real (índice, 100 = inicial; más alto = más depreciado). Ausente = 100. Ver engine/foreign-trade.ts. */
   exchangeRate?: number;
+  /** Ciclo económico (engine/business-cycle.ts). Ausente = neutro (expansión con índice 0). */
+  businessCycle?: import("./business-cycle").BusinessCycleState | null;
   /** Puntaje de calificación crediticia 0-100 (engine/rating.ts). null/ausente = aún sin calcular (primer turno). */
   creditScore?: number | null;
   /** Crisis de deuda abierta: turnos que lleva sin resolverse (0 = no hay crisis). Ver engine/debt-crisis.ts. */

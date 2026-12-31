@@ -957,6 +957,54 @@ export const BALANCE = {
   /** Puntos de inflación de equilibrio por cada punto de depreciación sobre 100 (inflación importada) */
   INFLATION_FX_PASSTHROUGH: 0.1,
 
+  // ─── Producción industrial (Economía, Fase 4: entrega A) ────────────────────
+  // Economía produce `industrial_output` y Salud, Defensa y Agricultura lo consumen (equipamiento, maquinaria, insumos).
+  //   oferta/demanda = INDUSTRY_SUPPLY_FACTOR × (eficiencia Economía / EXPORT_REFERENCE_EFFICIENCY) × protección
+  //                    / Σ (presupuesto% del consumidor/100 × INDUSTRY_DEMAND_SHARE)
+  //   protección     = 1 + INDUSTRY_PROTECTION_EFFECT × (50 − politicaIndustrial)/50     (el proteccionismo favorece la industria local)
+  // El PIB y la recaudación se cancelan (oferta y demanda escalan igual con ellos), así que no hay círculo con el PIB.
+  // Calibrado para que, con los presupuestos iniciales, Economía al 55 % y política industrial 50, la razón valga ≈ 1,05: dentro de la
+  // banda neutral [INDUSTRY_BAND_LOW, INDUSTRY_BAND_HIGH], donde ni los consumidores ni las exportaciones cambian (equilibrio inicial intacto).
+  INDUSTRY_SUPPLY_FACTOR: 0.142,
+  /** Demanda industrial por cada punto de presupuesto del ministerio consumidor */
+  INDUSTRY_DEMAND_SHARE: { HEALTH: 0.25, DEFENSE: 0.6, AGRICULTURE: 0.5 } as Record<string, number>,
+  /** Banda neutral de la razón oferta/demanda: por debajo hay penalización; por encima, bono */
+  INDUSTRY_BAND_LOW: 1,
+  INDUSTRY_BAND_HIGH: 1.1,
+  INDUSTRY_PROTECTION_EFFECT: 0.2,
+  /** Con razón < 1 la eficiencia del consumidor se multiplica por razón^INDUSTRY_DEFICIT_EXPONENT (piso RESOURCE_EFFICIENCY_FLOOR) */
+  INDUSTRY_DEFICIT_EXPONENT: 0.6,
+  /** Con razón > INDUSTRY_BAND_HIGH: bono = CAP × (1 − exp(−(razón − BAND_HIGH)/X)) */
+  INDUSTRY_SURPLUS_BONUS_CAP: 0.1,
+  INDUSTRY_SURPLUS_X: 0.3,
+  /** Competitividad exportadora × (1 + INDUSTRY_EXPORT_EFFECT × desviación de la razón fuera de la banda neutral, acotada a [0,5; 1,5]) */
+  INDUSTRY_EXPORT_EFFECT: 0.3,
+
+  // ─── Ciclo económico (Economía, Fase 4: entrega A) ──────────────────────────
+  // Un índice cíclico en [−1, 1] recorre las fases EXPANSION → AUGE → RECESION → DEPRESION. Cada fase dura un número de meses
+  // sorteado entre MIN y MAX (RNG sembrado por partida y mes, independiente del resto) y el índice se acerca a su objetivo:
+  //   índice(t+1) = índice + CYCLE_SPEED × (objetivo de la fase − índice)
+  // Efectos (la recesión se amortigua con la política; el auge no):
+  //   PIB (%)      = CYCLE_GDP_AMPLITUDE × índice efectivo
+  //   desempleo    = −CYCLE_UNEMPLOYMENT_AMPLITUDE × índice efectivo   (puntos)
+  //   índice efectivo = índice × (1 − amortiguación) si índice < 0
+  //   amortiguación = min(CYCLE_MAX_DAMPING, CYCLE_RATE_DAMPING × (tasa neutral − tasa)/tasa neutral + CYCLE_CREDIBILITY_DAMPING × credibilidad normalizada)
+  // Los objetivos y duraciones están equilibrados para que el índice medio sea ≈ 0 (el ciclo oscila, no desplaza el equilibrio).
+  CYCLE_SPEED: 0.25,
+  CYCLE_TARGETS: { EXPANSION: 0.5, AUGE: 0.9, RECESION: -0.5, DEPRESION: -0.9 } as Record<string, number>,
+  CYCLE_PHASE_MONTHS: {
+    EXPANSION: [12, 28], AUGE: [3, 8], RECESION: [8, 18], DEPRESION: [4, 10],
+  } as Record<string, [number, number]>,
+  /** Duración de la primera expansión de una partida (más amplia que la normal: desincroniza la primera recesión entre partidas) */
+  CYCLE_FIRST_EXPANSION_MONTHS: [4, 28] as [number, number],
+  /** Con inflación anual sobre la meta + este margen el auge se agota el doble de rápido (sobrecalentamiento) */
+  CYCLE_OVERHEAT_MARGIN: 5,
+  CYCLE_GDP_AMPLITUDE: 3,
+  CYCLE_UNEMPLOYMENT_AMPLITUDE: 2.5,
+  CYCLE_RATE_DAMPING: 0.35,
+  CYCLE_CREDIBILITY_DAMPING: 0.25,
+  CYCLE_MAX_DAMPING: 0.5,
+
   // ─── Crisis Sanitarias (Salud-3B-ii) ──────────────────────────────────────
   // 5 crisis específicas del Ministerio de Salud conectadas al catálogo de
   // enfermedades, saturación hospitalaria, comercio exterior y corrupción.

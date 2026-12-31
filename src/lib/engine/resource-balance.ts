@@ -65,7 +65,7 @@ export interface ResourceProfile {
  * nuevas es añadir entradas aqui, no reescribir calculateResourceFlows.
  *
  * TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
- * TODO Economia-3: ECONOMY produce industrial_output
+ * Economía/industrial_output: resuelto como flujo propio en industry.ts (oferta vs demanda del mes), sin stock.
  */
 export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
   EDUCATION: [

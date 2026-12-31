@@ -15,6 +15,7 @@ import { resolveLawEnactments } from "@/lib/engine/economy";
 import { settlePublicDebt } from "@/lib/engine/fiscal";
 import { areMarketsClosed } from "@/lib/engine/debt-crisis";
 import { simulateSenateVote } from "@/lib/engine/congress";
+import { cycleFromJson } from "@/lib/engine/business-cycle";
 import type {
   GameState, MinistryProgramState, MonthSnapshotData, RegimeMetricsState, LawCatalogEntry,
   TradeGoodCategory, TradeFlowDirection,
@@ -243,6 +244,7 @@ function buildGameState(game: any, latestMetrics: RegimeMetricsState | null, lat
     monthsSinceDefault: (game.monthsSinceDefault as number | null) ?? null,
     indicatorShocks: (game.indicatorShocks ?? {}) as GameState["indicatorShocks"],
     exchangeRate: (game.exchangeRate as number) ?? 100,
+    businessCycle: cycleFromJson(game.businessCycle),
     tradeGoods: (game.tradeGoods ?? []).map((tg: Record<string, unknown>) => ({
       id: tg.id as string,
       gameId: tg.gameId as string,

@@ -10,6 +10,8 @@ import { interestBurden, ratingFromScore, ratingSpread } from "@/lib/engine/rati
 import { isDebtCrisisOpen } from "@/lib/engine/debt-crisis";
 import { exchangeRateOf, tariffRate } from "@/lib/engine/foreign-trade";
 import { monetaryCredibility, policyRate, taylorRate } from "@/lib/engine/monetary";
+import { CYCLE_PHASE_LABELS, cycleDamping, cycleOf } from "@/lib/engine/business-cycle";
+import { industryDeviation } from "@/lib/engine/industry";
 
 const FF = "var(--font-barlow-condensed,'Barlow Condensed',sans-serif)";
 const FFM = "var(--font-share-tech-mono,'Share Tech Mono',monospace)";
@@ -110,6 +112,8 @@ export function EconomyPanel() {
       rate: policyRate(gameState.ministries),
       tariff: tariffRate(gameState.ministries),
       fx: exchangeRateOf(gameState),
+      cycle: cycleOf(gameState),
+      damping: cycleDamping(gameState),
     };
   }, [gameState, pendingInput]);
 
@@ -167,6 +171,12 @@ export function EconomyPanel() {
           <Kpi label="Calificación" value={data.rating ?? "—"} sub={data.rating ? `+${(data.spread * 100).toFixed(1)}% de diferencial` : "se calcula al avanzar el mes"} color={ratingColor} />
           <Kpi label="Inflación anual" value={`${gameState.inflation.toFixed(1)}%`} sub={`meta ${BALANCE.INFLATION_TARGET}%`} />
           <Kpi label="Tipo de cambio" value={data.fx.toFixed(1)} sub="100 = inicial; más alto, moneda más débil" />
+          <Kpi
+            label="Ciclo económico"
+            value={CYCLE_PHASE_LABELS[data.cycle.phase]}
+            sub={`índice ${data.cycle.index >= 0 ? "+" : ""}${data.cycle.index.toFixed(2)} · ${Math.max(0, data.cycle.phaseLength - data.cycle.monthsInPhase)} meses restantes aprox.`}
+            color={data.cycle.index < -0.2 ? BAD : data.cycle.index > 0.2 ? GOOD : undefined}
+          />
           <Kpi label="Balanza comercial" value={signed(gameState.tradeBalance ?? 0, money)} sub="último mes" color={(gameState.tradeBalance ?? 0) < 0 ? BAD : undefined} />
         </div>
       </Card>
@@ -220,6 +230,17 @@ export function EconomyPanel() {
         <Line label="Tasa vigente / regla de Taylor" value={`${data.rate.toFixed(1)}% / ${data.taylor.toFixed(1)}%`} />
         <Line label="Credibilidad monetaria" value={`${Math.round(data.credibility * 100)}%`} />
         <Line label="Inflación a la que tiende la economía" value={`${data.proposed.inflationEquilibrium.toFixed(1)}%`} />
+        <Line
+          label="Producción industrial: oferta / demanda"
+          value={`${Math.round(data.proposed.industryRatio * 100)}% (neutral ${Math.round(BALANCE.INDUSTRY_BAND_LOW * 100)}–${Math.round(BALANCE.INDUSTRY_BAND_HIGH * 100)}%)`}
+          color={industryDeviation(data.proposed.industryRatio) < 0 ? BAD : industryDeviation(data.proposed.industryRatio) > 0 ? GOOD : undefined}
+        />
+        <Line
+          label="Efecto industrial en Salud, Defensa y Agricultura"
+          value={`${data.proposed.industryFactor >= 1 ? "+" : "−"}${Math.abs((data.proposed.industryFactor - 1) * 100).toFixed(1)}% de eficiencia`}
+          color={data.proposed.industryFactor < 1 ? BAD : data.proposed.industryFactor > 1 ? GOOD : undefined}
+        />
+        <Line label="Amortiguación de la recesión (tasa baja, Banco Central)" value={`${Math.round(data.damping * 100)}% (máx. ${Math.round(BALANCE.CYCLE_MAX_DAMPING * 100)}%)`} />
         <Line label="Arancel promedio" value={`${data.tariff.toFixed(0)}%`} />
         <Line label="Ingreso arancelario neto vs. inicial" value={`${signed(data.proposed.tariffNet, money)}/mes`} />
         <Line label="Costo de defender la moneda" value={`${money(data.proposed.interventionCost)}/mes`} />
