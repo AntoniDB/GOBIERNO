@@ -140,6 +140,7 @@ enum EventType {
   INFORMALITY_SURGE
   RESEARCH_STAGNATION
   PATENT_FRAUD_SCANDAL
+  WATER_CONTAMINATION_CRISIS
 }
 
 enum TradeGoodCategory {
@@ -215,6 +216,9 @@ enum ProgramType {
   RESEARCH_GRANTS_PROGRAM
   TECH_TRANSFER_OFFICE_PROGRAM
   INTERNATIONAL_COLLABORATION_PROGRAM
+  AIR_QUALITY_MONITORING_PROGRAM
+  WATER_TREATMENT_PROGRAM
+  REFORESTATION_PROGRAM
 }
 
 enum ProgramStatus {
@@ -288,6 +292,7 @@ model Game {
   socialProgramCoverages SocialProgramCoverage[]
   laborSegments LaborSegment[]
   scienceFields ScienceField[]
+  pollutionSources PollutionSource[]
 
   @@index([userId])
   @@index([status])
@@ -734,6 +739,27 @@ model ScienceField {
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
   @@unique([gameId, field])
+  @@index([gameId])
+}
+
+// ─── Catálogo de contaminación (Ambiente — núcleo común, sept 2026) ──────────
+// Primer catálogo real de Ambiente — antes solo wrappers computados
+// (calidad ambiental, emisiones). 3 categorías (AIR/WATER/SOIL, mismo
+// default que EducationLevel/EconomicSector/SecurityCategory). Corrige de
+// paso un hallazgo real: `inversionEnergiasLimpias` era una sub-decision
+// sembrada y renderizada en UI pero sin ningun efecto en el motor — este
+// catalogo le da el primero.
+model PollutionSource {
+  id     String @id @default(uuid())
+  gameId String
+  /// "AIR" | "WATER" | "SOIL"
+  source String
+  /// Nivel de contaminacion de este medio 0-100
+  pollutionLevel Float @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, source])
   @@index([gameId])
 }
 

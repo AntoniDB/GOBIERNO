@@ -66,6 +66,7 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     treaties: [],
     laborSegments: [],
     scienceFields: [],
+    pollutionSources: [],
     ...overrides,
   };
 }

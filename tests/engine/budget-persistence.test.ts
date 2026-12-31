@@ -67,6 +67,7 @@ function crearEstado(): GameState {
     treaties: [],
     laborSegments: [],
     scienceFields: [],
+    pollutionSources: [],
   };
 }
 

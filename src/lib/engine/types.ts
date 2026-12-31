@@ -106,6 +106,7 @@ export interface GameState {
   treaties: TreatyState[];
   laborSegments: LaborSegmentState[];
   scienceFields: ScienceFieldState[];
+  pollutionSources: PollutionSourceState[];
 }
 
 /**
@@ -149,6 +150,18 @@ export interface ScienceFieldState {
   field: "BASIC" | "APPLIED";
   outputIndex: number;
   commercializationRate: number;
+}
+
+/**
+ * Catálogo de contaminación (núcleo común de Ambiente, sept 2026). Primer
+ * catálogo real del ministerio — antes solo wrappers computados (calidad
+ * ambiental, emisiones). 3 categorías, mismo default que
+ * `EducationLevelState`/`EconomicSectorState`/`SecurityCategoryState`.
+ */
+export interface PollutionSourceState {
+  id: string;
+  source: "AIR" | "WATER" | "SOIL";
+  pollutionLevel: number;
 }
 
 /**

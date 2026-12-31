@@ -1474,6 +1474,57 @@ export const BALANCE = {
   /** Cuantos puntos de calidad ambiental resta el nivel de emisiones (0-100) en su maximo. */
   EMISSIONS_QUALITY_PENALTY_FACTOR: 20,
 
+  // ─── Ambiente — núcleo común (profundización de F5.3, sept 2026) ──────────
+  // Primer catálogo real de Ambiente: PollutionSourceState (AIR/WATER/SOIL).
+  // Corrige de paso un hallazgo real: `inversionEnergiasLimpias` era una
+  // sub-decision sembrada (game-factory.ts) y renderizada en UI
+  // (sub-decisions.tsx) pero SIN NINGUN efecto en el motor — 0 ocurrencias
+  // en environment.ts antes de esta sesion. Tension real, 2 palancas con
+  // cobertura distinta por medio: `inversionEnergiasLimpias` mitiga fuerte
+  // AIR (menos combustion fosil), debil WATER, nada SOIL (no hay energia
+  // limpia que reduzca contaminacion de suelo); `regulacionAmbiental` mitiga
+  // las 3, mejor WATER/SOIL (limites a vertidos/agroquimicos) que AIR — hacen
+  // falta AMBAS palancas para cubrir los 3 medios, ninguna sola alcanza.
+  POLLUTION_BASE: 30,
+  POLLUTION_INDUSTRIAL_AIR_FACTOR: 0.5,
+  POLLUTION_INDUSTRIAL_WATER_FACTOR: 0.25,
+  POLLUTION_AGRO_WATER_FACTOR: 0.3,
+  POLLUTION_AGRO_SOIL_FACTOR: 0.5,
+  POLLUTION_CLEAN_ENERGY_AIR_MITIGATION: 25,
+  POLLUTION_CLEAN_ENERGY_WATER_MITIGATION: 8,
+  POLLUTION_REGULATION_AIR_MITIGATION: 8,
+  POLLUTION_REGULATION_WATER_MITIGATION: 20,
+  POLLUTION_REGULATION_SOIL_MITIGATION: 20,
+  POLLUTION_CATALOG_DRIFT_RATE: 0.15,
+
+  /** Nuevo final de la cadena de calidad ambiental: penalidad adicional por el promedio de los 3 medios (0-100), encima de la ya existente por emisiones. Moderado a proposito para no duplicar el castigo — emisiones y contaminacion miden cosas relacionadas pero no identicas (flujo de actividad vs. estado acumulado por medio). */
+  POLLUTION_QUALITY_PENALTY_FACTOR: 15,
+
+  /** Recurso: Ambiente consume infrastructure_capacity (2do consumidor junto a Infraestructura) para proyectos de energia limpia, proporcional a inversionEnergiasLimpias. */
+  ENVIRONMENT_CLEAN_ENERGY_INFRA_DEMAND_FACTOR: 0.15,
+
+  /** Programa: monitoreo de calidad del aire — baja pollutionLevel AIR hacia un minimo. */
+  PROGRAM_AIR_QUALITY_MONITORING_COST: 4_000_000,
+  AIR_QUALITY_MONITORING_POLLUTION_MIN: 15,
+  AIR_QUALITY_MONITORING_POLLUTION_DECREASE: 1.5,
+
+  /** Programa: tratamiento de agua — baja pollutionLevel WATER hacia un minimo. */
+  PROGRAM_WATER_TREATMENT_COST: 4_500_000,
+  WATER_TREATMENT_POLLUTION_MIN: 15,
+  WATER_TREATMENT_POLLUTION_DECREASE: 2,
+
+  /** Programa: reforestación — baja pollutionLevel SOIL hacia un minimo, y da un bono MENOR a AIR (los bosques tambien absorben carbono). */
+  PROGRAM_REFORESTATION_COST: 5_000_000,
+  REFORESTATION_SOIL_POLLUTION_MIN: 15,
+  REFORESTATION_SOIL_POLLUTION_DECREASE: 2,
+  REFORESTATION_AIR_POLLUTION_DECREASE: 0.5,
+
+  /** Crisis: contaminacion del agua — WATER muy alto daña temporalmente el yield de AGROINDUSTRY (mismo patron remainingMonths que TEACHER_STRIKE/LABOR_STRIKE_WAVE). Sin tocar Salud, mismo criterio ya documentado (PHASE2.md #8). */
+  WATER_CONTAMINATION_THRESHOLD: 70,
+  WATER_CONTAMINATION_BASE_PROB: 0.1,
+  WATER_CONTAMINATION_YIELD_PENALTY: 8,
+  WATER_CONTAMINATION_DURATION_MONTHS: 3,
+
   // LABOR: regulacion laboral + capacitacion mueven el desempleo real —
   // extiende calculateUnemployment (legacy, indicators.ts) igual que
   // Agricultura extendio calculateFoodSecurity en F3.6.

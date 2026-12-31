@@ -161,6 +161,19 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       computeConsumption: (_min, state) => calculateInfrastructureCapacityDemand(state),
     },
   ],
+  ENVIRONMENT: [
+    {
+      // Nucleo comun (profundizacion de F5.3): consume infrastructure_
+      // capacity (producido por Defensa desde F3.4, ya con 1 consumidor —
+      // Infraestructura, F5.1 — este es el SEGUNDO) para proyectos de
+      // energia limpia, proporcional a inversionEnergiasLimpias. Ambiente
+      // no produce ningun recurso nuevo.
+      key: "infrastructure_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateCleanEnergyInfraDemand(state),
+    },
+  ],
   SCIENCE_TECH: [
     {
       // F5.3: segundo productor de engineers (junto a Educacion, F3.1) —
