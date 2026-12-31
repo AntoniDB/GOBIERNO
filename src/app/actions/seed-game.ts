@@ -1,5 +1,7 @@
 // @ts-nocheck — Capa de persistencia: crea partida completa.
-"use server";
+// Sin "use server" a propósito: `crearPartidaAction` recibe el `userId` por parámetro y no comprueba la
+// sesión, así que no debe poder invocarse desde el navegador. La acción pública y autenticada es
+// `createGame` (actions/game.ts), que la llama desde el servidor con el usuario de la sesión.
 
 import type { PrismaClient } from "@/generated/prisma/client";
 import type { PresetKey, Difficulty } from "@/lib/game-factory";

@@ -13,10 +13,12 @@ const PROTECTED_ROUTES = [
   "/regimen",
   "/reportes",
   "/fin",
+  "/decisiones-en-curso",
   "/nueva-partida",
 ];
 
-export default async function middleware(request: NextRequest) {
+// Next 16: el archivo se llama proxy.ts (antes middleware.ts); la lógica no cambia.
+export default async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   const isProtected = PROTECTED_ROUTES.some(

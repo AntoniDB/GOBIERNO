@@ -98,6 +98,8 @@ maximo de una transaccion se ajusta con `DATABASE_TRANSACTION_TIMEOUT_MS` (60 s 
 
 En produccion la app usa la misma `DATABASE_URL` (definida como variable de entorno del servidor, no en un archivo del repo).
 
+Guia completa de produccion (variables, systemd, HTTPS, copias, actualizaciones): [DEPLOY.md](DEPLOY.md).
+
 ## Actualizar tras un `git pull`
 
 ```bash

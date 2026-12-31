@@ -151,11 +151,11 @@ export default function RegistroPage() {
               </label>
               <input
                 type="password"
-                placeholder="Mínimo 4 caracteres"
+                placeholder="Mínimo 8 caracteres"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
-                minLength={4}
+                minLength={8}
                 style={inputStyle}
               />
             </div>
