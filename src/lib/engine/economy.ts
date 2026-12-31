@@ -1,7 +1,7 @@
 // ─── Funciones puras de economía ─────────────────────────────────────────────
 // Cálculo de ingresos fiscales, gastos, tesorería, inflación y PIB.
 
-import type { GameState, LawCatalogEntry } from "./types";
+import type { EconomicSectorState, GameState, LawCatalogEntry } from "./types";
 import { BALANCE } from "../balance";
 import { scaleLawCost } from "./cost-scale";
 import { subDecisionDeltas, subDecisionContext } from "./sub-decision-effects";
@@ -174,29 +174,6 @@ export function calculateExpenses(state: GameState): number {
 
   const total = ministryExpenses + fixed.total;
 
-  // ── DEBUG: Desglose de gastos del turno ──
-  const fmt = (n: number) => n >= 1e9 ? `${(n/1e9).toFixed(2)}B` : `${(n/1e6).toFixed(2)}M`;
-  console.log("═══ GASTOS DEL TURNO ═══");
-  console.log(`  Ingreso:                  ${fmt(income)} AKN`);
-  console.log(`  Ministerios (${state.ministries.length}):         ${fmt(ministryExpenses)} AKN`);
-  for (const m of state.ministries) {
-    console.log(`    ${m.key}: ${m.budgetPercent}% → ${fmt((m.budgetPercent/100)*income)} AKN`);
-  }
-  console.log(`  Salarios (${activeOfficialCount} officials):     ${fmt(officialSalaries)} AKN`);
-  console.log(`  Organismos (${state.organisms.length}):            ${fmt(organismExpenses)} AKN`);
-  for (const org of state.organisms) {
-    console.log(`    ${org.type} "${org.name}": ${fmt(org.monthlyBudget)} AKN/mes`);
-  }
-  console.log(`  Leyes activas (${lawDetails.length} con costo):  ${fmt(lawCosts)} AKN`);
-  for (const l of lawDetails) {
-    console.log(`    ${l.key}: ${fmt(l.cost)} AKN/mes`);
-  }
-  console.log(`  Sub-decisiones:           ${fmt(subDecisionCost)} AKN`);
-  console.log(`  Intereses de la deuda:    ${fmt(debtInterest)} AKN`);
-  console.log(`  ────────────────────────────────────`);
-  console.log(`  GASTO TOTAL:             ${fmt(total)} AKN`);
-  console.log(`  DÉFICIT/SUPERÁVIT:       ${fmt(income - total)} AKN`);
-
   return total;
 }
 
@@ -250,22 +227,38 @@ export function calculateTreasury(
 }
 
 /**
- * PIB = population * ingresoPerCapitaMensual * 12 * (eficienciaEconomia/100).
- * La eficiencia de Economia representa la calidad pura de gestion del ministerio
- * (0-100%), sin ponderar por presupuesto. El PIB depende de la economia general,
- * no solo de cuanto invierte el ministerio.
+ * Productividad ponderada de los sectores económicos (PRIMARY/INDUSTRIAL/SERVICES): Σ outputShare × productivity (ambos 0-100).
+ * Sin catálogo de sectores (partidas antiguas) vale 0.5, igual que la eficiencia neutra de antes.
  */
-export function calculateGDP(state: GameState): number {
+export function calculateWeightedProductivityFactor(sectors: readonly EconomicSectorState[]): number {
+  if (sectors.length === 0) return 0.5;
+  return sectors.reduce((acc, s) => acc + (s.outputShare / 100) * (s.productivity / 100), 0);
+}
+
+/**
+ * PIB = población × ingreso per cápita mensual × 12 × factor de productividad sectorial, más los modificadores
+ * (leyes, sub-decisiones, comercio exterior, inversión extranjera, proyectos, ciclo y choques).
+ *
+ * El factor de productividad es el de los 3 sectores (calculateWeightedProductivityFactor): la productividad de cada
+ * sector ya incorpora la eficiencia del Ministerio de Economía y sus sub-decisiones (updateEconomicSectors), así que
+ * el PIB depende de la gestión y, además, de cómo se reparte la economía entre sectores. Reemplaza al factor
+ * eficiencia/100 del modelo agregado; sin catálogo de sectores cae a la eficiencia del ministerio.
+ * `sectors` permite evaluar con el catálogo recién actualizado del turno.
+ */
+export function calculateGDP(state: GameState, sectors?: readonly EconomicSectorState[]): number {
   const baseGDP =
     state.population * BALANCE.BASE_MONTHLY_INCOME_PER_CAPITA * 12;
 
-  // Buscar eficiencia del ministerio de Economia (gestion pura, 0-100%)
+  const catalog = sectors ?? state.economicSectors ?? [];
   const economyMinistry = state.ministries.find(
     (m) => m.key === "economia" || m.key === "ECONOMY"
   );
-  const efficiency = economyMinistry?.efficiency ?? 50;
+  const productivityFactor =
+    catalog.length > 0
+      ? calculateWeightedProductivityFactor(catalog)
+      : (economyMinistry?.efficiency ?? 50) / 100;
 
-  let gdp = baseGDP * (efficiency / 100);
+  let gdp = baseGDP * productivityFactor;
 
   // Aplicar modificadores de leyes activas
   for (const law of state.activeLaws) {

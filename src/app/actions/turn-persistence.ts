@@ -11,11 +11,12 @@
 import {
   updateMinistries, upsertOfficials, updateSocialClasses, updateRegions,
   updateDiseases, upsertDiseasePrevalences, upsertResourceStocks, assertIdsBelongToGame,
+  updateCatalogs, updateCountries,
 } from "./turn-batch";
 
 export interface PersistTurnContext {
   gameId: string;
-  game: { currentYear: number; currentMonth: number };
+  game: { currentYear: number; currentMonth: number; pendingDecisions?: Array<{ id: string }> };
   newYear: number;
   newMonth: number;
   newState: any;
@@ -144,6 +145,46 @@ export async function persistTurn(tx: any, ctx: PersistTurnContext): Promise<voi
         businessCycle: (newState.businessCycle ?? {}) as object,
       },
     });
+
+  // Catálogos de los ministerios (niveles educativos, sectores, infraestructuras, ...) y países
+  await updateCatalogs(tx, gameId, newState);
+  await updateCountries(tx, newState.countries ?? []);
+
+  // Tratados: los nuevos de este turno llevan id sintético "treaty-..." (se crean con id de la base);
+  // los existentes solo cambian isActive (auto-ruptura). countryId/type/signedAt no cambian tras firmar.
+  for (const treaty of newState.treaties ?? []) {
+    if (treaty.id.startsWith("treaty-")) {
+      await tx.treaty.create({ data: { gameId, countryId: treaty.countryId, type: treaty.type, isActive: treaty.isActive } });
+    } else {
+      await tx.treaty.update({ where: { id: treaty.id }, data: { isActive: treaty.isActive } });
+    }
+  }
+
+  // Elecciones legislativas: solo si el motor recompuso el Congreso este mes (señal: el evento
+  // "legislative-election-*"). Los senadores se reemplazan por completo.
+  if (newEvents.some((e) => String(e.id ?? "").startsWith("legislative-election-"))) {
+    for (const p of newState.parties) {
+      await tx.party.update({ where: { id: p.id }, data: { popularity: p.popularity, seatsLower: p.seatsLower, seatsUpper: p.seatsUpper } });
+    }
+    await tx.senator.deleteMany({ where: { gameId } });
+    if (newState.senators.length > 0) {
+      await tx.senator.createMany({
+        data: newState.senators.map((s) => ({
+          id: s.id, gameId, partyId: s.partyId, name: s.name,
+          personalIdeology: s.personalIdeology as object, chamber: s.chamber, loyalty: s.loyalty,
+        })),
+      });
+    }
+  }
+
+  // Decisiones bloqueantes nuevas (solo las que aún no existían)
+  const existingDecisionIds = new Set((game.pendingDecisions ?? []).map((pd) => pd.id));
+  const newDecisions = (newState.pendingDecisions ?? []).filter((pd) => !existingDecisionIds.has(pd.id));
+  if (newDecisions.length > 0) {
+    await tx.pendingDecision.createMany({
+      data: newDecisions.map((pd) => ({ id: pd.id, gameId, decisionKey: pd.decisionKey, eventType: pd.eventType, context: pd.context as object })),
+    });
+  }
 
   // g. LongRunningDecisions: upsert cada LRD
   for (const lrd of newState.longRunningDecisions) {

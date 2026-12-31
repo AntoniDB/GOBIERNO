@@ -1,5 +1,6 @@
 -- AlterEnum
-ALTER TYPE "EventType" ADD VALUE 'CAPITAL_FLIGHT';
+-- CAPITAL_FLIGHT ya lo creó 20260911190000_economy_deepening (línea de profundización de ministerios): IF NOT EXISTS
+ALTER TYPE "EventType" ADD VALUE IF NOT EXISTS 'CAPITAL_FLIGHT';
 ALTER TYPE "EventType" ADD VALUE 'SPECULATIVE_ATTACK';
 
 -- AlterTable

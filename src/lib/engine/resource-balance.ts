@@ -20,6 +20,15 @@
 import type { GameState, MinistryState, ResourceStockState } from "./types";
 import { BALANCE } from "../balance";
 import { calculateMedicalProduction, calculateMedicalDemand } from "./medical-professionals";
+import { calculateTeacherProduction, calculateTeacherDemand, calculateEngineerProduction } from "./education";
+import { calculatePrisonCapacityProduction } from "./security";
+import { calculateSoldierProduction, calculateSoldierDemand, calculateInfrastructureCapacityProduction } from "./defense";
+import { calculatePrisonCapacityDemand } from "./justice-caseload";
+import { calculateEngineersDemand } from "./social-development";
+import { calculateInfrastructureCapacityDemand } from "./infrastructure";
+import { calculateEngineerProductionFromScienceTech } from "./science-tech";
+import { calculateVocationalTrainerDemand } from "./labor";
+import { calculateCleanEnergyInfraDemand } from "./environment";
 
 export interface ResourceType {
   key: string;
@@ -35,6 +44,7 @@ export const RESOURCE_TYPES: ResourceType[] = [
   { key: "soldiers", label: "Soldados", bonusX: 50 },
   { key: "infrastructure_capacity", label: "Capacidad de infraestructura", bonusX: 100 },
   { key: "industrial_output", label: "Produccion industrial", bonusX: 80 },
+  { key: "prison_capacity", label: "Capacidad carcelaria", bonusX: 40 },
 ];
 
 /**
@@ -65,15 +75,124 @@ export interface ResourceProfile {
  * nuevas es añadir entradas aqui, no reescribir calculateResourceFlows.
  *
  * TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
- * Economía/industrial_output: resuelto como flujo propio en industry.ts (oferta vs demanda del mes), sin stock.
+ * Economía/industrial_output: resuelto como flujo propio en industry.ts (oferta vs demanda del mes), sin stock: los
+ * consumidores (Salud, Defensa, Agricultura y Ciencia y Tecnología —equipo de laboratorio—) están en BALANCE.INDUSTRY_DEMAND_SHARE.
  */
 export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
+  SECURITY: [
+    {
+      // F3.3: sin consumidor todavia — se acumula a la espera de Justicia
+      // (F3.5), igual que industrial_output antes de Infraestructura.
+      key: "prison_capacity",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculatePrisonCapacityProduction(state),
+      consumptionMode: "fixed",
+    },
+  ],
+  DEFENSE: [
+    {
+      // F3.4: auto-loop — Defensa produce Y consume soldiers (conscripcion
+      // de tropasActivas vs sostenimiento de esas mismas tropas), igual
+      // patron que Educacion con teachers. Resuelve el TODO historico.
+      key: "soldiers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateSoldierProduction(state),
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateSoldierDemand(state),
+    },
+    {
+      // F3.4: sin consumidor todavia — se acumula a la espera de
+      // Infraestructura (Fase 5). Resuelve el TODO historico.
+      key: "infrastructure_capacity",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateInfrastructureCapacityProduction(state),
+      consumptionMode: "fixed",
+    },
+  ],
+  JUSTICE: [
+    {
+      // F3.5: consume prison_capacity (producido por Seguridad desde F3.3,
+      // sin consumidor hasta ahora) — resuelve el TODO explicito dejado en
+      // esa sesion. Justicia no produce ningun recurso nuevo todavia.
+      key: "prison_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculatePrisonCapacityDemand(state),
+    },
+  ],
+  SOCIAL_DEVELOPMENT: [
+    {
+      // F3.7: consume engineers (producido por Educacion desde F3.1, sin
+      // consumidor hasta ahora) — infraestructura social (centros
+      // comunitarios, guarderias, centros de dia), proporcional a la
+      // cobertura total. Desarrollo Social no produce recursos nuevos.
+      key: "engineers",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateEngineersDemand(state),
+    },
+  ],
+  INFRASTRUCTURE: [
+    {
+      // F5.1: consume infrastructure_capacity (producido por Defensa desde
+      // F3.4, sin consumidor hasta ahora) — cierra ese TODO explicito.
+      // Infraestructura no produce ningun recurso nuevo todavia.
+      key: "infrastructure_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateInfrastructureCapacityDemand(state),
+    },
+  ],
+  ENVIRONMENT: [
+    {
+      // Nucleo comun (profundizacion de F5.3): consume infrastructure_
+      // capacity (producido por Defensa desde F3.4, ya con 1 consumidor —
+      // Infraestructura, F5.1 — este es el SEGUNDO) para proyectos de
+      // energia limpia, proporcional a inversionEnergiasLimpias. Ambiente
+      // no produce ningun recurso nuevo.
+      key: "infrastructure_capacity",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateCleanEnergyInfraDemand(state),
+    },
+  ],
+  SCIENCE_TECH: [
+    {
+      // F5.3: segundo productor de engineers (junto a Educacion, F3.1) —
+      // el motor ya suma produccion del mismo tipo de recurso across
+      // ministerios (ver calculateResourceFlows abajo).
+      key: "engineers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateEngineerProductionFromScienceTech(state),
+      consumptionMode: "fixed",
+    },
+  ],
   EDUCATION: [
     {
       key: "medical_professionals",
       productionMode: "computed",
       // output = (budget/100) × (efficiency/100) × population × FACTOR_CONVERSION
       computeProduction: (_min, state) => calculateMedicalProduction(state),
+      consumptionMode: "fixed",
+    },
+    {
+      // F3.1: auto-loop — Educacion produce Y consume teachers (primaria/
+      // secundaria necesitan la planta docente que forma el propio nivel
+      // superior). Desinvertir en superior degrada la calidad de los otros
+      // niveles via escasez, sin tocar `efficiency` de gestion.
+      key: "teachers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateTeacherProduction(state),
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateTeacherDemand(state),
+    },
+    {
+      // F3.1: sin consumidor todavia — se acumula a la espera de
+      // Economia-3/Infraestructura, igual que medical_professionals
+      // esperaba a que existiera Salud.
+      key: "engineers",
+      productionMode: "computed",
+      computeProduction: (_min, state) => calculateEngineerProduction(state),
       consumptionMode: "fixed",
     },
   ],
@@ -84,6 +203,18 @@ export const MINISTRY_RESOURCE_PROFILES: Record<string, ResourceProfile[]> = {
       consumptionMode: "computed",
       // demanda = Σ regional beds × MEDICS_PER_BED
       computeConsumption: (_min, state) => calculateMedicalDemand(state),
+    },
+  ],
+  LABOR: [
+    {
+      // Nucleo comun (profundizacion de F5.3): consume teachers (producido
+      // por Educacion desde F3.1, ya con 1 consumidor — Desarrollo Social,
+      // F3.7 — este es el SEGUNDO) como instructores de capacitacion
+      // vocacional. Trabajo no produce ningun recurso nuevo.
+      key: "teachers",
+      productionMode: "fixed",
+      consumptionMode: "computed",
+      computeConsumption: (_min, state) => calculateVocationalTrainerDemand(state),
     },
   ],
 };

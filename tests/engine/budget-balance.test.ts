@@ -29,9 +29,17 @@ function estadoInicial(population: number, activeOfficials: number): GameState {
 }
 
 describe("generateMinistries(totalPercent)", () => {
-  it("por defecto reparte 100 con los pesos originales", () => {
+  it("por defecto reparte 100: los 8 originales conservan sus proporciones y ceden lugar a los 6 de la segunda ola", () => {
     const ms = generateMinistries();
-    expect(ms.map((m) => m.budgetPercent)).toEqual([14, 16, 18, 10, 12, 8, 10, 12]);
+    expect(ms).toHaveLength(14);
+    expect(ms.reduce((s, m) => s + Math.round(m.budgetPercent * 10), 0)).toBe(1000);
+    const pesos = [14, 16, 18, 10, 12, 8, 10, 12];
+    const originales = ms.slice(0, 8).map((m) => m.budgetPercent);
+    // proporciones originales (±0,1 por el redondeo a décimas)
+    const escala = originales.reduce((a, b) => a + b, 0) / 100;
+    originales.forEach((p, i) => expect(Math.abs(p - pesos[i] * escala)).toBeLessThan(0.11));
+    // los 6 nuevos, al final y sobre el piso del motor incluso con el total inicial (~93 %)
+    expect(ms.slice(8).map((m) => m.key)).toEqual(["INFRASTRUCTURE", "FOREIGN_AFFAIRS", "ENVIRONMENT", "LABOR", "CULTURE", "SCIENCE_TECH"]);
   });
 
   it.each([93.3, 90, 85.5, 100, 70.1])("la suma es exactamente %s (en décimas)", (total) => {

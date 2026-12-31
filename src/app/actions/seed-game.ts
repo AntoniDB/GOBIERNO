@@ -23,6 +23,19 @@ import {
   generateRegions,
   nombreAleatorio,
   LAW_CATALOG,
+  generateTradeGoodsAndFlows,
+  generateEducationLevels,
+  generateLaborSegments,
+  generateScienceFields,
+  generateEconomicSectors,
+  generateSecurityCategories,
+  generateDefenseBranches,
+  generateJusticeCaseloads,
+  generateAgricultureSectors,
+  generateSocialProgramCoverages,
+  generateInfrastructures,
+  generateCountries,
+  generatePopulationSegments,
 } from "@/lib/game-factory";
 
 export async function createInitialGame(
@@ -111,12 +124,25 @@ export async function createInitialGame(
   // mes cierre en equilibrio y no en deficit estructural.
   const activeOfficials = officials.length + 5 + 1;
   const ministryData = generateMinistries(initialMinistryBudgetTotal(cfg.population, activeOfficials));
+
+  // ministryData[0..7] → officials[0..7]; ministryData[8..] → officials[18..]
+  // F4.2 agrego 3 MINISTRY_DIRECTOR de Economia en officials[24..26], F4.4
+  // agrego 3 mas de Seguridad en officials[27..29], F4.6 agrego 3 mas de
+  // Educacion en officials[30..32], F4.8 agrego 3 mas de Defensa en
+  // officials[33..35], F4.10 agrego 3 mas de Desarrollo Social en
+  // officials[36..38], F4.12 agrego 3 mas de Justicia en officials[39..41],
+  // F4.14 agrego SOLO 2 mas de Agricultura en officials[42..43] — ninguno
+  // afecta este mapeo (no agregan MINISTER nuevos), se vinculan aparte mas
+  // abajo, igual que los directores de Salud.
+  const ministerOfficialIndexFor = (ministryIndex: number): number =>
+    ministryIndex < 8 ? ministryIndex : 18 + (ministryIndex - 8);
   for (let i = 0; i < ministryData.length; i++) {
     const m = ministryData[i];
+    const ministerOfficial = officials[ministerOfficialIndexFor(i)];
     await prismaClient.ministry.create({
       data: {
         gameId, key: m.key, budgetPercent: m.budgetPercent,
-        ministerOfficialId: officials[i].id,
+        ministerOfficialId: ministerOfficial.id,
         subDecisions: m.subDecisions,
         efficiency: 55, internalCorruption: Math.round(cfg.initialCorruption * 0.8),
       },
@@ -133,6 +159,119 @@ export async function createInitialGame(
         await prismaClient.official.update({
           where: { id: officials[d].id },
           data: { ministryId: healthMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Economía (F4.1, MINISTRY_DIRECTOR,
+  // indices 24-26 — mismo patron que Salud arriba).
+  const economyMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "ECONOMY" },
+  });
+  if (economyMinistry) {
+    for (let d = 24; d <= 26; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: economyMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Seguridad (F4.4, MINISTRY_DIRECTOR,
+  // indices 27-29 — mismo patron que Economia arriba).
+  const securityMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "SECURITY" },
+  });
+  if (securityMinistry) {
+    for (let d = 27; d <= 29; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: securityMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Educación (F4.6, MINISTRY_DIRECTOR,
+  // indices 30-32 — mismo patron que Economia/Seguridad arriba).
+  const educationMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "EDUCATION" },
+  });
+  if (educationMinistry) {
+    for (let d = 30; d <= 32; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: educationMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Defensa (F4.8, MINISTRY_DIRECTOR,
+  // indices 33-35 — mismo patron que Economia/Seguridad/Educacion arriba).
+  const defenseMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "DEFENSE" },
+  });
+  if (defenseMinistry) {
+    for (let d = 33; d <= 35; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: defenseMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Desarrollo Social (F4.10,
+  // MINISTRY_DIRECTOR, indices 36-38 — mismo patron que los 4 anteriores).
+  const socialDevMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "SOCIAL_DEVELOPMENT" },
+  });
+  if (socialDevMinistry) {
+    for (let d = 36; d <= 38; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: socialDevMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Justicia (F4.12, MINISTRY_DIRECTOR,
+  // indices 39-41 — mismo patron que los 5 anteriores).
+  const justiceMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "JUSTICE" },
+  });
+  if (justiceMinistry) {
+    for (let d = 39; d <= 41; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: justiceMinistry.id },
+        });
+      }
+    }
+  }
+
+  // Vincular directores del Ministerio de Agricultura (F4.14,
+  // MINISTRY_DIRECTOR, indices 42-43 — SOLO 2, ver comentario en
+  // generateOfficials). Cierra los 7 ministerios de Fase 3 con directores.
+  const agricultureMinistry = await prismaClient.ministry.findFirst({
+    where: { gameId, key: "AGRICULTURE" },
+  });
+  if (agricultureMinistry) {
+    for (let d = 42; d <= 43; d++) {
+      if (officials[d]) {
+        await prismaClient.official.update({
+          where: { id: officials[d].id },
+          data: { ministryId: agricultureMinistry.id },
         });
       }
     }
@@ -253,6 +392,78 @@ export async function createInitialGame(
     await prismaClient.media.create({ data: { gameId, ...m } });
   }
 
+  // ── Niveles educativos (F3.1) ────────────────────────────────────────
+  const educationLevelData = generateEducationLevels(cfg);
+  for (const lvl of educationLevelData) {
+    await prismaClient.educationLevel.create({ data: { gameId, ...lvl } });
+  }
+
+  // ── Sectores económicos (F3.2) ───────────────────────────────────────
+  const economicSectorData = generateEconomicSectors(cfg);
+  for (const sec of economicSectorData) {
+    await prismaClient.economicSector.create({ data: { gameId, ...sec } });
+  }
+
+  // ── Categorías de crimen (F3.3) ──────────────────────────────────────
+  const securityCategoryData = generateSecurityCategories(cfg);
+  for (const cat of securityCategoryData) {
+    await prismaClient.securityCategory.create({ data: { gameId, ...cat } });
+  }
+
+  // ── Ramas militares (F3.4) ───────────────────────────────────────────
+  const defenseBranchData = generateDefenseBranches(cfg);
+  for (const branch of defenseBranchData) {
+    await prismaClient.defenseBranch.create({ data: { gameId, ...branch } });
+  }
+
+  // ── Tipos de caso judicial (F3.5) ─────────────────────────────────────
+  const justiceCaseloadData = generateJusticeCaseloads(cfg);
+  for (const caseload of justiceCaseloadData) {
+    await prismaClient.justiceCaseload.create({ data: { gameId, ...caseload } });
+  }
+
+  // ── Sectores agrícolas (F3.6) ─────────────────────────────────────────
+  const agricultureSectorData = generateAgricultureSectors(cfg);
+  for (const sector of agricultureSectorData) {
+    await prismaClient.agricultureSector.create({ data: { gameId, ...sector } });
+  }
+
+  // ── Cobertura de programas sociales (F3.7) ────────────────────────────
+  const socialProgramCoverageData = generateSocialProgramCoverages(cfg);
+  for (const coverage of socialProgramCoverageData) {
+    await prismaClient.socialProgramCoverage.create({ data: { gameId, ...coverage } });
+  }
+
+  // ── Catálogo de infraestructura (F5.1) ────────────────────────────────
+  const infrastructureData = generateInfrastructures(cfg);
+  for (const infra of infrastructureData) {
+    await prismaClient.infrastructure.create({ data: { gameId, ...infra } });
+  }
+
+  // ── Países vecinos (F5.2) ──────────────────────────────────────────────
+  const countryData = generateCountries();
+  for (const country of countryData) {
+    await prismaClient.country.create({ data: { gameId, ...country } });
+  }
+
+  // ── Tramos etarios — demografía detallada (PHASE2.md §6) ───────────────
+  const populationSegmentData = generatePopulationSegments(cfg);
+  for (const segment of populationSegmentData) {
+    await prismaClient.populationSegment.create({ data: { gameId, ...segment } });
+  }
+
+  // ── Segmentos del mercado laboral — núcleo común de Trabajo ───────────
+  const laborSegmentData = generateLaborSegments(cfg);
+  for (const segment of laborSegmentData) {
+    await prismaClient.laborSegment.create({ data: { gameId, ...segment } });
+  }
+
+  // ── Campos de investigación — núcleo común de Ciencia y Tecnología ────
+  const scienceFieldData = generateScienceFields();
+  for (const field of scienceFieldData) {
+    await prismaClient.scienceField.create({ data: { gameId, ...field } });
+  }
+
   // ── Metricas de regimen iniciales ─────────────────────────────────────
   await prismaClient.regimeMetrics.create({
     data: { gameId, ...cfg.regimeMetrics },
@@ -276,13 +487,13 @@ export async function createInitialGame(
       },
     });
 
-    // Flujo por defecto: mix de importación del catalogo (70% genericos / 30% marca)
+    // Flujo por defecto del catálogo: importaciones (70 % genéricos / 30 % marca, granos al 60 %) y el flujo de exportación en 0
     const flow = defaultTradeFlowParams(cfg.population, good);
     await prismaClient.tradeFlow.create({
       data: {
         gameId,
         tradeGoodId: tradeGood.id,
-        direction: "IMPORT",
+        direction: good.direction ?? "IMPORT",
         monthlyVolume: flow.volume,
         targetVolume: flow.volume,
         unitCost: flow.unitCost,

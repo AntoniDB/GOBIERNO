@@ -37,6 +37,18 @@ const MINISTRY_KEY_ALIASES: Record<string, string[]> = {
   educacion: ["EDUCATION", "educacion"],
   defensa: ["DEFENSE", "defensa"],
   justicia: ["JUSTICE", "justicia"],
+  // BUGFIX (F5.3, sept 2026): a "infraestructura" le faltaba este alias
+  // desde F5.1 — getMinistryImpact(state, "infraestructura") caia siempre
+  // al fallback (25) sin importar la eficiencia/presupuesto real del
+  // ministerio INFRASTRUCTURE (confirmado empiricamente: mismo resultado
+  // con efficiency=5 y efficiency=95). Se corrige aqui junto con los alias
+  // de los 5 ministerios nuevos de esta sesion, para no repetir el bug.
+  infraestructura: ["INFRASTRUCTURE", "infraestructura"],
+  relaciones_exteriores: ["FOREIGN_AFFAIRS", "relaciones_exteriores"],
+  medio_ambiente: ["ENVIRONMENT", "medio_ambiente"],
+  trabajo: ["LABOR", "trabajo"],
+  cultura: ["CULTURE", "cultura"],
+  ciencia_tecnologia: ["SCIENCE_TECH", "ciencia_tecnologia"],
 };
 
 function budgetImpactFactor(budgetPercent: number): number {

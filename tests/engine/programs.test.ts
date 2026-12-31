@@ -11,7 +11,8 @@ import {
   programLabel,
   isDiseaseCovered,
 } from "@/lib/engine/programs";
-import { BALANCE } from "@/lib/balance";
+import { BALANCE, scaleByPopulation } from "@/lib/balance";
+import { scaleCost } from "@/lib/engine/cost-scale";
 import { diseaseTargetPrevalence } from "@/lib/engine/diseases";
 
 function crearEstadoBase(overrides?: Partial<GameState>): GameState {
@@ -66,6 +67,21 @@ function crearEstadoBase(overrides?: Partial<GameState>): GameState {
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
+    laborSegments: [],
+    scienceFields: [],
+    pollutionSources: [],
     ...overrides,
   };
 }
@@ -94,6 +110,7 @@ function crearPrograma(overrides?: Partial<MinistryProgramState>): MinistryProgr
   return {
     id: "prog-1",
     type: "VACCINATION_CAMPAIGN",
+    ministryKey: "HEALTH",
     parameters: { diseaseId: "d-gripe", diseaseName: "Gripe estacional" },
     monthlyCost: BALANCE.PROGRAM_VACCINATION_COST,
     status: "ACTIVE",
@@ -141,12 +158,12 @@ describe("getVaccineDiseases / getMentalHealthDiseases", () => {
 });
 
 describe("createProgram / createNewPrograms", () => {
-  it("crea un programa con ID unico y costo por defecto", () => {
-    const state = crearEstadoBase();
+  it("crea un programa con ID unico y costo por defecto, escalado por poblacion (KNOWN_ISSUES #4)", () => {
+    const state = crearEstadoBase(); // population: 10_000_000 (= COST_REFERENCE_POPULATION: el costo base sin escalar)
     const prog = createProgram(state, "PREVENTION_EDUCATION");
     expect(prog.id).toBe("prog-test-2024-1-0");
     expect(prog.type).toBe("PREVENTION_EDUCATION");
-    expect(prog.monthlyCost).toBe(BALANCE.PROGRAM_PREVENTION_COST);
+    expect(prog.monthlyCost).toBe(scaleCost(BALANCE.PROGRAM_PREVENTION_COST, state.population));
     expect(prog.status).toBe("ACTIVE");
     expect(prog.startedAt).toBeDefined();
   });

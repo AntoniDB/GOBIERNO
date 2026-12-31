@@ -18,7 +18,7 @@ function estado(claves: string[], eficiencia: Record<string, number>): GameState
     efficiency: eficiencia[k] ?? DEFAULT_EFFICIENCY,
     producedResources: {} as Record<string, number>,
     consumedResources: {} as Record<string, number>,
-    healthBudgetSplit: {} as Record<string, number>,
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 } as Record<string, number>,
   }));
   return {
     countryName: "Test", currentYear: 2024, currentMonth: 1,
@@ -47,6 +47,21 @@ function estado(claves: string[], eficiencia: Record<string, number>): GameState
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
+    laborSegments: [],
+    scienceFields: [],
+    pollutionSources: [],
   };
 }
 

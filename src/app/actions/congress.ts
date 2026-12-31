@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/prisma";
 import { auth } from "@/auth";
 import { simulateSenateVote } from "@/lib/engine/congress";
+import { scaleByPopulation } from "@/lib/balance";
 import type {
   SenatorState,
   PartyState,
@@ -275,14 +276,17 @@ export async function getCongressData(gameId: string): Promise<CongressData> {
     resolvedAt: lp.resolvedAt ? (lp.resolvedAt as Date).toISOString() : null,
   }));
 
-  // Serializar catálogo de leyes
+  // Serializar catálogo de leyes. LawCatalog es global (sin gameId): su costo
+  // esta calibrado contra REFERENCE_POPULATION y se escala aqui a la
+  // poblacion de ESTA partida (KNOWN_ISSUES.md #4).
+  const gamePopulation = (game as Record<string, unknown>).population as number | undefined;
   const lawCatalogEntries: LawCatalogEntry[] = lawCatalog.map((lc: Record<string, unknown>) => ({
     key: lc.key as string,
     name: lc.name as string,
     description: lc.description as string,
     effectsJson: lc.effectsJson as Record<string, unknown>,
     idealIdeology: asIdeology(lc.idealIdeology),
-    cost: lc.cost as number,
+    cost: scaleByPopulation(lc.cost as number, gamePopulation),
   }));
 
   // Serializar funcionarios relevantes para el congreso

@@ -217,6 +217,7 @@ export interface OfficialData {
   skill: number;
   reputation: number;
   partyId?: number;
+  /** Solo para role="MINISTRY_DIRECTOR" (Salud, Economía F4.1). */
   specialty?: string;
 }
 
@@ -304,6 +305,308 @@ export function generateOfficials(baseCorruption: number): OfficialData[] {
       skill: 60 + Math.floor(Math.random() * 25),
       reputation: 50 + Math.floor(Math.random() * 30),
     },
+    // F5.1 — noveno ministro (INFRASTRUCTURE), agregado AL FINAL (indice 18)
+    // a proposito: los indices 0-17 de este array estan hardcodeados en
+    // seed-game.ts (JUDGE 8-10, PROSECUTOR 11-13, GENERAL 14, MINISTRY_
+    // DIRECTOR de Salud 15-17) — insertarlo entre los 8 MINISTER originales
+    // los hubiera corrido a todos.
+    {
+      name: nombreAleatorio(26),
+      role: "MINISTER",
+      ideology: { economic: 10, social: 0, authority: -5 },
+      loyalty: 45 + Math.floor(Math.random() * 35),
+      ambition: 15 + Math.floor(Math.random() * 35),
+      wealth: 70000 + Math.floor(Math.random() * 180000),
+      corruption: Math.min(100, Math.max(1, Math.round((4 + Math.floor(Math.random() * 11)) * mult))),
+      skill: 55 + Math.floor(Math.random() * 30),
+      reputation: 40 + Math.floor(Math.random() * 35),
+    },
+    // F5.3 — 5 ministros mas (FOREIGN_AFFAIRS/ENVIRONMENT/LABOR/CULTURE/
+    // SCIENCE_TECH), agregados AL FINAL (indices 19-23) por el mismo motivo
+    // que el de INFRASTRUCTURE arriba: no correr los indices hardcodeados
+    // de seed-game.ts. nombreAleatorio(60+i) para no colisionar con
+    // lideres de partido (20-24), contralor (25), infraestructura (26) o
+    // senadores (30+, 50+) en seed-game.ts.
+    ...Array.from({ length: 5 }, (_, i) => ({
+      name: nombreAleatorio(60 + i),
+      role: "MINISTER",
+      ideology: { economic: (i - 2) * 12, social: (i - 2) * 8, authority: (i - 2) * -6 },
+      loyalty: 45 + Math.floor(Math.random() * 35),
+      ambition: 15 + Math.floor(Math.random() * 35),
+      wealth: 65000 + Math.floor(Math.random() * 170000),
+      corruption: Math.min(100, Math.max(1, Math.round((4 + Math.floor(Math.random() * 11)) * mult))),
+      skill: 55 + Math.floor(Math.random() * 30),
+      reputation: 40 + Math.floor(Math.random() * 35),
+    })),
+    // F4.1 — Directores del Ministerio de Economía (Capa B, "directores
+    // nominales", mismo patron que los 3 MINISTRY_DIRECTOR de Salud arriba).
+    // Agregados AL FINAL (indices 24-26) por el mismo motivo de siempre: no
+    // correr ningun indice hardcodeado de seed-game.ts. calculateMinistryEfficiency
+    // (ministries.ts) ya es generico — filtra por role+ministryId, no por
+    // ministerio especifico — asi que esto es SOLO sembrado, sin tocar el motor.
+    {
+      name: nombreAleatorio(70),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_fiscal",
+      ideology: { economic: 30, social: -10, authority: 10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(71),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_comercio",
+      ideology: { economic: 40, social: 0, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 65000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(72),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "economia_monetaria",
+      ideology: { economic: 10, social: -5, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 60 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    // F4.4 — Directores del Ministerio de Seguridad (Capa B, mismo patron
+    // que Economia en F4.2). Especialidades calcadas de las 3 categorias de
+    // SecurityCategoryState (F3.3) para coherencia tematica. Agregados AL
+    // FINAL (indices 27-29) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(73),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_violencia",
+      ideology: { economic: 20, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(74),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_patrimonial",
+      ideology: { economic: 30, social: -10, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(75),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "seguridad_narcotrafico",
+      ideology: { economic: 10, social: -20, authority: 50 },
+      loyalty: 45 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(6 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 40 + Math.floor(Math.random() * 30),
+    },
+    // F4.6 — Directores del Ministerio de Educación (Capa B, mismo patron
+    // que Economia F4.2 y Seguridad F4.4). Especialidades calcadas de las 3
+    // categorias de EducationLevelState (F3.1). Agregados AL FINAL
+    // (indices 30-32) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(76),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_primaria",
+      ideology: { economic: -20, social: 30, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(77),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_secundaria",
+      ideology: { economic: -10, social: 25, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(78),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "educacion_terciaria",
+      ideology: { economic: 0, social: 20, authority: 0 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 60 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    // F4.8 — Directores del Ministerio de Defensa (Capa B, mismo patron que
+    // Economia F4.2, Seguridad F4.4 y Educacion F4.6). Especialidades
+    // calcadas de las 3 ramas de DefenseBranchState (F3.4). Agregados AL
+    // FINAL (indices 33-35) por el mismo motivo de siempre.
+    {
+      name: nombreAleatorio(79),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_ejercito",
+      ideology: { economic: 30, social: -35, authority: 45 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(80),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_naval",
+      ideology: { economic: 30, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(81),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "defensa_aerea",
+      ideology: { economic: 30, social: -30, authority: 40 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 60000 + Math.floor(Math.random() * 90000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    // F4.10 — Directores del Ministerio de Desarrollo Social (Capa B, mismo
+    // patron que Economia F4.2/Seguridad F4.4/Educacion F4.6/Defensa F4.8).
+    // Especialidades calcadas de las 3 categorias de SocialProgramCoverageState
+    // (F3.7). Agregados AL FINAL (indices 36-38) por el motivo de siempre.
+    {
+      name: nombreAleatorio(82),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_ninez",
+      ideology: { economic: -30, social: 40, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(83),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_adultosmayores",
+      ideology: { economic: -25, social: 35, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 15 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(84),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "desarrollo_mujeres",
+      ideology: { economic: -35, social: 45, authority: -15 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 75000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    // F4.12 — Directores del Ministerio de Justicia (Capa B, mismo patron
+    // que los 5 anteriores). Especialidades calcadas de las 3 categorias de
+    // JusticeCaseloadState (F3.5). Agregados AL FINAL (indices 39-41).
+    {
+      name: nombreAleatorio(85),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_corrupcion",
+      ideology: { economic: 0, social: 20, authority: 10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(86),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_penal",
+      ideology: { economic: 10, social: -10, authority: 20 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(87),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "justicia_civil",
+      ideology: { economic: -5, social: 15, authority: -5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 20 + Math.round(Math.random() * 25),
+      wealth: 50000 + Math.floor(Math.random() * 80000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 50 + Math.floor(Math.random() * 30),
+    },
+    // F4.14 — Directores del Ministerio de Agricultura (Capa B). EXCEPCION
+    // deliberada al patron de 3 directores: solo 2, especialidades calcadas
+    // de las 2 categorias de AgricultureSectorState (F3.6, unico catalogo
+    // de Fase 3 con 2 sectores, no 3). Agregados AL FINAL (indices 42-43).
+    {
+      name: nombreAleatorio(88),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "agricultura_pequenoproductor",
+      ideology: { economic: -20, social: 10, authority: -10 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 15 + Math.round(Math.random() * 25),
+      wealth: 45000 + Math.floor(Math.random() * 70000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 50 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
+    {
+      name: nombreAleatorio(89),
+      role: "MINISTRY_DIRECTOR",
+      specialty: "agricultura_agroindustria",
+      ideology: { economic: 25, social: -10, authority: 5 },
+      loyalty: 50 + Math.round(Math.random() * 20),
+      ambition: 25 + Math.round(Math.random() * 25),
+      wealth: 55000 + Math.floor(Math.random() * 85000),
+      corruption: Math.min(100, Math.max(1, Math.round(5 * mult))),
+      skill: 55 + Math.floor(Math.random() * 25),
+      reputation: 45 + Math.floor(Math.random() * 30),
+    },
   ];
 }
 
@@ -329,20 +632,35 @@ function distributePercent(weights: number[], totalPercent: number): number[] {
 }
 
 /**
- * Los 8 ministerios iniciales. Los pesos base suman 100; `totalPercent` es la
+ * Los 14 ministerios iniciales (8 originales + Infraestructura + 5 de la segunda ola). Los pesos base suman 100; `totalPercent` es la
  * suma de los presupuestos iniciales (por defecto 100). Las partidas nuevas
  * usan initialMinistryBudgetTotal() para dejar lugar a los gastos fijos.
  */
+/** Peso base del Ministerio de Infraestructura en el reparto inicial (de 100). */
+const INFRASTRUCTURE_BUDGET_WEIGHT = 5;
+
 export function generateMinistries(totalPercent = 100): MinistryData[] {
+  // Los 8 ministerios originales conservan sus proporciones (14/16/18/10/12/8/10/12) pero ceden lugar a los 6 de la
+  // segunda ola: Infraestructura (5) y los 5 de PHASE2_MINISTRY_BUDGET. Así el equilibrio fiscal y las calibraciones
+  // de los 8 originales no se mueven más que por el tamaño del recorte.
+  const phase2Weight = Object.values(BALANCE.PHASE2_MINISTRY_BUDGET).reduce((a, b) => a + b, 0);
+  const originalShare = (100 - INFRASTRUCTURE_BUDGET_WEIGHT - phase2Weight) / 100;
   const base: Array<Omit<MinistryData, "budgetPercent"> & { weight: number }> = [
-    { key: "HEALTH", weight: 14, subDecisions: { vacunacion: true, saludMental: false } },
-    { key: "EDUCATION", weight: 16, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
-    { key: "ECONOMY", weight: 18, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50, iva: 16, impuestoRenta: 25, impuestoSociedades: 25, emisionMonetaria: 0, aranceles: 10, intervencionCambiaria: 0, arancelesExportacion: 0, incentivosInversion: 0 } },
-    { key: "DEFENSE", weight: 10, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
-    { key: "SECURITY", weight: 12, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
-    { key: "JUSTICE", weight: 8, subDecisions: { juecesContratados: 200, prioridadCorrupcion: 60, durezaPenal: 50 } },
-    { key: "AGRICULTURE", weight: 10, subDecisions: { subsidioPequenoProductor: 70, infraestructuraRural: 40 } },
-    { key: "SOCIAL_DEVELOPMENT", weight: 12, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
+    { key: "HEALTH", weight: 14 * originalShare, subDecisions: { vacunacion: true, saludMental: false } },
+    { key: "EDUCATION", weight: 16 * originalShare, subDecisions: { primaria: 40, secundaria: 35, superior: 25, enfoqueSTEM: 60, becas: true } },
+    { key: "ECONOMY", weight: 18 * originalShare, subDecisions: { tasaInteres: 4.5, salarioMinimo: 350, politicaIndustrial: 50, iva: 16, impuestoRenta: 25, impuestoSociedades: 25, emisionMonetaria: 0, aranceles: 10, intervencionCambiaria: 0, arancelesExportacion: 0, incentivosInversion: 0 } },
+    { key: "DEFENSE", weight: 10 * originalShare, subDecisions: { tropasActivas: 50000, gastoEquipamiento: 40, servicioMilitar: false } },
+    { key: "SECURITY", weight: 12 * originalShare, subDecisions: { patrullajeUrbano: 60, politicaDrogas: 50, inversionCarceles: 30 } },
+    { key: "JUSTICE", weight: 8 * originalShare, subDecisions: { juecesContratados: 200, prioridadCorrupcion: 60, durezaPenal: 50 } },
+    { key: "AGRICULTURE", weight: 10 * originalShare, subDecisions: { subsidioPequenoProductor: 70, infraestructuraRural: 40 } },
+    { key: "SOCIAL_DEVELOPMENT", weight: 12 * originalShare, subDecisions: { focalizacion: 60, prioridadNinos: 40, prioridadAdultosMayores: 35, prioridadMujeres: 25 } },
+    // Ministerios de la Fase 2 (F5.1/F5.3): pesos bajos a propósito (expanden opciones, no reemplazan gasto)
+    { key: "INFRASTRUCTURE", weight: INFRASTRUCTURE_BUDGET_WEIGHT, subDecisions: { inversionMantenimiento: 40, priorizacionUrbanoRural: 50 } },
+    { key: "FOREIGN_AFFAIRS", weight: BALANCE.PHASE2_MINISTRY_BUDGET.FOREIGN_AFFAIRS, subDecisions: { prioridadDiplomatica: 50, presupuestoEmbajadas: 40 } },
+    { key: "ENVIRONMENT", weight: BALANCE.PHASE2_MINISTRY_BUDGET.ENVIRONMENT, subDecisions: { regulacionAmbiental: 40, inversionEnergiasLimpias: 30 } },
+    { key: "LABOR", weight: BALANCE.PHASE2_MINISTRY_BUDGET.LABOR, subDecisions: { regulacionLaboral: 50, inversionCapacitacion: 40 } },
+    { key: "CULTURE", weight: BALANCE.PHASE2_MINISTRY_BUDGET.CULTURE, subDecisions: { inversionCultural: 30, preservacionPatrimonio: 40 } },
+    { key: "SCIENCE_TECH", weight: BALANCE.PHASE2_MINISTRY_BUDGET.SCIENCE_TECH, subDecisions: { inversionInvestigacion: 40, vinculacionUniversidades: 40, enfoqueAplicado: 50 } },
   ];
   const percents = distributePercent(base.map((m) => m.weight), totalPercent);
   return base.map((m, i) => ({ key: m.key, budgetPercent: percents[i], subDecisions: m.subDecisions }));
@@ -368,10 +686,13 @@ export function initialMinistryBudgetTotal(population: number, activeOfficials: 
  * de cada ministerio (ej: Salud-3 producira medical_professionals).
  */
 export function generateMinistryResources(): Record<string, { produced: Record<string, number>; consumed: Record<string, number> }> {
-  // TODO Salud-3: HEALTH produce medical_professionals
-  // TODO Educacion-3: EDUCATION produce teachers, engineers
-  // TODO Defensa-3: DEFENSE consume soldiers, produce infrastructure_capacity
-  // Economía produce industrial_output y Salud/Defensa/Agricultura lo consumen: flujo calculado en engine/industry.ts (no usa stocks)
+  // Salud-3 (HEALTH/EDUCATION → medical_professionals), F3.1 (EDUCATION →
+  // teachers/engineers) y F3.2 (ECONOMY → industrial_output) ya no
+  // necesitan entrada aqui — declaran productionMode/consumptionMode
+  // "computed" directo en MINISTRY_RESOURCE_PROFILES (resource-balance.ts),
+  // F3.4 (DEFENSE → soldiers/infrastructure_capacity) tampoco: mismo
+  // patron "computed" directo. sin pasar por el fallback de valores fijos
+  // que lee esta funcion.
   return {};
 }
 
@@ -648,6 +969,316 @@ export function generateSocialClasses(cfg: PresetConfig): SocialClassData[] {
   ];
 }
 
+// ─── Catálogo de niveles educativos (F3.1) ─────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateEducationLevels (education.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface EducationLevelSeed {
+  level: "PRIMARY" | "SECONDARY" | "TERTIARY";
+  enrollmentRate: number;
+  dropoutRate: number;
+  completionRate: number;
+  qualityIndex: number;
+}
+
+export function generateEducationLevels(cfg: PresetConfig): EducationLevelSeed[] {
+  // Paises con mas pobreza arrancan con peor educacion en los 3 niveles,
+  // y la brecha entre primaria y superior es mayor cuanto peor el preset
+  // (superior es lo primero que se resiente cuando el estado esta debil).
+  const povertyPenalty = cfg.povertyRate * 0.4;
+
+  const seed = (base: number, gap: number): EducationLevelSeed => {
+    const quality = Math.max(15, base - povertyPenalty - gap);
+    const enrollment = Math.max(20, 85 - povertyPenalty - gap * 1.5);
+    const dropout = Math.min(50, 8 + povertyPenalty * 0.5 + gap * 0.8);
+    return {
+      level: "PRIMARY", // sobreescrito por el caller
+      enrollmentRate: Math.round(enrollment),
+      dropoutRate: Math.round(dropout),
+      completionRate: Math.round(enrollment * (1 - dropout / 100)),
+      qualityIndex: Math.round(quality),
+    };
+  };
+
+  return [
+    { ...seed(60, 0), level: "PRIMARY" },
+    { ...seed(55, 5), level: "SECONDARY" },
+    { ...seed(50, 12), level: "TERTIARY" },
+  ];
+}
+
+// ─── Catálogo del mercado laboral (núcleo común de Trabajo, sept 2026) ──────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateLaborSegments (labor.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface LaborSegmentSeed {
+  segment: "FORMAL" | "INFORMAL";
+  share: number;
+  protectionCoverage: number;
+  productivity: number;
+}
+
+export function generateLaborSegments(cfg: PresetConfig): LaborSegmentSeed[] {
+  // Paises con mas pobreza arrancan con mas informalidad (menos share
+  // FORMAL) y menor proteccion/productividad en ambos segmentos.
+  const povertyPenalty = cfg.povertyRate * 0.3;
+  const formalShare = Math.max(20, Math.round(65 - povertyPenalty));
+
+  return [
+    {
+      segment: "FORMAL",
+      share: formalShare,
+      protectionCoverage: Math.max(15, Math.round(60 - povertyPenalty * 0.6)),
+      productivity: Math.max(20, Math.round(55 - povertyPenalty * 0.4)),
+    },
+    {
+      segment: "INFORMAL",
+      share: 100 - formalShare,
+      protectionCoverage: Math.max(5, Math.round(15 - povertyPenalty * 0.2)),
+      productivity: Math.max(15, Math.round(35 - povertyPenalty * 0.3)),
+    },
+  ];
+}
+
+// ─── Catálogo de investigación (núcleo común de Ciencia y Tecnología, sept 2026) ─
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateScienceFields (science-tech.ts) segun las sub-decisiones reales del
+// ministerio, asi que estos valores solo importan como punto de partida
+// antes de que se juegue el primer mes.
+
+export interface ScienceFieldSeed {
+  field: "BASIC" | "APPLIED";
+  outputIndex: number;
+  commercializationRate: number;
+}
+
+export function generateScienceFields(): ScienceFieldSeed[] {
+  return [
+    { field: "BASIC", outputIndex: 40, commercializationRate: 8 },
+    { field: "APPLIED", outputIndex: 40, commercializationRate: 20 },
+  ];
+}
+
+// ─── Catálogo de sectores económicos (F3.2) ────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateEconomicSectors (economic-sectors.ts) segun politicaIndustrial y la
+// eficiencia real del ministerio.
+
+export interface EconomicSectorSeed {
+  sector: "PRIMARY" | "INDUSTRIAL" | "SERVICES";
+  productivity: number;
+  outputShare: number;
+}
+
+export function generateEconomicSectors(cfg: PresetConfig): EconomicSectorSeed[] {
+  // Paises con mas desempleo/pobreza arrancan con menor productividad,
+  // mas marcada en INDUSTRIAL/SERVICES (sectores de economia desarrollada)
+  // que en PRIMARY (subsistencia, mas resistente a la crisis).
+  const developmentPenalty = cfg.unemploymentRate * 0.8 + cfg.povertyRate * 0.3;
+
+  return [
+    { sector: "PRIMARY", productivity: Math.max(20, Math.round(55 - developmentPenalty * 0.3)), outputShare: 40 },
+    { sector: "INDUSTRIAL", productivity: Math.max(15, Math.round(50 - developmentPenalty * 0.6)), outputShare: 35 },
+    { sector: "SERVICES", productivity: Math.max(15, Math.round(45 - developmentPenalty * 0.7)), outputShare: 25 },
+  ];
+}
+
+// ─── Catálogo de categorías de crimen (F3.3) ───────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateSecurityCategories (security.ts) segun patrullajeUrbano/politicaDrogas
+// y la eficiencia real del ministerio.
+
+export interface SecurityCategorySeed {
+  category: "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING";
+  incidenceRate: number;
+  clearanceRate: number;
+}
+
+export function generateSecurityCategories(cfg: PresetConfig): SecurityCategorySeed[] {
+  // Paises con mas pobreza/desempleo arrancan con mas incidencia, mas
+  // marcada en PROPERTY (crimen ligado a necesidad economica) que en
+  // VIOLENT o DRUG_TRAFFICKING.
+  const socialPenalty = cfg.povertyRate * 0.3 + cfg.unemploymentRate * 0.3;
+
+  return [
+    { category: "VIOLENT", incidenceRate: Math.min(80, Math.round(28 + socialPenalty * 0.4)), clearanceRate: 40 },
+    { category: "PROPERTY", incidenceRate: Math.min(80, Math.round(30 + socialPenalty * 0.7)), clearanceRate: 35 },
+    { category: "DRUG_TRAFFICKING", incidenceRate: Math.min(80, Math.round(24 + socialPenalty * 0.3)), clearanceRate: 30 },
+  ];
+}
+
+// ─── Catálogo de ramas militares (F3.4) ─────────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateDefenseBranches (defense.ts) segun gastoEquipamiento/tropasActivas y
+// la subordinacion militar/corrupcion real del ministerio.
+
+export interface DefenseBranchSeed {
+  branch: "ARMY" | "NAVY" | "AIR_FORCE";
+  readiness: number;
+  loyalty: number;
+}
+
+export function generateDefenseBranches(cfg: PresetConfig): DefenseBranchSeed[] {
+  // Regimenes con baja subordinacion militar arrancan con lealtad mas baja
+  // (mas cerca del umbral de riesgo de golpe), especialmente en ARMY (la
+  // rama históricamente mas golpista en la literatura comparada).
+  const loyaltyPenalty = Math.max(0, 60 - cfg.regimeMetrics.militarySubordination) * 0.3;
+
+  return [
+    { branch: "ARMY", readiness: 45, loyalty: Math.max(15, Math.round(55 - loyaltyPenalty * 1.2)) },
+    { branch: "NAVY", readiness: 40, loyalty: Math.max(20, Math.round(55 - loyaltyPenalty * 0.8)) },
+    { branch: "AIR_FORCE", readiness: 40, loyalty: Math.max(20, Math.round(55 - loyaltyPenalty * 0.8)) },
+  ];
+}
+
+// ─── Catálogo de tipos de caso judicial (F3.5) ──────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateJusticeCaseloads (justice-caseload.ts), que ademas lee el caseload
+// real de state.judicialCases (0 al arrancar la partida).
+
+export interface JusticeCaseloadSeed {
+  caseType: "CORRUPTION" | "CRIMINAL" | "CIVIL";
+  backlogRate: number;
+  convictionRate: number;
+}
+
+export function generateJusticeCaseloads(cfg: PresetConfig): JusticeCaseloadSeed[] {
+  // Regimenes con corrupcion inicial alta arrancan con mas mora y menos
+  // condenas en CORRUPTION especificamente (captura judicial incipiente).
+  const corruptionPenalty = cfg.initialCorruption * 0.3;
+
+  return [
+    { caseType: "CORRUPTION", backlogRate: Math.min(80, Math.round(35 + corruptionPenalty * 0.5)), convictionRate: Math.max(15, Math.round(40 - corruptionPenalty * 0.4)) },
+    { caseType: "CRIMINAL", backlogRate: 40, convictionRate: 40 },
+    { caseType: "CIVIL", backlogRate: 35, convictionRate: 45 },
+  ];
+}
+
+// ─── Catálogo de sectores agrícolas (F3.6) ──────────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateAgricultureSectors (agriculture.ts) segun subsidioPequenoProductor/
+// infraestructuraRural y la eficiencia real del ministerio.
+
+export interface AgricultureSectorSeed {
+  sector: "SMALLHOLDER" | "AGROINDUSTRY";
+  yield: number;
+  landShare: number;
+}
+
+export function generateAgricultureSectors(cfg: PresetConfig): AgricultureSectorSeed[] {
+  // Paises con mas pobreza rural (proxy: povertyRate general) arrancan con
+  // menor rendimiento en ambos sectores, algo mas marcado en AGROINDUSTRY
+  // (mas sensible a la falta de credito/insumos industriales).
+  const developmentPenalty = cfg.povertyRate * 0.25;
+
+  return [
+    { sector: "SMALLHOLDER", yield: Math.max(15, Math.round(40 - developmentPenalty * 0.4)), landShare: 50 },
+    { sector: "AGROINDUSTRY", yield: Math.max(15, Math.round(40 - developmentPenalty * 0.6)), landShare: 50 },
+  ];
+}
+
+// ─── Catálogo de cobertura de programas sociales (F3.7) ─────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateSocialProgramCoverages (social-development.ts) segun focalizacion/
+// prioridad demografica y la eficiencia real del ministerio.
+
+export interface SocialProgramCoverageSeed {
+  group: "CHILDREN" | "ELDERLY" | "WOMEN";
+  coverageRate: number;
+  effectivenessRate: number;
+}
+
+export function generateSocialProgramCoverages(cfg: PresetConfig): SocialProgramCoverageSeed[] {
+  // Paises con mas pobreza arrancan con menor cobertura en los 3 grupos —
+  // el estado tiene menos capacidad de llegar a quienes mas lo necesitan.
+  const povertyPenalty = cfg.povertyRate * 0.25;
+
+  return [
+    { group: "CHILDREN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+    { group: "ELDERLY", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+    { group: "WOMEN", coverageRate: Math.max(10, Math.round(30 - povertyPenalty * 0.4)), effectivenessRate: 35 },
+  ];
+}
+
+// ─── Catálogo de tipos de infraestructura (F5.1) ────────────────────────────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updateInfrastructures (infrastructure.ts) segun inversionMantenimiento/
+// priorizacionUrbanoRural y la eficiencia real del ministerio.
+
+export interface InfrastructureSeed {
+  type: "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING";
+  coveragePercent: number;
+  maintenanceCost: number;
+  condition: number;
+}
+
+export function generateInfrastructures(cfg: PresetConfig): InfrastructureSeed[] {
+  // Paises con mas pobreza arrancan con menor cobertura en los 6 tipos,
+  // algo mas marcado en los tipos de mayor costo de despliegue (RAIL, INTERNET).
+  const developmentPenalty = cfg.povertyRate * 0.3;
+
+  const base = (typePenaltyFactor: number): number => Math.max(15, Math.round(45 - developmentPenalty * typePenaltyFactor));
+
+  return [
+    { type: "ENERGY", coveragePercent: base(0.5), maintenanceCost: 2_000_000, condition: 40 },
+    { type: "WATER", coveragePercent: base(0.6), maintenanceCost: 1_500_000, condition: 40 },
+    { type: "ROADS", coveragePercent: base(0.4), maintenanceCost: 1_800_000, condition: 40 },
+    { type: "RAIL", coveragePercent: base(0.9), maintenanceCost: 2_500_000, condition: 35 },
+    { type: "INTERNET", coveragePercent: base(0.8), maintenanceCost: 1_000_000, condition: 45 },
+    { type: "HOUSING", coveragePercent: base(0.7), maintenanceCost: 1_200_000, condition: 40 },
+  ];
+}
+
+// ─── Catálogo de países vecinos (F5.2) ──────────────────────────────────────
+// Semilla inicial simple: el motor recalcula relationStatus desde el primer
+// turno via updateCountries (geopolitics.ts) según el régimen político.
+
+export interface CountrySeed {
+  name: string;
+  relationStatus: "ALLY" | "NEUTRAL" | "HOSTILE";
+  militaryPower: number;
+  economicPower: number;
+  isNeighbor: boolean;
+}
+
+const NEIGHBOR_COUNTRY_NAMES = ["Valdoria", "Nortelia", "Kastran", "Aurelia del Sur", "Federación de Bresk"];
+
+export function generateCountries(): CountrySeed[] {
+  return NEIGHBOR_COUNTRY_NAMES.map((name, i) => ({
+    name,
+    relationStatus: "NEUTRAL",
+    militaryPower: 40 + i * 8,
+    economicPower: 45 + i * 7,
+    isNeighbor: true,
+  }));
+}
+
+// ─── Catálogo de tramos etarios — demografía detallada (PHASE2.md §6) ───────
+// Semilla inicial simple: el motor recalcula todo desde el primer turno via
+// updatePopulationSegments (demographics.ts). Paises mas pobres arrancan con
+// piramide mas joven (mas CHILDREN, menos ELDERLY) — patron demografico real.
+
+export interface PopulationSegmentSeed {
+  ageGroup: "CHILDREN" | "WORKING_AGE" | "ELDERLY";
+  populationPercent: number;
+  birthRate: number;
+  deathRate: number;
+}
+
+export function generatePopulationSegments(cfg: PresetConfig): PopulationSegmentSeed[] {
+  const youthBias = Math.min(10, cfg.povertyRate * 0.15);
+
+  return [
+    { ageGroup: "CHILDREN", populationPercent: Math.round(25 + youthBias), birthRate: 15, deathRate: 8 },
+    { ageGroup: "WORKING_AGE", populationPercent: Math.round(60 - youthBias * 0.6), birthRate: 15, deathRate: 4 },
+    { ageGroup: "ELDERLY", populationPercent: Math.round(15 - youthBias * 0.4), birthRate: 15, deathRate: 45 },
+  ];
+}
+
 export interface MediaData {
   name: string;
   type: string;
@@ -690,6 +1321,173 @@ export function generateMedia(): MediaData[] {
       reach: 45, credibility: 55, governmentAffinity: -40,
     },
   ];
+}
+
+// ─── Catálogo de enfermedades (Salud-3A Capa C) ────────────────────────────
+// Fuente única usada tanto al crear una partida nueva (seed-game.ts) como al
+// hacer backfill de partidas existentes (lib/seed-integrity.ts). Antes vivía
+// duplicada verbatim en 3 archivos — ver KNOWN_ISSUES.md #2.
+
+export interface DiseaseSeed {
+  name: string;
+  category: string;
+  contagionRate: number;
+  mortalityRate: number;
+  prevalenceBase: number;
+  hasVaccine: boolean;
+  preventionSensitivity: number;
+  monthlyCostPerPatient: number;
+  classAffinity: Record<string, number>;
+}
+
+export const DISEASE_CATALOG: DiseaseSeed[] = [
+  { name: "Gripe estacional", category: "TRANSMISSIBLE", contagionRate: 0.15, mortalityRate: 0.001, prevalenceBase: 10, hasVaccine: true, preventionSensitivity: 0.8, monthlyCostPerPatient: 200, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "Dengue", category: "TRANSMISSIBLE", contagionRate: 0.08, mortalityRate: 0.005, prevalenceBase: 5, hasVaccine: false, preventionSensitivity: 0.6, monthlyCostPerPatient: 500, classAffinity: { EXTREME_POVERTY: 1.5, POVERTY: 1.3, MIDDLE: 0.7, ELITE: 0.5 } },
+  { name: "Tuberculosis", category: "TRANSMISSIBLE", contagionRate: 0.03, mortalityRate: 0.02, prevalenceBase: 3, hasVaccine: true, preventionSensitivity: 0.5, monthlyCostPerPatient: 1200, classAffinity: { EXTREME_POVERTY: 2.0, POVERTY: 1.5, MIDDLE: 0.5, ELITE: 0.2 } },
+  { name: "VIH", category: "TRANSMISSIBLE", contagionRate: 0.01, mortalityRate: 0.05, prevalenceBase: 2, hasVaccine: false, preventionSensitivity: 0.7, monthlyCostPerPatient: 3000, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "COVID-X", category: "TRANSMISSIBLE", contagionRate: 0.20, mortalityRate: 0.015, prevalenceBase: 1, hasVaccine: true, preventionSensitivity: 0.9, monthlyCostPerPatient: 1500, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.2 } },
+  { name: "Parasitos", category: "TRANSMISSIBLE", contagionRate: 0.06, mortalityRate: 0.002, prevalenceBase: 8, hasVaccine: false, preventionSensitivity: 0.4, monthlyCostPerPatient: 300, classAffinity: { EXTREME_POVERTY: 2.5, POVERTY: 1.8, MIDDLE: 0.5, ELITE: 0.1 } },
+  { name: "Neumonia", category: "TRANSMISSIBLE", contagionRate: 0.04, mortalityRate: 0.03, prevalenceBase: 4, hasVaccine: true, preventionSensitivity: 0.6, monthlyCostPerPatient: 2000, classAffinity: { EXTREME_POVERTY: 1.3, POVERTY: 1.2, MIDDLE: 0.8, ELITE: 0.7 } },
+  { name: "Diabetes", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.01, prevalenceBase: 8, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 800, classAffinity: { EXTREME_POVERTY: 0.7, POVERTY: 0.8, MIDDLE: 1.3, ELITE: 1.2 } },
+  { name: "Hipertension", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.008, prevalenceBase: 14, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 600, classAffinity: { EXTREME_POVERTY: 0.6, POVERTY: 0.8, MIDDLE: 1.2, ELITE: 1.3 } },
+  { name: "Cancer", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.04, prevalenceBase: 2.5, hasVaccine: false, preventionSensitivity: 0.3, monthlyCostPerPatient: 5000, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.0, ELITE: 1.1 } },
+  { name: "EPOC", category: "CHRONIC", contagionRate: 0, mortalityRate: 0.02, prevalenceBase: 4, hasVaccine: false, preventionSensitivity: 0.3, monthlyCostPerPatient: 1000, classAffinity: { EXTREME_POVERTY: 1.0, POVERTY: 1.0, MIDDLE: 1.0, ELITE: 1.0 } },
+  { name: "Depresion", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.001, prevalenceBase: 12, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 400, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.3, ELITE: 1.0 } },
+  { name: "Ansiedad", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.001, prevalenceBase: 10, hasVaccine: false, preventionSensitivity: 0.5, monthlyCostPerPatient: 350, classAffinity: { EXTREME_POVERTY: 0.8, POVERTY: 0.9, MIDDLE: 1.3, ELITE: 1.0 } },
+  { name: "Adicciones", category: "MENTAL_HEALTH", contagionRate: 0, mortalityRate: 0.005, prevalenceBase: 5, hasVaccine: false, preventionSensitivity: 0.4, monthlyCostPerPatient: 900, classAffinity: { EXTREME_POVERTY: 1.4, POVERTY: 1.3, MIDDLE: 0.8, ELITE: 0.7 } },
+];
+
+// ─── Comercio exterior inicial (Salud-3B-i) ────────────────────────────────
+// Fuente única usada tanto al crear una partida nueva como al hacer backfill
+// de partidas existentes. Antes vivía duplicada verbatim en 3 archivos.
+
+export interface TradeGoodSeed {
+  key: string;
+  category: string;
+  name: string;
+  description: string;
+  baseCostPerUnit: number;
+  unitDescription: string;
+  demandPerCapita: number;
+}
+
+export interface TradeFlowSeed {
+  goodKey: string;
+  direction: "IMPORT" | "EXPORT";
+  monthlyVolume: number;
+  targetVolume: number;
+  unitCost: number;
+  monthlyCost: number;
+}
+
+/** Demanda base por habitante usada para dimensionar los flujos iniciales. */
+export const TRADE_DEMAND_PER_CAPITA = 0.00001;
+
+/**
+ * Genera el catálogo de bienes comerciables y sus flujos de importación
+ * iniciales (mix 70% genéricos / 30% marca), dimensionados por población.
+ * Función pura — usada tanto por seed-game.ts (partida nueva) como por
+ * lib/seed-integrity.ts (backfill de partidas existentes).
+ */
+/** Demanda per capita de granos basicos: 1 unidad = racion mensual para 500 personas (F3.6). */
+export const FOOD_STAPLE_DEMAND_PER_CAPITA = 0.002;
+
+export function generateTradeGoodsAndFlows(population: number): {
+  goods: TradeGoodSeed[];
+  flows: TradeFlowSeed[];
+} {
+  const demandBase = Math.ceil(population * TRADE_DEMAND_PER_CAPITA);
+  const genericVolume = Math.ceil(demandBase * 0.7);
+  const brandVolume = Math.ceil(demandBase * 0.3);
+  // F3.6: cobertura inicial 60% via importacion — el resto lo cubre la
+  // produccion domestica de AgricultureSector (ver calculateFoodImportCoverage).
+  const foodStapleDemand = Math.ceil(population * FOOD_STAPLE_DEMAND_PER_CAPITA);
+  const foodStapleVolume = Math.ceil(foodStapleDemand * 0.6);
+
+  const goods: TradeGoodSeed[] = [
+    {
+      key: "medicamentos_genericos",
+      category: "MEDICAMENTS_GENERIC",
+      name: "Medicamentos genéricos",
+      description: "Medicamentos esenciales de bajo costo para cobertura basica",
+      baseCostPerUnit: 50,
+      unitDescription: "Tratamiento mensual para 100 personas",
+      demandPerCapita: TRADE_DEMAND_PER_CAPITA,
+    },
+    {
+      key: "medicamentos_marca",
+      category: "MEDICAMENTS_BRAND",
+      name: "Medicamentos de marca",
+      description: "Farmacos de patente con mayor efectividad y menor mortalidad",
+      baseCostPerUnit: 200,
+      unitDescription: "Tratamiento mensual para 100 personas",
+      demandPerCapita: TRADE_DEMAND_PER_CAPITA,
+    },
+    {
+      key: "granos_basicos",
+      category: "AGRICULTURAL_STAPLE",
+      name: "Granos básicos",
+      description: "Cereales y granos esenciales para complementar la producción agrícola nacional",
+      baseCostPerUnit: 30,
+      unitDescription: "Ración mensual para 500 personas",
+      demandPerCapita: FOOD_STAPLE_DEMAND_PER_CAPITA,
+    },
+    // F4.3 (Fase 4, Economía — comercio exterior): primer bien de EXPORT del
+    // juego. demandPerCapita no aplica (no hay "demanda" de exportar, el
+    // volumen sale del excedente de industrial_output — ver
+    // calculateExportableIndustrialSurplus en economic-sectors.ts) — se deja
+    // en 0 para no confundir con los bienes de IMPORT.
+    {
+      key: "manufacturas_industriales",
+      category: "INDUSTRIAL_MANUFACTURED",
+      name: "Manufacturas industriales",
+      description: "Excedente de producción industrial vendido a mercados externos",
+      baseCostPerUnit: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+      unitDescription: "Lote de manufacturas industriales",
+      demandPerCapita: 0,
+    },
+  ];
+
+  const flows: TradeFlowSeed[] = [
+    {
+      goodKey: "medicamentos_genericos",
+      direction: "IMPORT",
+      monthlyVolume: genericVolume,
+      targetVolume: genericVolume,
+      unitCost: 50,
+      monthlyCost: genericVolume * 50,
+    },
+    {
+      goodKey: "medicamentos_marca",
+      direction: "IMPORT",
+      monthlyVolume: brandVolume,
+      targetVolume: brandVolume,
+      unitCost: 200,
+      monthlyCost: brandVolume * 200,
+    },
+    {
+      goodKey: "granos_basicos",
+      direction: "IMPORT",
+      monthlyVolume: foodStapleVolume,
+      targetVolume: foodStapleVolume,
+      unitCost: 30,
+      monthlyCost: foodStapleVolume * 30,
+    },
+    // F4.3: flujo de EXPORT — volumen/costo en 0 al sembrar, processTradeFlows
+    // los recalcula cada turno desde el excedente real de industrial_output
+    // (que arranca en 0 hasta que Economía acumule stock). targetVolume no se
+    // usa para EXPORT (es automático, sin sub-decisión de jugador).
+    {
+      goodKey: "manufacturas_industriales",
+      direction: "EXPORT",
+      monthlyVolume: 0,
+      targetVolume: 0,
+      unitCost: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+      monthlyCost: 0,
+    },
+  ];
+
+  return { goods, flows };
 }
 
 export const LAW_CATALOG = [

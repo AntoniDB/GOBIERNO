@@ -19,6 +19,12 @@ const MINISTRY_NAMES: Record<string, string> = {
   JUSTICE: "Justicia",
   AGRICULTURE: "Agricultura",
   SOCIAL_DEVELOPMENT: "Desarrollo Social",
+  INFRASTRUCTURE: "Infraestructura",
+  FOREIGN_AFFAIRS: "Relaciones Exteriores",
+  ENVIRONMENT: "Medio Ambiente",
+  LABOR: "Trabajo",
+  CULTURE: "Cultura",
+  SCIENCE_TECH: "Ciencia y Tecnología",
 };
 
 const MINISTRY_SEGMENT_COLORS: Record<string, string> = {
@@ -30,6 +36,12 @@ const MINISTRY_SEGMENT_COLORS: Record<string, string> = {
   JUSTICE: "bg-purple-500",
   AGRICULTURE: "bg-lime-500",
   SOCIAL_DEVELOPMENT: "bg-pink-500",
+  INFRASTRUCTURE: "bg-cyan-500",
+  FOREIGN_AFFAIRS: "bg-indigo-500",
+  ENVIRONMENT: "bg-green-600",
+  LABOR: "bg-orange-500",
+  CULTURE: "bg-fuchsia-500",
+  SCIENCE_TECH: "bg-teal-500",
 };
 
 interface BudgetSliderProps {

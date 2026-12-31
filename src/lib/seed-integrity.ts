@@ -17,8 +17,24 @@ import { initialEconomy } from "./initial-economy";
 import { costScaleFactor } from "./engine/cost-scale";
 import { diseaseTargetPrevalence, migratedDiseasePrevalence } from "./engine/diseases";
 import { isDiseaseCovered } from "./engine/programs";
-import { generateRegions, scaleHealthCoverage } from "./game-factory";
-import type { PresetKey, RegionData } from "./game-factory";
+import {
+  generateRegions,
+  scaleHealthCoverage,
+  getPresetConfig,
+  generateEducationLevels,
+  generateLaborSegments,
+  generateScienceFields,
+  generateEconomicSectors,
+  generateSecurityCategories,
+  generateDefenseBranches,
+  generateJusticeCaseloads,
+  generateAgricultureSectors,
+  generateSocialProgramCoverages,
+  generateInfrastructures,
+  generateCountries,
+  generatePopulationSegments,
+} from "./game-factory";
+import type { PresetKey, Difficulty, RegionData } from "./game-factory";
 import { BALANCE } from "./balance";
 import { getTransactionOptions } from "./db-config";
 
@@ -37,6 +53,20 @@ export interface SeedCounts {
   tradeGoods: number;
   tradeFlows: number;
   seedVersion: number;
+  // Catálogos de la profundización de los ministerios (F3.x/F4/F5): una partida creada antes de que
+  // existieran no tiene filas, y el motor cae a la fórmula agregada hasta que se siembran.
+  educationLevels: number;
+  laborSegments: number;
+  scienceFields: number;
+  economicSectors: number;
+  securityCategories: number;
+  defenseBranches: number;
+  justiceCaseloads: number;
+  agricultureSectors: number;
+  socialProgramCoverages: number;
+  infrastructures: number;
+  countries: number;
+  populationSegments: number;
 }
 
 export interface SeedStep {
@@ -128,18 +158,17 @@ const tradeStep: SeedStep = {
     if (goodsWithoutFlow.length === 0) return;
 
     const population = await currentPopulation(tx, gameId);
-    const shareByKey = new Map(
-      TRADE_GOOD_CATALOG.map((g) => [g.key, g.defaultFlowShare]),
-    );
+    const seedByKey = new Map(TRADE_GOOD_CATALOG.map((g) => [g.key, g]));
     const flows = goodsWithoutFlow.flatMap((good) => {
-      const defaultFlowShare = shareByKey.get(good.key);
-      if (defaultFlowShare === undefined) return [];
+      const seed = seedByKey.get(good.key);
+      if (!seed) return [];
+      const defaultFlowShare = seed.defaultFlowShare;
       const flow = defaultTradeFlowParams(population, { ...good, defaultFlowShare });
       return [
         {
           gameId,
           tradeGoodId: good.id,
-          direction: "IMPORT" as const,
+          direction: (seed.direction ?? "IMPORT") as "IMPORT" | "EXPORT",
           monthlyVolume: flow.volume,
           targetVolume: flow.volume,
           unitCost: flow.unitCost,
@@ -242,12 +271,63 @@ const seedVersionStep: SeedStep = {
   },
 };
 
+/** Preset y dificultad de la partida: los catálogos se siembran con los mismos valores que al crearla. */
+async function presetConfigOf(tx: Tx, gameId: string) {
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { preset: true, difficulty: true } });
+  return getPresetConfig(game.preset as PresetKey, game.difficulty as Difficulty);
+}
+
+type Cfg = Awaited<ReturnType<typeof presetConfigOf>>;
+
+/** Paso que siembra un catálogo si la partida no tiene ninguna fila (idempotente: solo crea si no hay). */
+function catalogStep(
+  name: string,
+  count: (c: SeedCounts) => number,
+  create: (tx: Tx, gameId: string, cfg: Cfg) => Promise<unknown>,
+): SeedStep {
+  return {
+    name,
+    isMissing: (c) => count(c) === 0,
+    async fill(tx, gameId) {
+      await create(tx, gameId, await presetConfigOf(tx, gameId));
+    },
+  };
+}
+
+const CATALOG_STEPS: readonly SeedStep[] = [
+  catalogStep("niveles educativos", (c) => c.educationLevels, (tx, gameId, cfg) =>
+    tx.educationLevel.createMany({ data: generateEducationLevels(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("segmentos laborales", (c) => c.laborSegments, (tx, gameId, cfg) =>
+    tx.laborSegment.createMany({ data: generateLaborSegments(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("campos científicos", (c) => c.scienceFields, (tx, gameId) =>
+    tx.scienceField.createMany({ data: generateScienceFields().map((r) => ({ gameId, ...r })) })),
+  catalogStep("sectores económicos", (c) => c.economicSectors, (tx, gameId, cfg) =>
+    tx.economicSector.createMany({ data: generateEconomicSectors(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("categorías de seguridad", (c) => c.securityCategories, (tx, gameId, cfg) =>
+    tx.securityCategory.createMany({ data: generateSecurityCategories(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("ramas de defensa", (c) => c.defenseBranches, (tx, gameId, cfg) =>
+    tx.defenseBranch.createMany({ data: generateDefenseBranches(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("carga judicial", (c) => c.justiceCaseloads, (tx, gameId, cfg) =>
+    tx.justiceCaseload.createMany({ data: generateJusticeCaseloads(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("sectores agrícolas", (c) => c.agricultureSectors, (tx, gameId, cfg) =>
+    tx.agricultureSector.createMany({ data: generateAgricultureSectors(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("cobertura de programas sociales", (c) => c.socialProgramCoverages, (tx, gameId, cfg) =>
+    tx.socialProgramCoverage.createMany({ data: generateSocialProgramCoverages(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("infraestructuras", (c) => c.infrastructures, (tx, gameId, cfg) =>
+    tx.infrastructure.createMany({ data: generateInfrastructures(cfg).map((r) => ({ gameId, ...r })) })),
+  catalogStep("países", (c) => c.countries, (tx, gameId) =>
+    tx.country.createMany({ data: generateCountries().map((r) => ({ gameId, ...r })) })),
+  catalogStep("segmentos de población", (c) => c.populationSegments, (tx, gameId, cfg) =>
+    tx.populationSegment.createMany({ data: generatePopulationSegments(cfg).map((r) => ({ gameId, ...r })) })),
+];
+
 export const SEED_STEPS: readonly SeedStep[] = [
   diseasesStep,
   tradeStep,
   healthNetworkStep,
   diseasePrevalenceStep,
   officialSkillStep,
+  ...CATALOG_STEPS,
   seedVersionStep,
 ];
 
@@ -259,7 +339,14 @@ async function findMissingSteps(
     where: { id: gameId },
     select: {
       seedVersion: true,
-      _count: { select: { diseases: true, tradeGoods: true, tradeFlows: true } },
+      _count: {
+        select: {
+          diseases: true, tradeGoods: true, tradeFlows: true,
+          educationLevels: true, laborSegments: true, scienceFields: true, economicSectors: true,
+          securityCategories: true, defenseBranches: true, justiceCaseloads: true, agricultureSectors: true,
+          socialProgramCoverages: true, infrastructures: true, countries: true, populationSegments: true,
+        },
+      },
     },
   });
   if (!game) return [];

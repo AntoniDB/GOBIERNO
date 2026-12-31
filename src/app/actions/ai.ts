@@ -6,7 +6,8 @@ import { generateNarrative, getEventMaxTokens, getCoverageMaxTokens } from "@/li
 import { buildEventPrompt } from "@/lib/ai/prompts/events";
 import { buildCoveragePrompt } from "@/lib/ai/prompts/media";
 import { isAiAvailable } from "@/lib/ai/config";
-import type { GameState, EventState, MediaState } from "@/lib/engine/types";
+import type { EventState, MediaState } from "@/lib/engine/types";
+import type { AiGameContext } from "@/lib/ai/types";
 
 async function verifyOwnership(gameId: string): Promise<boolean> {
   const session = await auth();
@@ -18,7 +19,12 @@ async function verifyOwnership(gameId: string): Promise<boolean> {
   return game?.userId === session.user.id;
 }
 
-async function loadGameStateForPrompt(gameId: string): Promise<GameState | null> {
+/**
+ * Devuelve `AiGameContext` (no `GameState` completo) — `buildEventPrompt`
+ * solo lee este subconjunto. Ver mismo criterio en `advisor.ts` y
+ * KNOWN_ISSUES.md #7 (auditoría de documentación, sept 2026).
+ */
+async function loadGameStateForPrompt(gameId: string): Promise<AiGameContext | null> {
   const game = await prisma.game.findUnique({
     where: { id: gameId },
     include: {
@@ -80,7 +86,6 @@ async function loadGameStateForPrompt(gameId: string): Promise<GameState | null>
     currentMonth: game.currentMonth,
     treasury: game.treasury,
     population: game.population,
-    seed: game.seed,
     gdp: 0,
     povertyRate: 0,
     unemploymentRate: 0,
@@ -92,7 +97,6 @@ async function loadGameStateForPrompt(gameId: string): Promise<GameState | null>
     ministries,
     officials,
     parties: [],
-    senators: [],
     activeLaws: [],
     judicialCases: [],
     organisms: [],
@@ -108,29 +112,11 @@ async function loadGameStateForPrompt(gameId: string): Promise<GameState | null>
     },
     media: [],
     events: [],
-    consecutiveLowApprovalMonths: 0,
-    lifeExpectancy: 68,
-    longRunningDecisions: [],
-    // Estado de salud/comercio no se usa en los prompts de IA: valores neutros.
-    programs: [],
-    resourceStocks: [],
-    regions: [],
-    diseases: [],
-    diseasePrevalences: [],
-    diseaseMortality: 0,
-    healthEfficiencyStreak: 0,
-    consecutiveSaturationMonths: {},
-    sanctionsMultiplier: 1,
-    tradeGoods: [],
-    tradeFlows: [],
-    tradeBalance: 0,
-    totalImports: 0,
-    totalExports: 0,
   };
 }
 
 function fillIndicatorsFromSnapshot(
-  state: GameState,
+  state: AiGameContext,
   snapshot: {
     povertyRate: number;
     unemploymentRate: number;

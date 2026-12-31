@@ -14,6 +14,7 @@
 import type { GameState, GameOverResult, GameOverConfig, RegimeMetricsState } from "./types";
 import { currentApproval } from "./approval";
 import { calculateGlobalCorruption } from "./corruption";
+import { calculateLoyaltyCoupRiskModifierWithRegions } from "./infrastructure";
 import { BALANCE } from "../balance";
 
 const DEFAULT_CONFIG: GameOverConfig = {
@@ -99,13 +100,23 @@ export function checkGameOverConditions(
 
   const intelEff = intelligenceOrg?.effectiveness ?? 0;
 
+  // F3.4: modificador adicional por lealtad militar deteriorada en alguna
+  // rama individual (ARMY/NAVY/AIR_FORCE) — hace emergente golpe_estado en
+  // vez de depender solo del agregado efficiency×budgetPercent de arriba.
+  // Sin catalogo (partidas previas a F3.4), devuelve 0 — no cambia el
+  // comportamiento existente ni los tests que no siembran defenseBranches.
+  // Fase 4 (Defensa Capa A): suma ademas la dificultad de acceso estatal
+  // regional (territorio mal conectado tensiona el control territorial).
+  const loyaltyModifier = calculateLoyaltyCoupRiskModifierWithRegions(state, state.defenseBranches ?? []);
+
   const coupRisk =
     BALANCE.COUP_BASE_RISK +
     BALANCE.COUP_MILITARY_SUBORDINATION_WEIGHT * (100 - regimeMetrics.militarySubordination) +
     BALANCE.COUP_APPROVAL_WEIGHT * (100 - approval) +
     BALANCE.COUP_CORRUPTION_WEIGHT * corruption -
     BALANCE.COUP_DEFENSE_WEIGHT * defenseImpact -
-    BALANCE.COUP_INTELLIGENCE_WEIGHT * intelEff;
+    BALANCE.COUP_INTELLIGENCE_WEIGHT * intelEff +
+    loyaltyModifier;
 
   const finalCoupRisk = Math.max(0, Math.min(100, coupRisk));
 

@@ -13,7 +13,7 @@ function crearMinisterio(overrides?: Partial<MinistryState>): MinistryState {
     ministerOfficialId: null,
     producedResources: {},
     consumedResources: {},
-    healthBudgetSplit: {},
+    healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
     ...overrides,
   };
 }

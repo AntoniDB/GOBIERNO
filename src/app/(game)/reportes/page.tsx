@@ -18,6 +18,21 @@ const TABS: { key: TabKey; label: string }[] = [
   { key: "regimen",  label: "RÉGIMEN"  },
 ];
 
+/**
+ * A nivel de módulo (no dentro de ReportesPage) porque definir componentes
+ * dentro del render los recrea en cada renderizado
+ * (react-hooks/static-components, KNOWN_ISSUES.md #10, auditoría de
+ * documentación sept 2026). No cierra sobre nada del componente — es un
+ * simple wrapper de `children`.
+ */
+function ChartCard({ children }: { children: React.ReactNode }) {
+  return (
+    <div style={{ background: "#FFFFFF", border: "2.5px solid #0A0A0A", boxShadow: "4px 4px 0 #0A0A0A", padding: 20 }}>
+      {children}
+    </div>
+  );
+}
+
 function getRegimeColor(regimeType: string): string {
   switch (regimeType) {
     case "Democracia plena":         return "#00C87E";
@@ -74,14 +89,6 @@ export default function ReportesPage() {
 
   const latestRegime = snapshots.length > 0 ? snapshots[snapshots.length - 1].regimeType : null;
   const regimeColor  = latestRegime ? getRegimeColor(latestRegime) : "#888";
-
-  function ChartCard({ children }: { children: React.ReactNode }) {
-    return (
-      <div style={{ background: "#FFFFFF", border: "2.5px solid #0A0A0A", boxShadow: "4px 4px 0 #0A0A0A", padding: 20 }}>
-        {children}
-      </div>
-    );
-  }
 
   return (
     <div style={{ maxWidth: 1100, fontFamily: FF }}>

@@ -13,12 +13,14 @@ describe("catálogos de siembra", () => {
     expect(new Set(DISEASE_CATALOG.map((d) => d.name)).size).toBe(14);
   });
 
-  it("los bienes tienen claves únicas y el mix de flujos suma 100%", () => {
+  it("los bienes tienen claves únicas y el mix de importación de medicamentos suma 100%", () => {
     expect(new Set(TRADE_GOOD_CATALOG.map((g) => g.key)).size).toBe(
       TRADE_GOOD_CATALOG.length,
     );
-    const total = TRADE_GOOD_CATALOG.reduce((s, g) => s + g.defaultFlowShare, 0);
-    expect(total).toBeCloseTo(1, 10);
+    const medicamentos = TRADE_GOOD_CATALOG.filter((g) => g.category.startsWith("MEDICAMENTS"));
+    expect(medicamentos.reduce((s, g) => s + g.defaultFlowShare, 0)).toBeCloseTo(1, 10);
+    // el flujo de exportación arranca en 0 (lo fija el excedente industrial cada turno)
+    expect(TRADE_GOOD_CATALOG.filter((g) => g.direction === "EXPORT").every((g) => g.defaultFlowShare === 0)).toBe(true);
   });
 
   it("createDefaultTradeGoods deriva del catálogo", () => {
@@ -56,13 +58,20 @@ describe("defaultTradeFlowParams", () => {
 //  ensureSeedIntegrity (Prisma simulado)
 // ──────────────────────────────────────────────────────────────────────────────
 
+// Catálogos de los ministerios (F3.x/F4/F5): con filas no hay nada que reponer
+const CATALOG_COUNTS = {
+  educationLevels: 3, laborSegments: 2, scienceFields: 2, economicSectors: 3, securityCategories: 3, defenseBranches: 3,
+  justiceCaseloads: 3, agricultureSectors: 2, socialProgramCoverages: 3, infrastructures: 5, countries: 6, populationSegments: 3,
+};
+
 const FULL: SeedCounts = {
+  ...CATALOG_COUNTS,
   diseases: DISEASE_CATALOG.length,
   tradeGoods: TRADE_GOOD_CATALOG.length,
   tradeFlows: TRADE_GOOD_CATALOG.length,
   seedVersion: SEED_VERSION, // las migraciones de datos tienen su propio archivo (seed-migrations.test.ts)
 };
-const EMPTY: SeedCounts = { diseases: 0, tradeGoods: 0, tradeFlows: 0, seedVersion: SEED_VERSION };
+const EMPTY: SeedCounts = { ...CATALOG_COUNTS, diseases: 0, tradeGoods: 0, tradeFlows: 0, seedVersion: SEED_VERSION };
 
 type Rows = Record<string, unknown>[];
 const createManyMock = () =>
@@ -160,7 +169,8 @@ describe("ensureSeedIntegrity", () => {
     expect(flows[0].monthlyVolume).toBe(
       defaultTradeFlowParams(20_000_000, TRADE_GOOD_CATALOG[0]).volume,
     );
-    expect(flows.every((f) => f.direction === "IMPORT")).toBe(true);
+    expect(flows.filter((f) => f.direction === "EXPORT")).toHaveLength(1);
+    expect(flows.filter((f) => f.direction === "IMPORT")).toHaveLength(TRADE_GOOD_CATALOG.length - 1);
   });
 
   it("solo crea las enfermedades que faltan por nombre", async () => {

@@ -4,6 +4,7 @@
 // sin Prisma ni lógica, para poder importarlo desde el motor y los tests.
 
 import type { TradeGoodCategory } from "./engine/types";
+import { BALANCE } from "./balance";
 
 export type DiseaseCategory = "TRANSMISSIBLE" | "CHRONIC" | "MENTAL_HEALTH";
 
@@ -49,9 +50,14 @@ export interface TradeGoodSeed {
   baseCostPerUnit: number;
   unitDescription: string;
   demandPerCapita: number;
-  /** Fracción de la demanda que cubre el flujo de importación inicial (mix por defecto). */
+  /** Fracción de la demanda que cubre el flujo inicial (mix por defecto). */
   defaultFlowShare: number;
+  /** Sentido del flujo inicial; por omisión IMPORT. Los bienes EXPORT parten en volumen 0 (lo fija el excedente industrial cada turno). */
+  direction?: "IMPORT" | "EXPORT";
 }
+
+/** Demanda per cápita de granos básicos: 1 unidad = ración mensual para 500 personas (Agricultura F3.6). */
+export const FOOD_STAPLE_DEMAND_PER_CAPITA = 0.002;
 
 export const TRADE_GOOD_CATALOG: readonly TradeGoodSeed[] = [
   {
@@ -73,5 +79,29 @@ export const TRADE_GOOD_CATALOG: readonly TradeGoodSeed[] = [
     unitDescription: "Tratamiento mensual para 100 personas",
     demandPerCapita: 0.00001,
     defaultFlowShare: 0.3,
+  },
+  {
+    // Agricultura (F3.6): cobertura inicial 60 % por importación; el resto lo cubre la producción doméstica.
+    key: "granos_basicos",
+    category: "AGRICULTURAL_STAPLE",
+    name: "Granos básicos",
+    description: "Cereales y granos esenciales para complementar la producción agrícola nacional",
+    baseCostPerUnit: 30,
+    unitDescription: "Ración mensual para 500 personas",
+    demandPerCapita: FOOD_STAPLE_DEMAND_PER_CAPITA,
+    defaultFlowShare: 0.6,
+  },
+  {
+    // Economía (F4.3): único bien de EXPORT. No hay "demanda" de exportar: el volumen sale del excedente de
+    // industrial_output (ver calculateExportableIndustrialSurplus) y arranca en 0.
+    key: "manufacturas_industriales",
+    category: "INDUSTRIAL_MANUFACTURED",
+    name: "Manufacturas industriales",
+    description: "Excedente de producción industrial vendido a mercados externos",
+    baseCostPerUnit: BALANCE.ECONOMY_EXPORT_UNIT_PRICE,
+    unitDescription: "Lote de manufacturas industriales",
+    demandPerCapita: 0,
+    defaultFlowShare: 0,
+    direction: "EXPORT",
   },
 ];

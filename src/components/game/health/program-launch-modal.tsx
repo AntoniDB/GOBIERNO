@@ -34,6 +34,7 @@ export function ProgramLaunchModal({ onClose }: { onClose: () => void }) {
 
   if (!gameState) return null;
 
+  const population = gameState.population;
   const diseases = (gameState.diseases ?? []) as unknown as DiseaseLite[];
   const vaccineOptions = diseases.filter((d) => d.hasVaccine);
   const regions = gameState.regions ?? [];

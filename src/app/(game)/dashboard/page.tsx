@@ -4,7 +4,9 @@ import { useEffect, useState } from "react";
 import { useGameStore } from "@/lib/store/game-store";
 import { getGameState, getSnapshots } from "@/app/actions/game";
 import { getDemoGameId } from "@/app/actions/demo";
+import { checkAiAvailability } from "@/app/actions/ai";
 import { LongRunningDecisionsPanel } from "@/components/game/long-running-decisions-panel";
+import { FirstYearGuide } from "@/components/game/first-year-guide";
 import Link from "next/link";
 import { debtToGdp } from "@/lib/engine/fiscal";
 import { ratingFromScore } from "@/lib/engine/rating";
@@ -19,6 +21,12 @@ const MIN_CFG: Record<string, { abbr: string; color: string }> = {
   JUSTICE:            { abbr: "JUS", color: "#CC2244" },
   AGRICULTURE:        { abbr: "AGR", color: "#8844CC" },
   SOCIAL_DEVELOPMENT: { abbr: "DES", color: "#FF6600" },
+  INFRASTRUCTURE:     { abbr: "INF", color: "#00A8CC" },
+  FOREIGN_AFFAIRS:    { abbr: "REX", color: "#3F51B5" },
+  ENVIRONMENT:        { abbr: "AMB", color: "#2E7D32" },
+  LABOR:              { abbr: "TRA", color: "#F57C00" },
+  CULTURE:            { abbr: "CUL", color: "#C2185B" },
+  SCIENCE_TECH:       { abbr: "CYT", color: "#00796B" },
 };
 
 /* ── Clases sociales ─────────────────────────────────────────────────────────── */
@@ -229,12 +237,18 @@ function Card({
 /* ── Página principal ────────────────────────────────────────────────────────── */
 export default function DashboardPage() {
   const gameState   = useGameStore((s) => s.gameState);
+  const gameId      = useGameStore((s) => s.gameId);
   const setGameState= useGameStore((s) => s.setGameState);
   const setGameId   = useGameStore((s) => s.setGameId);
   const setSnapshots= useGameStore((s) => s.setSnapshots);
   const lastTurn    = useGameStore((s) => s.lastTurnResult);
   const [loaded, setLoaded] = useState(false);
   const [noGames, setNoGames] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(false);
+
+  useEffect(() => {
+    checkAiAvailability().then(setAiAvailable);
+  }, []);
 
   useEffect(() => {
     getDemoGameId().then((id) => {
@@ -366,6 +380,8 @@ export default function DashboardPage() {
           {(gameState.population / 1e6).toFixed(1)}M
         </div>
       </div>
+
+      <FirstYearGuide gameId={gameId ?? ""} currentYear={gameState.currentYear} aiAvailable={aiAvailable} />
 
       {/* ─── 4 tarjetas de indicadores ─── */}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(4,1fr)", gap: 16, marginBottom: 18 }}>

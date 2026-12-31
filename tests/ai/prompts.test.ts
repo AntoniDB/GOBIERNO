@@ -38,7 +38,7 @@ function crearEstadoMinimo(): GameState {
         ministerOfficialId: "off-1",
         producedResources: {},
         consumedResources: {},
-        healthBudgetSplit: {},
+        healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
       },
       {
         id: "min-security",
@@ -50,7 +50,7 @@ function crearEstadoMinimo(): GameState {
         ministerOfficialId: null,
         producedResources: {},
         consumedResources: {},
-        healthBudgetSplit: {},
+        healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 },
       },
     ],
     officials: [
@@ -108,6 +108,21 @@ function crearEstadoMinimo(): GameState {
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
+    laborSegments: [],
+    scienceFields: [],
+    pollutionSources: [],
   };
 }
 

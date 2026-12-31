@@ -27,6 +27,56 @@ import { BALANCE } from "../balance";
 import { scaleCost } from "./cost-scale";
 import { diseaseTargetPrevalence } from "./diseases";
 import { entityId } from "./ids";
+import {
+  applyScholarshipProgram,
+  applyLiteracyCampaign,
+  applyTeacherTrainingProgram,
+} from "./education";
+import {
+  applyEmploymentPlanBonus,
+  applySmeCreditProgram,
+  applyExportPromotionProgram,
+} from "./economic-sectors";
+import {
+  applyCommunityPolicingProgram,
+  applyAntiTraffickingTaskforceProgram,
+  applyPrisonReformProgram,
+} from "./security";
+import {
+  applyMilitaryModernizationProgram,
+  applyOfficerLoyaltyProgram,
+  applyCivicActionProgram,
+} from "./defense";
+import {
+  applyAntiCorruptionTaskforceProgram,
+  applyFastTrackCourtsProgram,
+  applyJudicialTrainingProgram,
+} from "./justice-caseload";
+import {
+  applySmallholderSupportProgram,
+  applyAgribusinessModernizationProgram,
+  applyRuralInfrastructureProgram,
+} from "./agriculture";
+import {
+  applyChildWelfareProgram,
+  applyElderlyPensionProgram,
+  applyWomenEmpowermentProgram,
+} from "./social-development";
+import {
+  applyRuralElectrificationProgram,
+  applyBroadbandExpansionProgram,
+  applyInfrastructureMaintenanceProgram,
+} from "./infrastructure";
+import {
+  applyFormalizationIncentiveProgram,
+  applyUnemploymentInsuranceProgram,
+  applyVocationalTrainingProgram,
+} from "./labor";
+import {
+  applyResearchGrantsProgram,
+  applyTechTransferOfficeProgram,
+  applyInternationalCollaborationProgram,
+} from "./science-tech";
 
 /**
  * Catalogo de enfermedades que tienen vacuna disponible.
@@ -43,16 +93,259 @@ export function getMentalHealthDiseases(state: GameState): DiseaseStateInput[] {
   return (state.diseases ?? []).filter((d) => d.category === "MENTAL_HEALTH");
 }
 
-/** Crea un programa; el costo mensual siempre lo fija el motor segun la poblacion. */
+/**
+ * Perfil de un tipo de programa (ProgramType): a que ministerio pertenece,
+ * como se etiqueta en UI, su costo base y su efecto al aplicarse cada mes.
+ * El motor central (applyProgramEffects, defaultCostFor, programLabel) itera
+ * sobre este registro sin conocer detalles especificos de cada tipo — añadir
+ * un programa nuevo (otro ministerio) es añadir una entrada aqui, no
+ * reescribir esas funciones ni tocar turn.ts (que ya llama a
+ * createNewPrograms/advancePrograms de forma agnostica desde PASO 4c).
+ */
+export interface ProgramProfile {
+  ministryKey: string;
+  label: (prog: MinistryProgramState) => string;
+  /** Costo mensual base, calibrado contra REFERENCE_POPULATION (balance.ts). */
+  baseCost: number;
+  /** Efecto mensual mientras el programa esta ACTIVE. Opcional. */
+  applyEffect?: (state: GameState, prog: MinistryProgramState, ctx: ProgramContext) => void;
+  /** Población contra la que se calibró `baseCost` (por defecto, 50M). */
+  referencePopulation?: number;
+}
+
+/** Contexto de un mes para los efectos de programas (Salud lo necesita para su equilibrio). */
+export interface ProgramContext {
+  diseasesById: Map<string, DiseaseStateInput>;
+  healthEfficiency: number;
+}
+
+export const MINISTRY_PROGRAM_PROFILES: Record<string, ProgramProfile> = {
+  VACCINATION_CAMPAIGN: {
+    ministryKey: "HEALTH",
+    label: (prog) => `Campaña de vacunación — ${prog.parameters.diseaseName ?? prog.parameters.diseaseId ?? "enfermedad"}`,
+    baseCost: BALANCE.PROGRAM_VACCINATION_COST,
+    referencePopulation: BALANCE.COST_REFERENCE_POPULATION,
+    applyEffect: (state, prog, ctx) => applyVaccinationCampaign(state, prog, ctx.diseasesById, ctx.healthEfficiency),
+  },
+  PREVENTION_EDUCATION: {
+    ministryKey: "HEALTH",
+    label: () => "Programa de prevención sanitaria",
+    baseCost: BALANCE.PROGRAM_PREVENTION_COST,
+    referencePopulation: BALANCE.COST_REFERENCE_POPULATION,
+    applyEffect: (state, prog, ctx) => applyPreventionEducation(state, prog, ctx.diseasesById, ctx.healthEfficiency),
+  },
+  MENTAL_HEALTH_PROGRAM: {
+    ministryKey: "HEALTH",
+    label: () => "Programa de salud mental",
+    baseCost: BALANCE.PROGRAM_MENTAL_HEALTH_COST,
+    referencePopulation: BALANCE.COST_REFERENCE_POPULATION,
+    applyEffect: (state, prog, ctx) => applyMentalHealthProgram(state, prog, ctx.diseasesById, ctx.healthEfficiency),
+  },
+  // F3.1 — Ministerio de Educación (labels estaticos: a diferencia de la
+  // vacunacion de Salud, ningun programa de Educacion parametriza por
+  // enfermedad/entidad elegida).
+  SCHOLARSHIP_PROGRAM: {
+    ministryKey: "EDUCATION",
+    label: () => "Becas estudiantiles",
+    baseCost: BALANCE.PROGRAM_SCHOLARSHIP_COST,
+    applyEffect: (state) => applyScholarshipProgram(state),
+  },
+  LITERACY_CAMPAIGN: {
+    ministryKey: "EDUCATION",
+    label: () => "Campaña de alfabetización",
+    baseCost: BALANCE.PROGRAM_LITERACY_COST,
+    applyEffect: (state) => applyLiteracyCampaign(state),
+  },
+  TEACHER_TRAINING: {
+    ministryKey: "EDUCATION",
+    label: () => "Formación docente",
+    baseCost: BALANCE.PROGRAM_TEACHER_TRAINING_COST,
+    applyEffect: (state) => applyTeacherTrainingProgram(state),
+  },
+  // F3.2 — Ministerio de Economía
+  EMPLOYMENT_PLAN: {
+    ministryKey: "ECONOMY",
+    label: () => "Plan de empleo",
+    baseCost: BALANCE.PROGRAM_EMPLOYMENT_PLAN_COST,
+    applyEffect: (state) => applyEmploymentPlanBonus(state),
+  },
+  SME_CREDIT: {
+    ministryKey: "ECONOMY",
+    label: () => "Crédito a PyMEs",
+    baseCost: BALANCE.PROGRAM_SME_CREDIT_COST,
+    applyEffect: (state) => applySmeCreditProgram(state),
+  },
+  EXPORT_PROMOTION: {
+    ministryKey: "ECONOMY",
+    label: () => "Promoción de exportaciones",
+    baseCost: BALANCE.PROGRAM_EXPORT_PROMOTION_COST,
+    applyEffect: (state) => applyExportPromotionProgram(state),
+  },
+  // F3.3 — Ministerio de Seguridad
+  COMMUNITY_POLICING: {
+    ministryKey: "SECURITY",
+    label: () => "Patrullaje comunitario",
+    baseCost: BALANCE.PROGRAM_COMMUNITY_POLICING_COST,
+    applyEffect: (state) => applyCommunityPolicingProgram(state),
+  },
+  ANTI_TRAFFICKING_TASKFORCE: {
+    ministryKey: "SECURITY",
+    label: () => "Fuerza especial antinarcóticos",
+    baseCost: BALANCE.PROGRAM_ANTI_TRAFFICKING_TASKFORCE_COST,
+    applyEffect: (state) => applyAntiTraffickingTaskforceProgram(state),
+  },
+  PRISON_REFORM: {
+    ministryKey: "SECURITY",
+    label: () => "Reforma carcelaria",
+    baseCost: BALANCE.PROGRAM_PRISON_REFORM_COST,
+    applyEffect: (state) => applyPrisonReformProgram(state),
+  },
+  // F3.4 — Ministerio de Defensa
+  MILITARY_MODERNIZATION: {
+    ministryKey: "DEFENSE",
+    label: () => "Modernización militar",
+    baseCost: BALANCE.PROGRAM_MILITARY_MODERNIZATION_COST,
+    applyEffect: (state) => applyMilitaryModernizationProgram(state),
+  },
+  OFFICER_LOYALTY_PROGRAM: {
+    ministryKey: "DEFENSE",
+    label: () => "Programa de lealtad de oficiales",
+    baseCost: BALANCE.PROGRAM_OFFICER_LOYALTY_PROGRAM_COST,
+    applyEffect: (state) => applyOfficerLoyaltyProgram(state),
+  },
+  CIVIC_ACTION_PROGRAM: {
+    ministryKey: "DEFENSE",
+    label: () => "Acción cívica militar",
+    baseCost: BALANCE.PROGRAM_CIVIC_ACTION_PROGRAM_COST,
+    applyEffect: (state) => applyCivicActionProgram(state),
+  },
+  // F3.5 — Ministerio de Justicia
+  ANTI_CORRUPTION_TASKFORCE: {
+    ministryKey: "JUSTICE",
+    label: () => "Fuerza de tarea anticorrupción",
+    baseCost: BALANCE.PROGRAM_ANTI_CORRUPTION_TASKFORCE_COST,
+    applyEffect: (state) => applyAntiCorruptionTaskforceProgram(state),
+  },
+  FAST_TRACK_COURTS: {
+    ministryKey: "JUSTICE",
+    label: () => "Tribunales de vía rápida",
+    baseCost: BALANCE.PROGRAM_FAST_TRACK_COURTS_COST,
+    applyEffect: (state) => applyFastTrackCourtsProgram(state),
+  },
+  JUDICIAL_TRAINING_PROGRAM: {
+    ministryKey: "JUSTICE",
+    label: () => "Programa de formación judicial",
+    baseCost: BALANCE.PROGRAM_JUDICIAL_TRAINING_PROGRAM_COST,
+    applyEffect: (state) => applyJudicialTrainingProgram(state),
+  },
+  // F3.6 — Ministerio de Agricultura
+  SMALLHOLDER_SUPPORT_PROGRAM: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Apoyo al pequeño productor",
+    baseCost: BALANCE.PROGRAM_SMALLHOLDER_SUPPORT_PROGRAM_COST,
+    applyEffect: (state) => applySmallholderSupportProgram(state),
+  },
+  AGRIBUSINESS_MODERNIZATION: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Modernización del agronegocio",
+    baseCost: BALANCE.PROGRAM_AGRIBUSINESS_MODERNIZATION_COST,
+    applyEffect: (state) => applyAgribusinessModernizationProgram(state),
+  },
+  RURAL_INFRASTRUCTURE_PROGRAM: {
+    ministryKey: "AGRICULTURE",
+    label: () => "Infraestructura rural acelerada",
+    baseCost: BALANCE.PROGRAM_RURAL_INFRASTRUCTURE_PROGRAM_COST,
+    applyEffect: (state) => applyRuralInfrastructureProgram(state),
+  },
+  // F3.7 — Ministerio de Desarrollo Social
+  CHILD_WELFARE_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de bienestar infantil",
+    baseCost: BALANCE.PROGRAM_CHILD_WELFARE_PROGRAM_COST,
+    applyEffect: (state) => applyChildWelfareProgram(state),
+  },
+  ELDERLY_PENSION_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de pensiones para adultos mayores",
+    baseCost: BALANCE.PROGRAM_ELDERLY_PENSION_PROGRAM_COST,
+    applyEffect: (state) => applyElderlyPensionProgram(state),
+  },
+  WOMEN_EMPOWERMENT_PROGRAM: {
+    ministryKey: "SOCIAL_DEVELOPMENT",
+    label: () => "Programa de empoderamiento de mujeres",
+    baseCost: BALANCE.PROGRAM_WOMEN_EMPOWERMENT_PROGRAM_COST,
+    applyEffect: (state) => applyWomenEmpowermentProgram(state),
+  },
+  // F5.1 — Ministerio de Infraestructura
+  RURAL_ELECTRIFICATION_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Electrificación rural",
+    baseCost: BALANCE.PROGRAM_RURAL_ELECTRIFICATION_PROGRAM_COST,
+    applyEffect: (state) => applyRuralElectrificationProgram(state),
+  },
+  BROADBAND_EXPANSION_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Expansión de banda ancha",
+    baseCost: BALANCE.PROGRAM_BROADBAND_EXPANSION_PROGRAM_COST,
+    applyEffect: (state) => applyBroadbandExpansionProgram(state),
+  },
+  INFRASTRUCTURE_MAINTENANCE_PROGRAM: {
+    ministryKey: "INFRASTRUCTURE",
+    label: () => "Mantenimiento acelerado",
+    baseCost: BALANCE.PROGRAM_INFRASTRUCTURE_MAINTENANCE_PROGRAM_COST,
+    applyEffect: (state) => applyInfrastructureMaintenanceProgram(state),
+  },
+  // Núcleo común de Trabajo (profundización de F5.3, sept 2026)
+  FORMALIZATION_INCENTIVE_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Incentivos a la formalización",
+    baseCost: BALANCE.PROGRAM_FORMALIZATION_INCENTIVE_COST,
+    applyEffect: (state) => applyFormalizationIncentiveProgram(state),
+  },
+  UNEMPLOYMENT_INSURANCE_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Seguro de desempleo",
+    baseCost: BALANCE.PROGRAM_UNEMPLOYMENT_INSURANCE_COST,
+    applyEffect: (state) => applyUnemploymentInsuranceProgram(state),
+  },
+  VOCATIONAL_TRAINING_PROGRAM: {
+    ministryKey: "LABOR",
+    label: () => "Formación vocacional",
+    baseCost: BALANCE.PROGRAM_VOCATIONAL_TRAINING_COST,
+    applyEffect: (state) => applyVocationalTrainingProgram(state),
+  },
+  // Núcleo común de Ciencia y Tecnología (profundización de F5.3, sept 2026)
+  RESEARCH_GRANTS_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Subsidios a investigación básica",
+    baseCost: BALANCE.PROGRAM_RESEARCH_GRANTS_COST,
+    applyEffect: (state) => applyResearchGrantsProgram(state),
+  },
+  TECH_TRANSFER_OFFICE_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Oficina de transferencia tecnológica",
+    baseCost: BALANCE.PROGRAM_TECH_TRANSFER_OFFICE_COST,
+    applyEffect: (state) => applyTechTransferOfficeProgram(state),
+  },
+  INTERNATIONAL_COLLABORATION_PROGRAM: {
+    ministryKey: "SCIENCE_TECH",
+    label: () => "Colaboración internacional",
+    baseCost: BALANCE.PROGRAM_INTERNATIONAL_COLLABORATION_COST,
+    applyEffect: (state) => applyInternationalCollaborationProgram(state),
+  },
+};
+
+/** Crea un programa desde el input del jugador. */
 export function createProgram(
   state: GameState,
-  type: MinistryProgramState["type"],
+  type: string,
   parameters: Record<string, unknown> = {},
   idx = 0,
 ): MinistryProgramState {
   return {
     id: entityId(state, "prog", state.currentYear, state.currentMonth, idx),
     type,
+    ministryKey: MINISTRY_PROGRAM_PROFILES[type]?.ministryKey ?? "HEALTH",
     parameters,
     monthlyCost: defaultCostFor(type, state.population),
     status: "ACTIVE",
@@ -61,26 +354,17 @@ export function createProgram(
   };
 }
 
-/** Costo mensual por defecto segun el tipo de programa, escalado a la poblacion. */
-export function defaultCostFor(
-  type: MinistryProgramState["type"],
-  population: number,
-): number {
-  switch (type) {
-    case "VACCINATION_CAMPAIGN":
-      return scaleCost(BALANCE.PROGRAM_VACCINATION_COST, population);
-    case "PREVENTION_EDUCATION":
-      return scaleCost(BALANCE.PROGRAM_PREVENTION_COST, population);
-    case "MENTAL_HEALTH_PROGRAM":
-      return scaleCost(BALANCE.PROGRAM_MENTAL_HEALTH_COST, population);
-  }
+/**
+ * Costo mensual por defecto de un tipo de programa, escalado por población (KNOWN_ISSUES #4). Lo fija
+ * siempre el motor: el cliente no manda costos. Cada perfil se calibró contra su población de
+ * referencia (Salud: COST_REFERENCE_POPULATION; los demás ministerios: 50M).
+ */
+export function defaultCostFor(type: string, population: number): number {
+  const profile = MINISTRY_PROGRAM_PROFILES[type];
+  return scaleCost(profile?.baseCost ?? 0, population, profile?.referencePopulation ?? BALANCE.LAW_COST_REFERENCE_POPULATION);
 }
 
-const PROGRAM_TYPES: readonly MinistryProgramState["type"][] = [
-  "VACCINATION_CAMPAIGN",
-  "PREVENTION_EDUCATION",
-  "MENTAL_HEALTH_PROGRAM",
-];
+const PROGRAM_TYPES: readonly string[] = Object.keys(MINISTRY_PROGRAM_PROFILES);
 
 /**
  * Crea nuevos programas desde el input del jugador de este mes. El cliente solo
@@ -202,19 +486,9 @@ export function applyProgramEffects(
   );
   const healthEfficiency = healthMinistry?.efficiency ?? 50;
 
-  // Procesar cada programa activo en orden
+  // Procesar cada programa activo via su perfil registrado
   for (const prog of activePrograms) {
-    switch (prog.type) {
-      case "VACCINATION_CAMPAIGN":
-        applyVaccinationCampaign(state, prog, diseasesById, healthEfficiency);
-        break;
-      case "PREVENTION_EDUCATION":
-        applyPreventionEducation(state, prog, diseasesById, healthEfficiency);
-        break;
-      case "MENTAL_HEALTH_PROGRAM":
-        applyMentalHealthProgram(state, prog, diseasesById, healthEfficiency);
-        break;
-    }
+    MINISTRY_PROGRAM_PROFILES[prog.type]?.applyEffect?.(state, prog, { diseasesById, healthEfficiency });
   }
 
   // Enfermedades sin programa: tienden a su equilibrio
@@ -413,12 +687,5 @@ export function programNotifications(
 
 /** Label legible para mostrar en UI. */
 export function programLabel(prog: MinistryProgramState): string {
-  switch (prog.type) {
-    case "VACCINATION_CAMPAIGN":
-      return `Campaña de vacunación — ${prog.parameters.diseaseName ?? prog.parameters.diseaseId ?? "enfermedad"}`;
-    case "PREVENTION_EDUCATION":
-      return "Programa de prevención sanitaria";
-    case "MENTAL_HEALTH_PROGRAM":
-      return "Programa de salud mental";
-  }
+  return MINISTRY_PROGRAM_PROFILES[prog.type]?.label(prog) ?? prog.type;
 }

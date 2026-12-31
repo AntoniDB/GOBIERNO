@@ -223,3 +223,48 @@ export async function assertIdsBelongToGame(tx, gameId, state) {
     throw new Error(`Ids de otra partida en el turno (no se guardó nada para no pisar datos ajenos): ${list}`);
   }
 }
+
+// ─── Catálogos de la profundización de los ministerios (F3.x / F4 / F5) ───────
+// Cada catálogo tiene filas fijas por partida identificadas por una clave natural (p. ej. el nivel
+// educativo): se actualizan por (gameId, clave) en UNA sentencia por tabla. Las filas las crea la
+// siembra (createInitialGame / ensureSeedIntegrity), así que aquí solo se actualizan.
+// Los nombres de tabla y columna son constantes de este archivo (nunca datos del usuario).
+const CATALOGS = [
+  { table: "EducationLevel", state: "educationLevels", key: "level", cols: ["enrollmentRate", "dropoutRate", "completionRate", "qualityIndex"] },
+  { table: "EconomicSector", state: "economicSectors", key: "sector", cols: ["productivity", "outputShare"] },
+  { table: "SecurityCategory", state: "securityCategories", key: "category", cols: ["incidenceRate", "clearanceRate"] },
+  { table: "DefenseBranch", state: "defenseBranches", key: "branch", cols: ["readiness", "loyalty"] },
+  { table: "JusticeCaseload", state: "justiceCaseloads", key: "caseType", cols: ["backlogRate", "convictionRate"] },
+  { table: "AgricultureSector", state: "agricultureSectors", key: "sector", cols: ["yield", "landShare"] },
+  { table: "SocialProgramCoverage", state: "socialProgramCoverages", key: "group", cols: ["coverageRate", "effectivenessRate"] },
+  { table: "Infrastructure", state: "infrastructures", key: "type", cols: ["coveragePercent", "condition"] },
+  { table: "PopulationSegment", state: "populationSegments", key: "ageGroup", cols: ["populationPercent", "birthRate", "deathRate"] },
+  { table: "LaborSegment", state: "laborSegments", key: "segment", cols: ["share", "protectionCoverage", "productivity"] },
+  { table: "ScienceField", state: "scienceFields", key: "field", cols: ["outputIndex", "commercializationRate"] },
+];
+
+export async function updateCatalogs(tx, gameId, state) {
+  for (const { table, state: field, key, cols } of CATALOGS) {
+    const rows = state[field] ?? [];
+    if (rows.length === 0) continue;
+    const set = cols.map((c) => `"${c}" = v."${c}"`).join(", ");
+    const arrays = cols.map((_, i) => `$${i + 3}::text[]::float8[]`).join(", ");
+    const names = ['"k"', ...cols.map((c) => `"${c}"`)].join(", ");
+    await tx.$executeRawUnsafe(
+      `UPDATE "${table}" AS t SET ${set} FROM unnest($2::text[], ${arrays}) AS v(${names}) WHERE t."gameId" = $1 AND t."${key}"::text = v."k"`,
+      gameId,
+      rows.map((r) => r[key]),
+      ...cols.map((c) => num(rows.map((r) => r[c]))),
+    );
+  }
+}
+
+/** Relación con cada país (los países existen desde la siembra: solo cambia relationStatus). */
+export async function updateCountries(tx, countries) {
+  if (countries.length === 0) return;
+  await tx.$executeRaw`
+    UPDATE "Country" AS t SET "relationStatus" = v."relationStatus"
+    FROM unnest(${countries.map((c) => c.id)}::text[], ${countries.map((c) => c.relationStatus)}::text[]) AS v("id", "relationStatus")
+    WHERE t."id" = v."id"
+  `;
+}

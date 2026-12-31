@@ -73,6 +73,15 @@ describe("inversión extranjera: clima y dinámica", () => {
     expect(fdiTarget(estado({}, { creditScore: 20 }, 60))).toBeLessThan(base);
   });
 
+  it("el régimen político mueve el clima según GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME (SPEC §4.6) y sin régimen no lo toca", () => {
+    const s = estado({}, { creditScore: BALANCE.FDI_RATING_REF }, BALANCE.FDI_CORRUPTION_REF);
+    expect(fdiTarget(s, "Democracia plena")).toBeCloseTo(100 * (1 + BALANCE.GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME["Democracia plena"] * BALANCE.FDI_W_REGIME), 8);
+    expect(fdiTarget(s, "Dictadura")).toBeLessThan(fdiTarget(s, "Régimen híbrido"));
+    expect(fdiTarget(s, "Régimen híbrido")).toBeCloseTo(100, 8);
+    expect(fdiTarget(s)).toBeCloseTo(100, 8);
+    expect(fdiTarget(s, "Régimen inexistente")).toBeCloseTo(100, 8);
+  });
+
   it("el objetivo está acotado y el índice se acerca con inercia", () => {
     expect(fdiTarget(estado({ incentivosInversion: 100, politicaIndustrial: 100, impuestoSociedades: 0 }, { creditScore: 100 }, 0))).toBeLessThanOrEqual(BALANCE.FDI_MAX);
     expect(fdiTarget(estado({ politicaIndustrial: 0, impuestoSociedades: 45 }, { creditScore: 0 }, 100))).toBeGreaterThanOrEqual(BALANCE.FDI_MIN);

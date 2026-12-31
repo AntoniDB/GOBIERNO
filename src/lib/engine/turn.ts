@@ -16,7 +16,7 @@ import type {
   MediaCoverageData,
   MediaPollData,
 } from "./types";
-import { BALANCE } from "../balance";
+import { BALANCE, scaleByPopulation } from "../balance";
 // ── Funciones del motor (económicas, ministeriales, corrupción, indicadores)
 import { calculateIncome } from "./economy";
 import { calculateExpenses } from "./economy";
@@ -34,16 +34,10 @@ import { advanceDebtCrisis, applyDebtCrisisResponse, settleMonth, updateCreditSc
 import { calculateMinistryEfficiency, calculateMinistryInternalCorruption } from "./ministries";
 import { updateOfficialCorruption } from "./corruption";
 import {
-  calculatePoverty,
-  calculateUnemployment,
   calculateHealth,
   calculateHealthRegional,
-  calculateFoodSecurity,
-  calculateCrime,
-  calculateEducation,
   calculateGini,
   calculateSocialMobility,
-  calculateLifeExpectancy,
 } from "./indicators";
 // ── Funciones escritas en este módulo ────────────────────────────────────
 import { calculateApprovalByClass, currentApproval, smoothApproval, calculateClassDemands } from "./approval";
@@ -71,15 +65,26 @@ import { fdiIndexOf, fdiTarget, incentiveCost, monthlyRemittances, nextFdi } fro
 import { advanceBusinessCycle } from "./business-cycle";
 import { processTradeFlows } from "./trade";
 import {
-  detectDiseaseOutbreak,
-  detectHospitalCollapse,
-  detectMedicationShortage,
-  detectMalpracticeScandal,
-  detectMedicalBreakthrough,
-  applyOutbreakEffects,
+  CRISIS_DETECTORS,
   updateEfficiencyStreak,
+  type CrisisContext,
 } from "./health-crises";
 import { entityId } from "./ids";
+import { detectNewPendingDecisions } from "./crisis-decisions";
+import { runLegislativeElection } from "./legislative-elections";
+import { updateEducationLevels } from "./education";
+import { updateEconomicSectors } from "./economic-sectors";
+import { updateSecurityCategories, applyDrugPolicyRegimePressure } from "./security";
+import { updateDefenseBranches } from "./defense";
+import { updateJusticeCaseloads, applyRegionalJusticeAccessPressure } from "./justice-caseload";
+import { updateAgricultureSectors } from "./agriculture";
+import { updateLaborSegments, calculateUnemploymentWithLaborSegments } from "./labor";
+import { updateScienceFields } from "./science-tech";
+import { updatePopulationSegments, calculateLifeExpectancyWithDemographics } from "./demographics";
+import { applyCulturalInvestmentRegimePressure } from "./culture";
+import { updateSocialProgramCoverages } from "./social-development";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion, calculateFoodSecurityWithRegions } from "./infrastructure";
+import { calculateRegimeType, calculateSanctionsMultiplier, calculateGDPWithTreaties, updateCountries, processTreatyProposals, updateTreaties } from "./geopolitics";
 
 /**
  * Clona profundamente el estado del juego para mutarlo de forma segura.
@@ -409,7 +414,7 @@ export function processTurn(
             description: `El medio ${medium.name} ha sido restaurado y vuelve a operar libremente.`,
           });
           break;
-        case "buyAffinity":
+        case "buyAffinity": {
           // Siempre se puede comprar afinidad, incluso si el medio esta CENSORED o CLOSED
           const buyAffinityCost = scaleCost(BALANCE.MEDIA_BUY_AFFINITY_COST, newState.population);
           if (newState.treasury >= buyAffinityCost) {
@@ -430,6 +435,7 @@ export function processTurn(
             });
           }
           break;
+        }
         case "none":
         default:
           break;
@@ -588,6 +594,43 @@ export function processTurn(
   allNotifications.push(...applyDebtCrisisResponse(newState, input.debtCrisisResponse));
 
   // ═══════════════════════════════════════════════════════════════════════
+  // ════════════════════════════════════════════════════════
+  // PASO 1k: Propuestas de tratado (contenido nuevo, sept 2026)
+  // Solo prosperan las propuestas cuya relacion es elegible para ese tipo
+  // (ALLIANCE/COMMERCIAL/NON_AGGRESSION) sin tratado activo ya del mismo
+  // tipo — ver geopolitics.ts:processTreatyProposals/isEligibleForTreaty.
+  // ═══════════════════════════════════════════════════════════════════════
+  if (input.proposeTreaties && input.proposeTreaties.length > 0) {
+    const newTreaties = processTreatyProposals(
+      newState,
+      input.proposeTreaties,
+      (index) => entityId(newState, "treaty", newState.currentYear, newState.currentMonth, index)
+    );
+    if (newTreaties.length > 0) {
+      newState.treaties = [...(newState.treaties ?? []), ...newTreaties];
+      for (const treaty of newTreaties) {
+        const country = newState.countries.find((c) => c.id === treaty.countryId);
+        const label = treaty.type === "COMMERCIAL"
+          ? "Tratado comercial firmado"
+          : treaty.type === "NON_AGGRESSION"
+            ? "Pacto de no agresión firmado"
+            : "Alianza firmada";
+        const verbo = treaty.type === "COMMERCIAL"
+          ? "un tratado comercial con"
+          : treaty.type === "NON_AGGRESSION"
+            ? "un pacto de no agresión con"
+            : "una alianza con";
+        allNotifications.push({
+          type: "info",
+          title: label,
+          description: `Se ha formalizado ${verbo} ${country?.name ?? "otro país"}.`,
+        });
+      }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // ════════════════════════════════════════════════════════
   // PASO 2: Calcular ingresos fiscales (+ emisión monetaria, ingreso no tributario)
   // ═══════════════════════════════════════════════════════════════════════
   const income = calculateIncome(newState);
@@ -751,9 +794,11 @@ export function processTurn(
   // Remesas de utilidades de la inversión extranjera (sobre el nivel inicial): suman a las importaciones y presionan el tipo de cambio
   const remittances = monthlyRemittances(newState, monthlyGdp);
   const totalImports = tradeFlowsSnapshot.totalImports + otherImports + remittances;
-  newState.totalExports = exportsValue;
+  // Exportaciones = las del modelo agregado + el excedente del stock industrial (parques industriales, processTradeFlows)
+  const totalExports = exportsValue + (tradeFlowsSnapshot.totalExports ?? 0);
+  newState.totalExports = totalExports;
   newState.totalImports = totalImports;
-  newState.tradeBalance = exportsValue - totalImports;
+  newState.tradeBalance = totalExports - totalImports;
   // Aranceles de importación (rebajados por el libre comercio) y retenciones a la exportación (Fase 4, entrega C)
   newState.treasury += tariffRevenueDelta(newState.ministries, otherImports, ftaCoverage(newState)) + exportTaxRevenue(newState.ministries, exportsValue);
   // Exenciones a la inversión extranjera
@@ -778,7 +823,7 @@ export function processTurn(
 
   // PASO 5e: Inversión extranjera acumulada: se acerca con inercia al objetivo que fija el clima de negocios (Fase 4, entrega C)
   const previousFdi = fdiIndexOf(newState);
-  newState.foreignInvestment = nextFdi(previousFdi, fdiTarget(newState));
+  newState.foreignInvestment = nextFdi(previousFdi, fdiTarget(newState, calculateRegimeType(newState)));
   if (previousFdi >= BALANCE.FDI_WARN_LOW && newState.foreignInvestment < BALANCE.FDI_WARN_LOW) {
     allNotifications.push({
       type: "warning",
@@ -811,6 +856,14 @@ export function processTurn(
     );
   }
 
+  // PASO 7 (corrupcion global pre-judicial) se elimino en F3.5: quedo sin
+  // uso tras un refactor previo — la clasificacion de regimen ya no ocurre
+  // aqui, sino en snapshot.ts PASO 14 y game-over.ts PASO 15, ambos DESPUES
+  // de PASO 9 (advanceJudicialCases), asi que ambos ya usan corrupcion
+  // post-judicial de forma consistente. KNOWN_ISSUES.md #1 documentaba
+  // exactamente esta divergencia contra el `globalCorruption` de aqui, que
+  // ya no existe — resuelto, ver KNOWN_ISSUES.md.
+
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 8: Recalcular indicadores sociales explícitamente
   // Cada indicador se deriva de la eficiencia ministerial real calculada
@@ -820,16 +873,84 @@ export function processTurn(
   // pobreza y la aprobación la leen del estado.
   // ═══════════════════════════════════════════════════════════════════════
   newState.inflation = calculateInflation(newState, { taxRevenue: income, expenses, emission }).inflation;
-  newState.povertyRate = calculatePoverty(newState);
-  newState.unemploymentRate = calculateUnemployment(newState);
+  // F3.7: catálogo de cobertura social añade un segundo término real a la
+  // pobreza legacy (que ya leía eficiencia ministerial, pero ignoraba
+  // focalización/prioridad demográfica). Se actualiza antes para que
+  // calculatePovertyWithSocialPrograms lea el catálogo fresco.
+  newState.socialProgramCoverages = updateSocialProgramCoverages(newState);
+  // Fase 4 (Desarrollo Social Capa A): penalización por dispersión regional
+  // de pobreza, encima del catálogo de cobertura social.
+  newState.povertyRate = calculatePovertyWithRegionalDispersion(newState);
+  // Nucleo comun de Trabajo (profundizacion de F5.3): catalogo de segmentos
+  // FORMAL/INFORMAL reemplaza al wrapper simple sobre el desempleo legacy.
+  // Se actualiza antes para que calculateUnemploymentWithLaborSegments lea
+  // el catalogo fresco (mismo orden que el resto de catalogos de este PASO).
+  newState.laborSegments = updateLaborSegments(newState);
+  newState.unemploymentRate = calculateUnemploymentWithLaborSegments(newState);
+  // Nucleo comun de Ciencia y Tecnologia (profundizacion de F5.3): catalogo
+  // BASIC/APPLIED. No alimenta ningun indicador agregado nacional
+  // directamente (el motor no tenia uno para este ministerio) — su salida
+  // real es calculateEngineerProductionFromScienceTech (resource-balance.ts,
+  // PASO 5c) y calculateLabEquipmentDemand, ambas ya calculadas este turno
+  // contra el catalogo del turno anterior (mismo retraso de un turno que
+  // calculateTeacherDemand con educationLevels).
+  newState.scienceFields = updateScienceFields(newState);
   newState.sickRate = calculateHealthRegional(newState);
-  newState.foodSecurity = calculateFoodSecurity(newState);
-  newState.crimeRate = calculateCrime(newState);
-  newState.educationLevel = calculateEducation(newState);
-  newState.gdp = calculateGDP(newState);
+  // F3.6: catálogo de sectores reemplaza el `foodSecurity` legacy (solo
+  // eficiencia, nunca importaciones pese a que SPEC §5 lo pedía).
+  newState.agricultureSectors = updateAgricultureSectors(newState);
+  // F5.3/Fase 4: bono/penalidad de calidad ambiental (Medio Ambiente) +
+  // bono/penalidad de infraestructura rural regional (Agricultura Capa A),
+  // no el legacy `calculateFoodSecurityWithTrade` solo.
+  newState.foodSecurity = calculateFoodSecurityWithRegions(newState);
+  // F3.3: catálogo por categoría reemplaza al `crimeRate` agregado legacy.
+  newState.securityCategories = updateSecurityCategories(newState);
+  // Fase 4 (Seguridad Capa A): penalización/bono por dificultad de acceso
+  // estatal regional, encima del agregado de categorías.
+  newState.crimeRate = calculateCrimeRateWithRegions(newState, newState.securityCategories);
+  // F3.4: catálogo por rama militar — sin agregado legacy que reemplazar
+  // (defenseImpact en game-over.ts sigue usando efficiency×budgetPercent;
+  // el catálogo aporta el modificador de golpe por lealtad, ver ese archivo).
+  newState.defenseBranches = updateDefenseBranches(newState);
+  // F3.1: catálogo por nivel reemplaza al agregado legacy eficiencia×presupuesto.
+  newState.educationLevels = updateEducationLevels(newState);
+  // Fase 4 (Educación Capa A): bono/penalización por infraestructura
+  // regional, encima del agregado de niveles.
+  newState.educationLevel = calculateEducationLevelWithRegions(newState, newState.educationLevels);
+  // F3.2: catálogo de sectores reemplaza al factor eficiencia/100 del PIB. economicSectors debe actualizarse ANTES
+  // del PIB porque lo lee fresco. La inflación (con tasa de interés y Banco Central) ya se calculó arriba: es una sola.
+  newState.economicSectors = updateEconomicSectors(newState);
+  // F5.1: catálogo de infraestructura aporta un bono multiplicativo al PIB
+  // (calidad de energía/agua/caminos/etc.) — se actualiza antes para que
+  // calculateGDPWithRegions (que encadena calculateGDPWithInfrastructure)
+  // lea el catálogo fresco.
+  newState.infrastructures = updateInfrastructures(newState);
+  // F5.2: régimen politico calculado una vez y reutilizado para el PIB
+  // (inversion extranjera), sanctionsMultiplier (comercio exterior,
+  // trade.ts en PASO 5c) y la evolucion de relaciones con paises vecinos.
+  const currentRegimeType = calculateRegimeType(newState);
+  // Fase 4 (Economía Capa A) + tratados: penalización por dispersión
+  // regional de infraestructura y bono por alianzas activas, encima de la
+  // cadena PIB existente (ver geopolitics.ts).
+  newState.gdp = calculateGDPWithTreaties(newState, newState.economicSectors, newState.infrastructures, currentRegimeType);
+  // sanctionsMultiplier queda listo para el PASO 5c (trade.ts) del PRÓXIMO
+  // turno — este turno ya calculó su comercio exterior con el valor de
+  // regimen del turno anterior. Deliberado, no un bug de orden: aplicar el
+  // regimen de ESTE turno a un paso que ya corrió seria retroactivo.
+  newState.sanctionsMultiplier = calculateSanctionsMultiplier(currentRegimeType);
+  newState.countries = updateCountries(newState);
+  // Tratados: se rompen automaticamente los ALLIANCE cuyo pais ya no esta
+  // en ALLY — DESPUES de updateCountries, mismo orden que
+  // applyDrugPolicyRegimePressure/applyCulturalInvestmentRegimePressure
+  // (lee el regimen YA actualizado de este turno).
+  newState.treaties = updateTreaties(newState, newState.countries);
 
-  // Esperanza de vida: se calcula a partir de los indicadores ya frescos
-  newState.lifeExpectancy = calculateLifeExpectancy(newState);
+  // Demografía detallada (PHASE2.md §6): flujo de tramos etarios, no toca
+  // state.population real (ver cabecera de demographics.ts).
+  newState.populationSegments = updatePopulationSegments(newState);
+  // Esperanza de vida: se calcula a partir de los indicadores ya frescos,
+  // mas la calidad demografica del catalogo recien actualizado.
+  newState.lifeExpectancy = calculateLifeExpectancyWithDemographics(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 9: Avanzar casos judiciales + abrir casos automáticos
@@ -855,6 +976,13 @@ export function processTurn(
   );
   newState.judicialCases.push(...newCases);
   allNotifications.push(...autoCaseNotifications);
+
+  // F3.5: catálogo por tipo de caso — se actualiza AQUÍ (no en PASO 8) a
+  // propósito: lee `state.judicialCases` para su backlog real, y debe
+  // reflejar los casos YA avanzados/abiertos/cerrados este mes, no el
+  // estado de casos de antes de PASO 9. Mismo criterio de frescura que
+  // llevó a resolver KNOWN_ISSUES.md #1 (usar datos post-judicial).
+  newState.justiceCaseloads = updateJusticeCaseloads(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 9.5: Evaluar mociones del congreso (censura, juicio político)
@@ -950,6 +1078,19 @@ export function processTurn(
     metricsBefore
   );
 
+  // F3.3: presión mensual de politicaDrogas sobre libertades civiles. Se
+  // aplica DESPUÉS de regenerateRegimeMetrics (no antes) para que la
+  // regeneración de este turno no la compare como "sin cambios" y la
+  // cancele — el próximo turno ya la ve como el nuevo valor de partida.
+  applyDrugPolicyRegimePressure(newState);
+  // F5.3: presión mensual de inversión cultural sobre pluralismo político —
+  // mismo criterio de orden que la línea anterior (después de
+  // regenerateRegimeMetrics, para que no se cancele el mismo turno).
+  applyCulturalInvestmentRegimePressure(newState);
+  // Fase 4 (Justicia Capa A): presión mensual de acceso estatal regional
+  // sobre independencia judicial — mismo criterio de orden.
+  applyRegionalJusticeAccessPressure(newState);
+
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 11: Disparar eventos aleatorios
   // (se ejecuta ANTES de la aprobación para que los eventos del mes
@@ -981,173 +1122,82 @@ export function processTurn(
   // subordinación militar, libertades civiles) también tiene destino: choques o estado persistente.
   addEventShocks(newState, eventDeltas);
   applyEventStateEffects(newState, eventDeltas);
-  newState.gdp = calculateGDP(newState);
+  // PIB con la cadena completa (infraestructura, régimen, regiones, tratados) y los choques de los eventos de este mes
+  newState.gdp = calculateGDPWithTreaties(newState, newState.economicSectors, newState.infrastructures, currentRegimeType);
   newState.sickRate = calculateHealthRegional(newState);
-  newState.crimeRate = calculateCrime(newState);
+  newState.crimeRate = calculateCrimeRateWithRegions(newState, newState.securityCategories);
   // Sin piso en 0: un desastre que supera la caja se financia con deuda al cerrar el mes.
   newState.treasury -= eventDeltas.treasuryDelta;
   // Un ataque especulativo baja la calificación (se aplica al puntaje del mes anterior; el paso 13b lo actualiza)
   if (eventDeltas.creditScoreDelta > 0 && typeof newState.creditScore === "number") {
     newState.creditScore = Math.max(0, newState.creditScore - eventDeltas.creditScoreDelta);
   }
-  newState.foodSecurity = calculateFoodSecurity(newState);
+  newState.foodSecurity = calculateFoodSecurityWithRegions(newState);
   newState.inflation = Math.max(0, Math.min(100, newState.inflation + eventDeltas.inflationDelta));
-  newState.unemploymentRate = calculateUnemployment(newState);
+  newState.unemploymentRate = calculateUnemploymentWithLaborSegments(newState);
 
   // ═══════════════════════════════════════════════════════════════════════
-  // PASO 11c: Disparar crisis sanitarias específicas (Salud-3B-ii)
-  // Cinco crisis conectadas al catálogo de enfermedades, saturación
-  // hospitalaria, comercio exterior, corrupción y sistema de justicia.
+  // PASO 11c: Disparar crisis por ministerio (registro CRISIS_DETECTORS)
+  // F1.3: antes este paso invocaba las 5 crisis de Salud por nombre, en
+  // secuencia, con notificaciones entretejidas inline. Ahora recorre
+  // CRISIS_DETECTORS sin conocer el ministerio o los detalles de cada una —
+  // añadir una crisis nueva (de cualquier ministerio) es añadir una entrada
+  // al registro en su archivo del motor, no editar este paso.
   // ═══════════════════════════════════════════════════════════════════════
 
-  // Determinar si una MEDICAL_RESEARCH LRD se completó este mes
-  const researchCompletedThisMonth = (lrdResult.completed ?? []).some(
-    (lrd) => lrd.type === "MEDICAL_RESEARCH",
-  );
-
-  // Determinar si ya había escasez de medicamentos activa
-  const wasMedicationShortage = newState.events.some(
-    (e) => e.type === "MEDICATION_SHORTAGE" && !e.resolvedAt,
-  );
-
-  // Trackear enfermedades que ya recibieron avance médico
-  const alreadyBenefitedDiseaseIds = newState.events
-    .filter((e) => e.type === "MEDICAL_BREAKTHROUGH" && e.effectsApplied)
-    .map((e) => (e.effectsApplied as Record<string, unknown>).diseaseId as string)
-    .filter(Boolean);
+  const crisisContext: CrisisContext = {
+    completedLRDTypes: (lrdResult.completed ?? []).map((lrd) => lrd.type),
+    generalApproval: currentApproval(newState),
+  };
 
   const autoProposedLaws: string[] = [];
 
-  // Crisis 1: Brote epidémico (reemplaza al viejo EPIDEMIC)
-  const outbreakEvents = detectDiseaseOutbreak(newState, rng);
-  for (const ev of outbreakEvents) {
-    newState.events.push(ev);
-    allNewEvents.push(ev);
-    const fx = ev.effectsApplied as Record<string, unknown>;
-    if (fx.autoProposeLaw) {
-      autoProposedLaws.push("estado-emergencia");
-    }
-    allNotifications.push({
-      type: "crisis",
-      title: "Brote epidémico",
-      description: ev.description,
-      severity: ev.severity,
-    });
-  }
-
-  // Crisis 2: Colapso hospitalario
-  const collapseEvents = detectHospitalCollapse(newState, rng);
-  for (const ev of collapseEvents) {
-    newState.events.push(ev);
-    allNewEvents.push(ev);
-    allNotifications.push({
-      type: "crisis",
-      title: "Colapso hospitalario",
-      description: ev.description,
-      severity: ev.severity,
-    });
-  }
-
-  // Crisis 3: Escasez de medicamentos (solo notificacion, mortalidad ya existe)
-  const shortageEvents = detectMedicationShortage(newState, wasMedicationShortage);
-  for (const ev of shortageEvents) {
-    newState.events.push(ev);
-    allNewEvents.push(ev);
-    allNotifications.push({
-      type: "crisis",
-      title: "Escasez de medicamentos",
-      description: ev.description,
-      severity: ev.severity,
-    });
-  }
-
-  // Crisis 4: Escándalo de mala praxis
-  const malpracticeEvents = detectMalpracticeScandal(newState, rng);
-  for (const ev of malpracticeEvents) {
-    newState.events.push(ev);
-    allNewEvents.push(ev);
-    const fx = ev.effectsApplied as Record<string, unknown>;
-    allNotifications.push({
-      type: "crisis",
-      title: "Escándalo de mala praxis",
-      description: ev.description,
-      severity: ev.severity,
-    });
-  }
-
-  // Crisis 5: Avance médico
-  const breakthroughEvents = detectMedicalBreakthrough(
-    newState,
-    rng,
-    researchCompletedThisMonth,
-    alreadyBenefitedDiseaseIds,
-  );
-  for (const ev of breakthroughEvents) {
-    newState.events.push(ev);
-    allNewEvents.push(ev);
-    allNotifications.push({
-      type: "info",
-      title: "Avance médico",
-      description: ev.description,
-      severity: ev.severity,
-    });
-  }
-
-  // ═══════════════════════════════════════════════════════════════════════
-  // PASO 11d: Aplicar efectos de crisis sanitarias + tracking de streaks
-  // ═══════════════════════════════════════════════════════════════════════
-
-  // Efectos de brotes activos (mortalidad temporal decrementada)
-  applyOutbreakEffects(newState, eventsThisMonth);
-
-  // Efectos de escándalo de mala praxis: abrir caso judicial y bajar reputacion
-  const allHealthEvents = newState.events.filter(
-    (e) =>
-      e.year === newState.currentYear &&
-      e.month === newState.currentMonth &&
-      e.type === "MALPRACTICE_SCANDAL",
-  );
-  for (const ev of allHealthEvents) {
-    const fx = ev.effectsApplied as Record<string, unknown>;
-    const dirId = fx.directorOfficialId as string | undefined;
-    if (dirId && fx.opensJudicialCase) {
-      const target = newState.officials.find((o) => o.id === dirId);
-      if (target) {
-        target.reputation = Math.max(0, target.reputation - ((fx.reputationHit as number) ?? 0));
-        // Abrir caso judicial automático
-        const prosecutors = newState.officials.filter(
-          (o) => o.role === "PROSECUTOR" && o.status === "ACTIVE",
-        );
-        const judges = newState.officials.filter(
-          (o) => o.role === "JUDGE" && o.status === "ACTIVE",
-        );
-        if (prosecutors.length > 0 && judges.length > 0) {
-          const newCase = {
-            id: entityId(newState, "auto-malpractice", dirId, newState.currentYear, newState.currentMonth),
-            defendantOfficialId: dirId,
-            caseType: "CORRUPTION" as const,
-            currentPhase: "INVESTIGATION" as const,
-            monthsInPhase: 0,
-            evidenceStrength: 40 + Math.floor(rng() * 30),
-            prosecutorId: prosecutors[0].id,
-            judgeId: judges[0].id,
-            verdict: null as string | null,
-            sentenceMonths: null as number | null,
-          };
-          newState.judicialCases.push(newCase);
-          target.status = "INVESTIGATED";
-          allNotifications.push({
-            type: "case",
-            title: "Caso abierto por mala praxis",
-            description: `Se ha abierto una investigacion judicial contra ${target.name} por el escandalo de mala praxis en el Ministerio de Salud.`,
-          });
+  for (const detectors of Object.values(CRISIS_DETECTORS)) {
+    for (const detector of detectors) {
+      const events = detector.detect(newState, rng, crisisContext);
+      for (const ev of events) {
+        newState.events.push(ev);
+        allNewEvents.push(ev);
+        const fx = ev.effectsApplied as Record<string, unknown>;
+        if (fx.autoProposeLaw) {
+          autoProposedLaws.push("estado-emergencia");
         }
+        allNotifications.push({
+          type: detector.notificationType,
+          title: detector.notificationTitle,
+          description: ev.description,
+          severity: ev.severity,
+        });
       }
+    }
+  }
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PASO 11d: Aplicar efectos de crisis + tracking de streaks
+  // ═══════════════════════════════════════════════════════════════════════
+
+  for (const detectors of Object.values(CRISIS_DETECTORS)) {
+    for (const detector of detectors) {
+      const extraNotifications = detector.applyEffects?.(newState, rng) ?? [];
+      allNotifications.push(...extraNotifications);
     }
   }
 
   // Actualizar streak de eficiencia de Salud (para avance medico Crisis 5)
   updateEfficiencyStreak(newState);
+
+  // ═══════════════════════════════════════════════════════════════════════
+  // PASO 11e: Detectar decisiones bloqueantes (F2.1, SPEC §7.10)
+  // Revisa los eventos generados hasta ahora este mes (PASO 9-11d, de
+  // cualquier sistema) contra CRISIS_DECISIONS. Si alguno bloquea,
+  // advanceMonth (app/actions/turn.ts) rechazara el proximo avance hasta
+  // que el jugador la resuelva via resolvePendingDecision.
+  // ═══════════════════════════════════════════════════════════════════════
+
+  newState.pendingDecisions = [
+    ...(newState.pendingDecisions ?? []),
+    ...detectNewPendingDecisions(allNewEvents),
+  ];
 
   // ═══════════════════════════════════════════════════════════════════════
   // PASO 12: Generar coberturas mediáticas (eventos + decisiones)
@@ -1359,6 +1409,50 @@ export function processTurn(
         newState.events.push(electionEvent);
         allNewEvents.push(electionEvent);
       }
+    }
+  }
+
+  // Elecciones legislativas (F2.2, SPEC §4.2): recompone el Congreso cada
+  // SENATE_ELECTION_CYCLE_YEARS. Independiente de las presidenciales
+  // (default 5 años) — pueden coincidir o no en el mismo mes. Antes de F2.2
+  // las bancas se generaban una vez al crear la partida y nunca cambiaban.
+  if (!gameOver) {
+    const totalMonths = (newState.currentYear - 1) * 12 + newState.currentMonth;
+    const legislativeCycleMonths = BALANCE.SENATE_ELECTION_CYCLE_YEARS * 12;
+    if (totalMonths > 0 && totalMonths % legislativeCycleMonths === 0 && newState.currentMonth === 0) {
+      const legislativeResult = runLegislativeElection(
+        newState.parties,
+        newState.senators,
+        postApproval,
+        rng,
+        `${newState.currentYear}-${newState.currentMonth}`,
+      );
+      newState.parties = legislativeResult.parties;
+      newState.senators = legislativeResult.senators;
+
+      const winner = legislativeResult.parties.find((p) => p.id === legislativeResult.winningPartyId);
+      const winnerLabel = winner
+        ? `${winner.name} obtiene la mayor bancada con ${winner.seatsLower + winner.seatsUpper} escaños combinados.`
+        : "Se han celebrado elecciones legislativas.";
+
+      allNotifications.push({
+        type: "info",
+        title: "Elecciones legislativas",
+        description: `Se han celebrado elecciones legislativas. ${winnerLabel}`,
+      });
+
+      const legislativeElectionEvent = {
+        id: `legislative-election-${newState.currentYear}-${newState.currentMonth}`,
+        type: "OTHER",
+        severity: 20,
+        year: newState.currentYear,
+        month: newState.currentMonth,
+        description: `Elecciones legislativas: ${winnerLabel}`,
+        effectsApplied: {} as Record<string, unknown>,
+        resolvedAt: null,
+      };
+      newState.events.push(legislativeElectionEvent);
+      allNewEvents.push(legislativeElectionEvent);
     }
   }
 

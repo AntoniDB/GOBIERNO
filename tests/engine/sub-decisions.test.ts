@@ -101,6 +101,8 @@ describe("la UI y el motor coinciden", () => {
     HealthDecisions: "HEALTH", EducationDecisions: "EDUCATION", EconomyDecisions: "ECONOMY",
     DefenseDecisions: "DEFENSE", SecurityDecisions: "SECURITY", JusticeDecisions: "JUSTICE",
     AgricultureDecisions: "AGRICULTURE", SocialDevelopmentDecisions: "SOCIAL_DEVELOPMENT",
+    InfrastructureDecisions: "INFRASTRUCTURE", ForeignAffairsDecisions: "FOREIGN_AFFAIRS", EnvironmentDecisions: "ENVIRONMENT",
+    LaborDecisions: "LABOR", CultureDecisions: "CULTURE", ScienceTechDecisions: "SCIENCE_TECH",
   };
 
   // Controles de la UI: { ministerio.clave → { tipo, min, max, step, derivado } }

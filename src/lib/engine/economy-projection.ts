@@ -36,6 +36,7 @@ import {
   exportTaxRevenue,
 } from "./foreign-trade";
 import { ftaCoverage } from "./free-trade";
+import { calculateRegimeType } from "./geopolitics";
 import { fdiIndexOf, fdiTarget, incentiveCost, monthlyRemittances, nextFdi } from "./foreign-investment";
 import { debtToGdp, monthlyDebtInterest } from "./fiscal";
 import { ratingFromScore, type Rating } from "./rating";
@@ -146,7 +147,7 @@ export function projectEconomyMonth(state: GameState, input: TurnInput = {}): Ec
   );
   const intervention = interventionCost(fx.avoidedMove, monthlyGdp);
   s.exchangeRate = fx.rate;
-  s.foreignInvestment = nextFdi(fdiIndexOf(s), fdiTarget(s));
+  s.foreignInvestment = nextFdi(fdiIndexOf(s), fdiTarget(s, calculateRegimeType(s)));
 
   // 4. Caja y 13b. Deuda del mes (nueva, amortizada o monetizada con los mercados cerrados)
   const cashBalance = revenue + emission + tariffNet + exportTax - expenses - otherOutflows - intervention - incentivesCost;

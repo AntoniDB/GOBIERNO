@@ -2,7 +2,7 @@
 // El país atrae capital según su clima de negocios; lo que ya entró se acumula en un índice (100 = inicial) que se
 // acerca con inercia a un objetivo. Ver BALANCE.md, "Inversión extranjera":
 //   clima    = 1 + W_RATING × (calificación − REF)/100 + W_CORRUPTION × (REF − corrupción)/100 + W_OPENNESS × (apertura − 50)/50
-//              + W_TAX × (25 − impuesto de sociedades)/100 + W_INCENTIVE × incentivos/100
+//              + W_TAX × (25 − impuesto de sociedades)/100 + W_INCENTIVE × incentivos/100 + W_REGIME × factor del régimen político
 //   objetivo = clamp(100 × clima, FDI_MIN, FDI_MAX);   índice += FDI_ADJUST × (objetivo − índice)
 // Con d = índice/100 − 1 (0 en el estado inicial, así que el equilibrio no cambia):
 //   PIB × (1 + FDI_GDP_EFFECT × d)   desempleo −FDI_UNEMPLOYMENT_EFFECT × d   remesas = FDI_YIELD × d × PIB/12 (suman a las importaciones)
@@ -27,7 +27,7 @@ export function fdiIndexOf(state: Pick<GameState, "foreignInvestment">): number 
 export const fdiDelta = (state: Pick<GameState, "foreignInvestment">): number => fdiIndexOf(state) / BALANCE.FDI_BASE - 1;
 
 /** Clima de negocios (1 = neutro de referencia). */
-export function fdiClimate(state: MinistriesOf & Pick<GameState, "officials" | "creditScore">): number {
+export function fdiClimate(state: MinistriesOf & Pick<GameState, "officials" | "creditScore">, regimeType?: string): number {
   const ministries = state.ministries ?? [];
   const score = typeof state.creditScore === "number" && Number.isFinite(state.creditScore) ? state.creditScore : BALANCE.FDI_RATING_REF;
   const corruption = calculateGlobalCorruption(state.officials ?? []);
@@ -36,12 +36,22 @@ export function fdiClimate(state: MinistriesOf & Pick<GameState, "officials" | "
     + BALANCE.FDI_W_CORRUPTION * (BALANCE.FDI_CORRUPTION_REF - corruption) / 100
     + BALANCE.FDI_W_OPENNESS * (economyDecision(ministries, "politicaIndustrial") - 50) / 50
     + BALANCE.FDI_W_TAX * (NEUTRAL_SOCIEDADES - economyDecision(ministries, "impuestoSociedades")) / 100
-    + BALANCE.FDI_W_INCENTIVE * economyDecision(ministries, "incentivosInversion") / 100;
+    + BALANCE.FDI_W_INCENTIVE * economyDecision(ministries, "incentivosInversion") / 100
+    + BALANCE.FDI_W_REGIME * regimeFdiFactor(regimeType);
+}
+
+/**
+ * Efecto del régimen político sobre la inversión extranjera (SPEC §4.6: "Democracia plena: inversión extranjera +20 %").
+ * Sin régimen conocido (estados mínimos, proyecciones sin clasificar) vale 0: no mueve el clima.
+ */
+export function regimeFdiFactor(regimeType?: string): number {
+  if (!regimeType) return 0;
+  return (BALANCE.GEOPOLITICS_FOREIGN_INVESTMENT_BY_REGIME as Record<string, number>)[regimeType] ?? 0;
 }
 
 /** Índice al que tiende la inversión con el clima actual. */
-export function fdiTarget(state: MinistriesOf & Pick<GameState, "officials" | "creditScore">): number {
-  return clamp(BALANCE.FDI_BASE * fdiClimate(state), BALANCE.FDI_MIN, BALANCE.FDI_MAX);
+export function fdiTarget(state: MinistriesOf & Pick<GameState, "officials" | "creditScore">, regimeType?: string): number {
+  return clamp(BALANCE.FDI_BASE * fdiClimate(state, regimeType), BALANCE.FDI_MIN, BALANCE.FDI_MAX);
 }
 
 /** Próximo índice: recorre FDI_ADJUST de la distancia al objetivo. */

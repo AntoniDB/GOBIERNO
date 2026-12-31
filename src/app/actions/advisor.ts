@@ -6,7 +6,8 @@ import { generateNarrative } from "@/lib/ai/generator";
 import { buildAdvisorPrompt } from "@/lib/ai/prompts/advisor";
 import { isAiAvailable } from "@/lib/ai/config";
 import { BALANCE } from "@/lib/balance";
-import type { GameState, TurnInput } from "@/lib/engine/types";
+import type { TurnInput } from "@/lib/engine/types";
+import type { AiGameContext } from "@/lib/ai/types";
 
 export interface AdvisorReport {
   markdown: string;
@@ -15,8 +16,15 @@ export interface AdvisorReport {
   error?: string;
 }
 
-/** Min, MonthSnapshot y LawCatalog necesarios para popular indicadores actuales */
-async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | null> {
+/**
+ * Min, MonthSnapshot y LawCatalog necesarios para popular indicadores actuales.
+ * Devuelve `AiGameContext` (no `GameState` completo) — `buildAdvisorPrompt`
+ * solo lee este subconjunto; declarar `GameState` completo obligaba a
+ * construir ~22 campos que nunca se llenaban (KNOWN_ISSUES.md #7, auditoría
+ * de documentación sept 2026). `senators` se eliminó del `include`: se
+ * consultaba y mapeaba pero nunca se usaba en el prompt ni se devolvía.
+ */
+async function loadGameStateWithSnapshot(gameId: string): Promise<AiGameContext | null> {
   const [game, snapshot] = await Promise.all([
     prisma.game.findUnique({
       where: { id: gameId },
@@ -24,7 +32,6 @@ async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | nu
         ministries: true,
         officials: true,
         parties: true,
-        senators: true,
         activeLaws: true,
         judicialCases: true,
         organisms: true,
@@ -87,19 +94,6 @@ async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | nu
     popularity: p.popularity,
     seatsLower: p.seatsLower,
     seatsUpper: p.seatsUpper,
-  }));
-
-  const senators = game.senators.map((s) => ({
-    id: s.id,
-    partyId: s.partyId,
-    name: s.name,
-    personalIdeology: (s.personalIdeology ?? {
-      economic: 0,
-      social: 0,
-      authority: 0,
-    }) as { economic: number; social: number; authority: number },
-    chamber: s.chamber as "LOWER" | "UPPER",
-    loyalty: s.loyalty,
   }));
 
   const activeLaws = game.activeLaws.map((al) => ({
@@ -176,7 +170,6 @@ async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | nu
     currentMonth: game.currentMonth,
     treasury: snapshot?.treasury ?? game.treasury,
     population: snapshot?.population ?? game.population,
-    seed: game.seed,
     gdp: snapshot?.gdp ?? 0,
     povertyRate: snapshot?.povertyRate ?? 0,
     unemploymentRate: snapshot?.unemploymentRate ?? 0,
@@ -188,7 +181,6 @@ async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | nu
     ministries,
     officials,
     parties,
-    senators,
     activeLaws,
     judicialCases,
     organisms,
@@ -201,27 +193,9 @@ async function loadGameStateWithSnapshot(gameId: string): Promise<GameState | nu
       civilLiberties: 70,
       transparency: 50,
       militarySubordination: 60,
-    }) as unknown as GameState["regimeMetrics"],
+    }) as unknown as AiGameContext["regimeMetrics"],
     media,
     events,
-    consecutiveLowApprovalMonths: game.consecutiveLowApprovalMonths ?? 0,
-    lifeExpectancy: 68,
-    longRunningDecisions: [],
-    // Estado de salud/comercio no se usa en los prompts de IA: valores neutros.
-    programs: [],
-    resourceStocks: [],
-    regions: [],
-    diseases: [],
-    diseasePrevalences: [],
-    diseaseMortality: 0,
-    healthEfficiencyStreak: 0,
-    consecutiveSaturationMonths: {},
-    sanctionsMultiplier: 1,
-    tradeGoods: [],
-    tradeFlows: [],
-    tradeBalance: 0,
-    totalImports: 0,
-    totalExports: 0,
   };
 }
 

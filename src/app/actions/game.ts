@@ -7,6 +7,7 @@ import { auth } from "@/auth";
 import { ensureSeedIntegrity } from "@/lib/seed-integrity";
 import { initialEconomy, snapshotIndicators } from "@/lib/initial-economy";
 import { cycleFromJson } from "@/lib/engine/business-cycle";
+import { scaleByPopulation } from "@/lib/balance";
 import type {
   GameState,
   RegimeMetricsState,
@@ -14,6 +15,8 @@ import type {
   LawCatalogEntry,
   Ideology,
   RegionState,
+  TradeGoodCategory,
+  TradeFlowDirection,
 } from "@/lib/engine/types";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
@@ -52,6 +55,22 @@ async function fetchGameData(gameId: string) {
       diseases: true,
       diseasePrevalences: true,
       programs: true,
+      tradeGoods: true,
+      tradeFlows: true,
+      pendingDecisions: true,
+      educationLevels: true,
+      economicSectors: true,
+      securityCategories: true,
+      defenseBranches: true,
+      justiceCaseloads: true,
+      agricultureSectors: true,
+      socialProgramCoverages: true,
+      infrastructures: true,
+      countries: true,
+      populationSegments: true,
+      treaties: true,
+      laborSegments: true,
+      scienceFields: true,
     },
   });
 }
@@ -66,6 +85,7 @@ function buildGameState(
   lawCatalogMap: Map<string, LawCatalogEntry>,
 ): GameState {
   const initial = initialEconomy(game.preset, game.difficulty);
+  const population = latestSnapshot?.population ?? initial.population;
   return {
     gameId: game.id,
     countryName: game.countryName,
@@ -92,6 +112,36 @@ function buildGameState(
     foreignInvestment: game.foreignInvestment ?? 100,
     businessCycle: cycleFromJson(game.businessCycle),
     consecutiveLowApprovalMonths: (game as Record<string, unknown>).consecutiveLowApprovalMonths as number ?? 0,
+    // Comercio exterior (Salud-3B-i) — antes ausente de este hidratador: el
+    // dashboard mostraba el panel de comercio vacio hasta el primer
+    // advanceMonth (que sí lo hidrataba). Corregido junto con F0.2.
+    sanctionsMultiplier: (game as Record<string, unknown>).sanctionsMultiplier as number ?? 1.0,
+    tradeBalance: latestSnapshot?.tradeBalance ?? 0,
+    totalImports: latestSnapshot?.totalImports ?? 0,
+    totalExports: latestSnapshot?.totalExports ?? 0,
+    tradeGoods: (game.tradeGoods ?? []).map((tg: Record<string, unknown>) => ({
+      id: tg.id as string,
+      gameId: tg.gameId as string,
+      key: tg.key as string,
+      category: tg.category as TradeGoodCategory,
+      name: tg.name as string,
+      description: tg.description as string | null,
+      baseCostPerUnit: tg.baseCostPerUnit as number,
+      unitDescription: tg.unitDescription as string,
+      demandPerCapita: tg.demandPerCapita as number,
+    })),
+    tradeFlows: (game.tradeFlows ?? []).map((tf: Record<string, unknown>) => ({
+      id: tf.id as string,
+      gameId: tf.gameId as string,
+      tradeGoodId: tf.tradeGoodId as string,
+      direction: tf.direction as TradeFlowDirection,
+      monthlyVolume: tf.monthlyVolume as number,
+      targetVolume: tf.targetVolume as number,
+      unitCost: tf.unitCost as number,
+      sanctionsMultiplier: (tf.sanctionsMultiplier as number) ?? 1.0,
+      monthlyCost: tf.monthlyCost as number,
+      isActive: tf.isActive as boolean,
+    })),
     ministries: game.ministries.map((m: Record<string, unknown>) => ({
       id: m.id as string,
       key: m.key as string,
@@ -139,11 +189,18 @@ function buildGameState(
     })),
     activeLaws: game.activeLaws.map((al: Record<string, unknown>) => {
       const cat = lawCatalogMap.get(al.lawKey as string);
+      // LawCatalog es global (sin gameId): sus costos estan calibrados contra
+      // REFERENCE_POPULATION y se escalan aqui a la poblacion de ESTA partida
+      // (KNOWN_ISSUES.md #4). Nunca se persisten escalados.
+      const effectsJson = { ...(cat?.effectsJson ?? {}) } as Record<string, unknown>;
+      if (typeof effectsJson.monthlyCost === "number") {
+        effectsJson.monthlyCost = scaleByPopulation(effectsJson.monthlyCost, population);
+      }
       return {
         id: al.id as string,
         lawKey: al.lawKey as string,
         activatedAt: (al.activatedAt as Date).toISOString(),
-        effectsJson: (cat?.effectsJson ?? {}) as Record<string, unknown>,
+        effectsJson,
       };
     }),
     judicialCases: game.judicialCases.map((jc: Record<string, unknown>) => ({
@@ -264,11 +321,106 @@ function buildGameState(
     programs: (game.programs ?? []).map((p: Record<string, unknown>) => ({
       id: p.id as string,
       type: p.type as string,
+      ministryKey: (p.ministryKey as string) ?? "HEALTH",
       parameters: (p.parameters ?? {}) as Record<string, unknown>,
       monthlyCost: p.monthlyCost as number,
       status: p.status as string,
       startedAt: (p.startedAt as Date).toISOString(),
       deactivatedAt: p.deactivatedAt ? (p.deactivatedAt as Date).toISOString() : null,
+    })),
+    pendingDecisions: (game.pendingDecisions ?? []).map((pd: Record<string, unknown>) => ({
+      id: pd.id as string,
+      decisionKey: pd.decisionKey as string,
+      eventType: pd.eventType as string,
+      context: (pd.context ?? {}) as Record<string, unknown>,
+      createdAt: (pd.createdAt as Date).toISOString(),
+      resolvedAt: pd.resolvedAt ? (pd.resolvedAt as Date).toISOString() : null,
+      chosenOptionKey: pd.chosenOptionKey as string | null,
+    })),
+    educationLevels: (game.educationLevels ?? []).map((l: Record<string, unknown>) => ({
+      id: l.id as string,
+      level: l.level as "PRIMARY" | "SECONDARY" | "TERTIARY",
+      enrollmentRate: l.enrollmentRate as number,
+      dropoutRate: l.dropoutRate as number,
+      completionRate: l.completionRate as number,
+      qualityIndex: l.qualityIndex as number,
+    })),
+    economicSectors: (game.economicSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "PRIMARY" | "INDUSTRIAL" | "SERVICES",
+      productivity: s.productivity as number,
+      outputShare: s.outputShare as number,
+    })),
+    securityCategories: (game.securityCategories ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      category: c.category as "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING",
+      incidenceRate: c.incidenceRate as number,
+      clearanceRate: c.clearanceRate as number,
+    })),
+    defenseBranches: (game.defenseBranches ?? []).map((b: Record<string, unknown>) => ({
+      id: b.id as string,
+      branch: b.branch as "ARMY" | "NAVY" | "AIR_FORCE",
+      readiness: b.readiness as number,
+      loyalty: b.loyalty as number,
+    })),
+    justiceCaseloads: (game.justiceCaseloads ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      caseType: c.caseType as "CORRUPTION" | "CRIMINAL" | "CIVIL",
+      backlogRate: c.backlogRate as number,
+      convictionRate: c.convictionRate as number,
+    })),
+    agricultureSectors: (game.agricultureSectors ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      sector: s.sector as "SMALLHOLDER" | "AGROINDUSTRY",
+      yield: s.yield as number,
+      landShare: s.landShare as number,
+    })),
+    socialProgramCoverages: (game.socialProgramCoverages ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      group: c.group as "CHILDREN" | "ELDERLY" | "WOMEN",
+      coverageRate: c.coverageRate as number,
+      effectivenessRate: c.effectivenessRate as number,
+    })),
+    infrastructures: (game.infrastructures ?? []).map((i: Record<string, unknown>) => ({
+      id: i.id as string,
+      type: i.type as "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING",
+      coveragePercent: i.coveragePercent as number,
+      condition: i.condition as number,
+    })),
+    countries: (game.countries ?? []).map((c: Record<string, unknown>) => ({
+      id: c.id as string,
+      name: c.name as string,
+      relationStatus: c.relationStatus as "ALLY" | "NEUTRAL" | "HOSTILE",
+      militaryPower: c.militaryPower as number,
+      economicPower: c.economicPower as number,
+      isNeighbor: c.isNeighbor as boolean,
+    })),
+    populationSegments: (game.populationSegments ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      ageGroup: s.ageGroup as "CHILDREN" | "WORKING_AGE" | "ELDERLY",
+      populationPercent: s.populationPercent as number,
+      birthRate: s.birthRate as number,
+      deathRate: s.deathRate as number,
+    })),
+    treaties: (game.treaties ?? []).map((t: Record<string, unknown>) => ({
+      id: t.id as string,
+      countryId: t.countryId as string,
+      type: t.type as string,
+      isActive: t.isActive as boolean,
+      signedAt: (t.signedAt as Date).toISOString(),
+    })),
+    laborSegments: (game.laborSegments ?? []).map((s: Record<string, unknown>) => ({
+      id: s.id as string,
+      segment: s.segment as "FORMAL" | "INFORMAL",
+      share: s.share as number,
+      protectionCoverage: s.protectionCoverage as number,
+      productivity: s.productivity as number,
+    })),
+    scienceFields: (game.scienceFields ?? []).map((f: Record<string, unknown>) => ({
+      id: f.id as string,
+      field: f.field as "BASIC" | "APPLIED",
+      outputIndex: f.outputIndex as number,
+      commercializationRate: f.commercializationRate as number,
     })),
   };
 }
@@ -298,6 +450,10 @@ async function verifyOwnership(gameId: string): Promise<string> {
 export async function getGameState(gameId: string): Promise<GameState | null> {
   await verifyOwnership(gameId);
   await ensureSeedIntegrity(prisma, gameId);
+
+  // Siembra lo que falte antes de leer (KNOWN_ISSUES.md #2). Idempotente y
+  // barato — solo escribe si faltan enfermedades o bienes comerciables.
+  await ensureSeedIntegrity(gameId);
 
   const [game, latestMetrics, latestSnapshot, lawCatalog] = await Promise.all([
     fetchGameData(gameId),

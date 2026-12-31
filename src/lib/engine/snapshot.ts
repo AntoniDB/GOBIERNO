@@ -7,16 +7,19 @@ import { currentApproval } from "./approval";
 import { calculateGlobalCorruption } from "./corruption";
 import { classifyRegime } from "./regime";
 import {
-  calculatePoverty,
-  calculateUnemployment,
   calculateHealthRegional,
-  calculateFoodSecurity,
-  calculateCrime,
-  calculateEducation,
   calculateGini,
 } from "./indicators";
 import { calculateGDP } from "./economy";
 import { BALANCE } from "../balance";
+import { updateEducationLevels } from "./education";
+import { updateEconomicSectors } from "./economic-sectors";
+import { updateSecurityCategories } from "./security";
+import { updateAgricultureSectors } from "./agriculture";
+import { updateSocialProgramCoverages } from "./social-development";
+import { updateInfrastructures, calculateCrimeRateWithRegions, calculateEducationLevelWithRegions, calculatePovertyWithRegionalDispersion, calculateFoodSecurityWithRegions } from "./infrastructure";
+import { calculateGDPWithTreaties } from "./geopolitics";
+import { updateLaborSegments, calculateUnemploymentWithLaborSegments } from "./labor";
 
 /**
  * Crea un snapshot mensual del estado del país.
@@ -37,16 +40,42 @@ export function createMonthSnapshot(
   // ── Eventos de este mes ────────────────────────────────────────────────
 
   // ── Indicadores sociales (desde indicators.ts) ─────────────────────────
-  const povertyRate = calculatePoverty(state);
-  const unemploymentRate = calculateUnemployment(state);
+  // F3.7/Fase 4: catálogo de cobertura social + penalización por dispersión
+  // regional de pobreza (Desarrollo Social Capa A), no el legacy
+  // `calculatePoverty` simple ni solo el catálogo de cobertura.
+  const freshSocialCoverages = updateSocialProgramCoverages(state);
+  const povertyRate = calculatePovertyWithRegionalDispersion(state, freshSocialCoverages);
+  // Nucleo comun de Trabajo (profundizacion de F5.3): catalogo de segmentos,
+  // no el wrapper simple. Solo lectura — no muta state.laborSegments (esta
+  // funcion no persiste), mismo patron que calculateEducationLevelWithRegions.
+  const unemploymentRate = calculateUnemploymentWithLaborSegments(state, updateLaborSegments(state));
   const sickRate = calculateHealthRegional(state);
-  const foodSecurity = calculateFoodSecurity(state);
-  const crimeRate = calculateCrime(state);
-  const educationLevel = calculateEducation(state);
+  // F3.6: catálogo de sectores + importaciones, no el legacy `foodSecurity` simple.
+  const freshAgricultureSectors = updateAgricultureSectors(state);
+  // F5.3/Fase 4: bono/penalidad de calidad ambiental (Medio Ambiente) +
+  // bono/penalidad de infraestructura rural regional (Agricultura Capa A).
+  const foodSecurity = calculateFoodSecurityWithRegions(state, freshAgricultureSectors);
+  // F3.3/Fase 4: agregado del catálogo por categoría + penalización/bono
+  // por acceso estatal regional (Seguridad Capa A), no el legacy
+  // `crimeRate` simple ni solo el agregado de categorías.
+  const crimeRate = calculateCrimeRateWithRegions(state, updateSecurityCategories(state));
+  // F3.1/Fase 4: agregado del catálogo por nivel + bono/penalización por
+  // infraestructura regional (Educación Capa A), no el legacy
+  // eficiencia×presupuesto ni solo el agregado de niveles.
+  const educationLevel = calculateEducationLevelWithRegions(state, updateEducationLevels(state));
   // La inflación tiene memoria: se toma la del estado (paso 8 + shocks de eventos), no se recalcula
   const inflation = state.inflation;
   const gini = calculateGini(state, state.activeLaws);
-  const gdp = calculateGDP(state);
+  // F3.2: catálogo de sectores recalculado fresco (mismo motivo que educationLevel arriba).
+  const freshSectors = updateEconomicSectors(state);
+  // F5.1: bono de infraestructura, no el legacy `calculateGDPWithSectors` solo.
+  const freshInfrastructures = updateInfrastructures(state);
+  // F5.2/Fase 4/tratados: bono/penalidad de inversion extranjera por
+  // regimen + penalizacion por dispersion regional de infraestructura
+  // (Economía Capa A) + bono por alianzas activas, no el legacy
+  // `calculateGDPWithInfrastructure` solo. regimeType se recalcula adentro
+  // (no se reutiliza el de mas abajo para no reordenar esta funcion).
+  const gdp = calculateGDPWithTreaties(state, freshSectors, freshInfrastructures);
 
   // ── Aprobación general (la vigente, con inercia: paso 13 del turno) ─────
   const approval = currentApproval(state);

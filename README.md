@@ -132,7 +132,7 @@ src/
 │   ├── page.tsx              # Landing page
 │   ├── (game)/               # Layout del juego (sidebar + HUD)
 │   │   ├── dashboard/        # Panel principal
-│   │   ├── ministerios/      # 8 ministerios con sub-decisiones
+│   │   ├── ministerios/      # 14 ministerios con sub-decisiones
 │   │   ├── congreso/         # Leyes, Senado, partidos
 │   │   ├── justicia/         # Casos judiciales, funcionarios, organismos
 │   │   ├── poblacion/        # 4 clases sociales

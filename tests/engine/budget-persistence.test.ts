@@ -32,8 +32,8 @@ function crearEstado(): GameState {
     inflation: 5,
     lifeExpectancy: 68,
     ministries: [
-      { id: "m-salud", key: "HEALTH", budgetPercent: 10, efficiency: 50, internalCorruption: 5, subDecisions: {}, ministerOfficialId: null, producedResources: {}, consumedResources: {}, healthBudgetSplit: {} },
-      { id: "m-economia", key: "ECONOMY", budgetPercent: 15, efficiency: 50, internalCorruption: 5, subDecisions: {}, ministerOfficialId: null, producedResources: {}, consumedResources: {}, healthBudgetSplit: {} },
+      { id: "m-salud", key: "HEALTH", budgetPercent: 10, efficiency: 50, internalCorruption: 5, subDecisions: {}, ministerOfficialId: null, producedResources: {}, consumedResources: {}, healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 } },
+      { id: "m-economia", key: "ECONOMY", budgetPercent: 15, efficiency: 50, internalCorruption: 5, subDecisions: {}, ministerOfficialId: null, producedResources: {}, consumedResources: {}, healthBudgetSplit: { primary: 50, secondary: 30, tertiary: 20 } },
     ],
     officials: [],
     parties: [],
@@ -53,6 +53,21 @@ function crearEstado(): GameState {
     tradeBalance: 0,
     totalImports: 0,
     totalExports: 0,
+    pendingDecisions: [],
+    educationLevels: [],
+    economicSectors: [],
+    securityCategories: [],
+    defenseBranches: [],
+    justiceCaseloads: [],
+    agricultureSectors: [],
+    socialProgramCoverages: [],
+    infrastructures: [],
+    countries: [],
+    populationSegments: [],
+    treaties: [],
+    laborSegments: [],
+    scienceFields: [],
+    pollutionSources: [],
   };
 }
 

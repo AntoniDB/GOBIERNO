@@ -49,6 +49,13 @@ export const SUB_DECISION_SPECS: Record<string, Record<string, SubDecisionSpec>>
     prioridadAdultosMayores: pct,
     prioridadMujeres: pct,
   },
+  // Ministerios de la segunda ola (Fase 5): cada sub-decisión es una intensidad 0-100 que sus módulos del motor leen directo
+  INFRASTRUCTURE: { inversionMantenimiento: pct, priorizacionUrbanoRural: pct },
+  FOREIGN_AFFAIRS: { prioridadDiplomatica: pct, presupuestoEmbajadas: { type: "number", min: 0, max: 100, step: 5 } },
+  ENVIRONMENT: { regulacionAmbiental: pct, inversionEnergiasLimpias: pct },
+  LABOR: { regulacionLaboral: pct, inversionCapacitacion: pct },
+  CULTURE: { inversionCultural: pct, preservacionPatrimonio: pct },
+  SCIENCE_TECH: { inversionInvestigacion: pct, vinculacionUniversidades: pct, enfoqueAplicado: pct },
 };
 
 const has = (obj: object, key: string) => Object.prototype.hasOwnProperty.call(obj, key);

@@ -119,13 +119,37 @@ enum EventType {
   MEDICATION_SHORTAGE
   MALPRACTICE_SCANDAL
   MEDICAL_BREAKTHROUGH
+  TEACHER_STRIKE
+  BRAIN_DRAIN
   CAPITAL_FLIGHT
+  BANK_RUN
+  ORGANIZED_CRIME_ESCALATION
+  PRISON_RIOT
+  GENERAL_DEFECTION
+  EQUIPMENT_CRISIS
+  JUDICIAL_BACKLOG_CRISIS
+  IMPUNITY_SCANDAL
+  DROUGHT
+  CROP_BLIGHT
+  WELFARE_FRAUD_SCANDAL
+  MARGINALIZED_GROUP_PROTEST
+  INFRASTRUCTURE_COLLAPSE
+  BLACKOUT_CRISIS
+  DIPLOMATIC_ISOLATION
+  LABOR_STRIKE_WAVE
+  INFORMALITY_SURGE
+  RESEARCH_STAGNATION
+  PATENT_FRAUD_SCANDAL
+  WATER_CONTAMINATION_CRISIS
+  NATURAL_DISASTER
   SPECULATIVE_ATTACK
 }
 
 enum TradeGoodCategory {
   MEDICAMENTS_GENERIC
   MEDICAMENTS_BRAND
+  AGRICULTURAL_STAPLE
+  INDUSTRIAL_MANUFACTURED
 }
 
 enum TradeFlowDirection {
@@ -166,12 +190,60 @@ enum LRDecisionType {
   INDUSTRIAL_FISHING
   // Negociación de un acuerdo de libre comercio (Fase 4, entrega C)
   FREE_TRADE_AGREEMENT
+  // Obras y reformas de los demás ministerios (Fase 4 de los ministerios)
+  ECONOMY_FREE_TRADE_ZONE_CONSTRUCTION
+  SECURITY_POLICE_ACADEMY_CONSTRUCTION
+  EDUCATION_UNIVERSITY_CONSTRUCTION
+  DEFENSE_MILITARY_BASE_CONSTRUCTION
+  SOCIAL_COMMUNITY_CENTER_CONSTRUCTION
+  COURTHOUSE_CONSTRUCTION
+  AGRICULTURE_IRRIGATION_SYSTEM_CONSTRUCTION
+  ECONOMY_INDUSTRIAL_PARK_CONSTRUCTION
+  SECURITY_PRISON_REFORM
+  EDUCATION_NATIONAL_LITERACY_PROGRAM
+  DEFENSE_CIVILIAN_CONTROL_REFORM
+  SOCIAL_NATIONAL_CASH_TRANSFER_PROGRAM
+  AGRICULTURE_NATIONAL_MODERNIZATION_PLAN
+  JUSTICE_JUDICIAL_REFORM
 }
 
 enum ProgramType {
   VACCINATION_CAMPAIGN
   PREVENTION_EDUCATION
   MENTAL_HEALTH_PROGRAM
+  SCHOLARSHIP_PROGRAM
+  LITERACY_CAMPAIGN
+  TEACHER_TRAINING
+  EMPLOYMENT_PLAN
+  SME_CREDIT
+  EXPORT_PROMOTION
+  COMMUNITY_POLICING
+  ANTI_TRAFFICKING_TASKFORCE
+  PRISON_REFORM
+  MILITARY_MODERNIZATION
+  OFFICER_LOYALTY_PROGRAM
+  CIVIC_ACTION_PROGRAM
+  ANTI_CORRUPTION_TASKFORCE
+  FAST_TRACK_COURTS
+  JUDICIAL_TRAINING_PROGRAM
+  SMALLHOLDER_SUPPORT_PROGRAM
+  AGRIBUSINESS_MODERNIZATION
+  RURAL_INFRASTRUCTURE_PROGRAM
+  CHILD_WELFARE_PROGRAM
+  ELDERLY_PENSION_PROGRAM
+  WOMEN_EMPOWERMENT_PROGRAM
+  RURAL_ELECTRIFICATION_PROGRAM
+  BROADBAND_EXPANSION_PROGRAM
+  INFRASTRUCTURE_MAINTENANCE_PROGRAM
+  FORMALIZATION_INCENTIVE_PROGRAM
+  UNEMPLOYMENT_INSURANCE_PROGRAM
+  VOCATIONAL_TRAINING_PROGRAM
+  RESEARCH_GRANTS_PROGRAM
+  TECH_TRANSFER_OFFICE_PROGRAM
+  INTERNATIONAL_COLLABORATION_PROGRAM
+  AIR_QUALITY_MONITORING_PROGRAM
+  WATER_TREATMENT_PROGRAM
+  REFORESTATION_PROGRAM
 }
 
 enum ProgramStatus {
@@ -245,6 +317,7 @@ model Game {
   events         Event[]
   mediaCoverages MediaCoverage[]
   countries      Country[]
+  populationSegments PopulationSegment[]
   treaties      Treaty[]
   longRunningDecisions LongRunningDecision[]
   resourceStocks ResourceStock[]
@@ -255,6 +328,17 @@ model Game {
   programs      MinistryProgram[]
   tradeGoods    TradeGood[]
   tradeFlows    TradeFlow[]
+  pendingDecisions PendingDecision[]
+  educationLevels  EducationLevel[]
+  economicSectors  EconomicSector[]
+  securityCategories SecurityCategory[]
+  defenseBranches  DefenseBranch[]
+  justiceCaseloads JusticeCaseload[]
+  agricultureSectors AgricultureSector[]
+  socialProgramCoverages SocialProgramCoverage[]
+  laborSegments LaborSegment[]
+  scienceFields ScienceField[]
+  pollutionSources PollutionSource[]
 
   @@index([userId])
   @@index([status])
@@ -610,6 +694,244 @@ model LongRunningDecision {
   @@index([gameId, status])
 }
 
+// ─── Decisiones bloqueantes ante crisis (F2.1, SPEC §7.10) ───────────────────
+// "Hay un brote de epidemia, ¿declarás cuarentena nacional?" — a diferencia
+// de los eventos pasivos (Event), estas bloquean advanceMonth hasta que el
+// jugador elige una opcion. Autocontenida (no FK a Event: los ids de Event
+// que genera el motor no coinciden con el id autogenerado al persistir —
+// ver ISSUES.md — asi que el contexto para renderizar vive aqui mismo).
+model PendingDecision {
+  id              String    @id @default(uuid())
+  gameId          String
+  /// Clave en CRISIS_DECISIONS (balance.ts), ej: "disease_outbreak_response"
+  decisionKey     String
+  /// EventType que la disparo, solo para trazabilidad/debug
+  eventType       String
+  /// Datos para interpolar en el texto (diseaseName, regionName, severity...)
+  context         Json      @default("{}")
+  createdAt       DateTime  @default(now())
+  resolvedAt      DateTime?
+  chosenOptionKey String?
+
+  game            Game      @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@index([gameId])
+  @@index([gameId, resolvedAt])
+}
+
+// ─── Catálogo de niveles educativos (F3.1) ───────────────────────────────────
+// Sustituye al educationLevel agregado (solo eficiencia×presupuesto) por un
+// desglose real por etapa — igual que Disease reemplazó al sickRate agregado
+// en Salud-3A Capa C. Un row por nivel (PRIMARY/SECONDARY/TERTIARY).
+model EducationLevel {
+  id             String @id @default(uuid())
+  gameId         String
+  /// "PRIMARY" | "SECONDARY" | "TERTIARY"
+  level          String
+  /// % de población en edad escolar matriculada en este nivel
+  enrollmentRate Float  @default(70)
+  /// % de deserción anual
+  dropoutRate    Float  @default(12)
+  /// % que termina el nivel (derivado de enrollment/dropout)
+  completionRate Float  @default(60)
+  /// Calidad educativa 0-100: f(presupuesto asignado a este nivel, eficiencia
+  /// del ministerio, escasez de docentes)
+  qualityIndex   Float  @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, level])
+  @@index([gameId])
+}
+
+// ─── Catálogo del mercado laboral (Trabajo — núcleo común, sept 2026) ────────
+// Sustituye al `unemploymentRate` agregado (solo capacitacion/regulacion via
+// wrapper) por un desglose real en 2 segmentos — excepcion de 2 categorias,
+// mismo criterio que AgricultureSector (F3.6): el ministerio solo tiene 2
+// sub-decisiones reales (regulacionLaboral/inversionCapacitacion), no 3.
+model LaborSegment {
+  id      String @id @default(uuid())
+  gameId  String
+  /// "FORMAL" | "INFORMAL"
+  segment String
+  /// % de la fuerza laboral empleada en este segmento (FORMAL+INFORMAL=100)
+  share   Float  @default(60)
+  /// Cobertura de proteccion social (seguro, aportes, indemnizacion) 0-100
+  protectionCoverage Float @default(50)
+  /// Productividad 0-100: f(eficiencia del ministerio, capacitacion, escasez de instructores)
+  productivity Float @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, segment])
+  @@index([gameId])
+}
+
+// ─── Catálogo de investigación (Ciencia y Tecnología — núcleo común, sept 2026) ─
+// Reemplaza al productor agregado de `engineers` (solo ministryImpact +
+// vinculacionUniversidades crudos) por un desglose real en 2 campos —
+// excepcion de 2 categorias, mismo criterio que LaborSegment/AgricultureSector:
+// el ministerio solo tiene 2 sub-decisiones reales previas
+// (inversionInvestigacion/vinculacionUniversidades), mas la nueva
+// `enfoqueAplicado` que reparte el presupuesto entre BASIC/APPLIED.
+model ScienceField {
+  id     String @id @default(uuid())
+  gameId String
+  /// "BASIC" | "APPLIED"
+  field  String
+  /// Calidad/rendimiento de la investigacion 0-100
+  outputIndex Float @default(50)
+  /// % del output que se traduce en patentes/productos comercializables 0-100
+  /// (BASIC se mantiene bajo por diseno: no busca comercializar)
+  commercializationRate Float @default(15)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, field])
+  @@index([gameId])
+}
+
+// ─── Catálogo de contaminación (Ambiente — núcleo común, sept 2026) ──────────
+// Primer catálogo real de Ambiente — antes solo wrappers computados
+// (calidad ambiental, emisiones). 3 categorías (AIR/WATER/SOIL, mismo
+// default que EducationLevel/EconomicSector/SecurityCategory). Corrige de
+// paso un hallazgo real: `inversionEnergiasLimpias` era una sub-decision
+// sembrada y renderizada en UI pero sin ningun efecto en el motor — este
+// catalogo le da el primero.
+model PollutionSource {
+  id     String @id @default(uuid())
+  gameId String
+  /// "AIR" | "WATER" | "SOIL"
+  source String
+  /// Nivel de contaminacion de este medio 0-100
+  pollutionLevel Float @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, source])
+  @@index([gameId])
+}
+
+// ─── Catálogo de sectores económicos (F3.2) ──────────────────────────────────
+// Sustituye al PIB agregado (solo eficiencia×presupuesto) por un desglose
+// por sector, cada uno respondiendo distinto a `politicaIndustrial`: el
+// sector INDUSTRIAL crece con proteccionismo, SERVICES con apertura.
+model EconomicSector {
+  id           String @id @default(uuid())
+  gameId       String
+  /// "PRIMARY" | "INDUSTRIAL" | "SERVICES"
+  sector       String
+  /// Productividad 0-100: f(eficiencia del ministerio, politicaIndustrial)
+  productivity Float  @default(50)
+  /// % del PIB que aporta este sector (suma 100, migra hacia el reparto
+  /// proporcional a la productividad relativa, no se fija directamente)
+  outputShare  Float  @default(33.33)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, sector])
+  @@index([gameId])
+}
+
+// ─── Catálogo de categorías de crimen (F3.3) ─────────────────────────────────
+// Sustituye al `crimeRate` agregado por un desglose por categoría: VIOLENT y
+// PROPERTY bajan con patrullajeUrbano, DRUG_TRAFFICKING baja con una postura
+// represiva de politicaDrogas (a costa de libertades civiles).
+model SecurityCategory {
+  id            String @id @default(uuid())
+  gameId        String
+  /// "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING"
+  category      String
+  /// Incidencia 0-100: f(eficiencia del ministerio, patrullaje/politica de drogas, pobreza/desempleo)
+  incidenceRate Float  @default(30)
+  /// % de casos esclarecidos/perseguidos — deterrencia + insumo futuro para Justicia (F3.5)
+  clearanceRate Float  @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, category])
+  @@index([gameId])
+}
+
+// ─── Catálogo de ramas militares (F3.4) ──────────────────────────────────────
+// Reemplaza el uso agregado de efficiency×budgetPercent en el riesgo de golpe
+// (game-over.ts) por 3 ramas con readiness y loyalty propias — un solo
+// general desleal ya es un riesgo, aunque las otras ramas sean leales.
+model DefenseBranch {
+  id        String @id @default(uuid())
+  gameId    String
+  /// "ARMY" | "NAVY" | "AIR_FORCE"
+  branch    String
+  /// Listeza operativa 0-100: f(eficiencia del ministerio, gastoEquipamiento)
+  readiness Float  @default(35)
+  /// Subordinación al poder civil 0-100: f(militarySubordination del régimen, corrupción del ministerio)
+  loyalty   Float  @default(40)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, branch])
+  @@index([gameId])
+}
+
+// ─── Catálogo de tipos de caso judicial (F3.5) ───────────────────────────────
+// Reemplaza el uso inerte de juecesContratados/prioridadCorrupcion/durezaPenal
+// por un catalogo de 3 tipos de caso (mismos valores que el enum CaseType) con
+// backlog y tasa de condena propias, calculadas a partir de JudicialCase real.
+model JusticeCaseload {
+  id            String @id @default(uuid())
+  gameId        String
+  /// "CORRUPTION" | "CRIMINAL" | "CIVIL"
+  caseType      String
+  /// Mora 0-100: f(dotacion judicial efectiva, casos activos reales de este tipo)
+  backlogRate   Float  @default(40)
+  /// Tasa de condena 0-100: f(dotacion judicial efectiva, durezaPenal en tipos penales)
+  convictionRate Float @default(35)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, caseType])
+  @@index([gameId])
+}
+
+// ─── Catálogo de sectores agrícolas (F3.6) ───────────────────────────────────
+// Único ministerio con solo 2 sub-decisiones en el SPEC (subsidioPequenoProductor,
+// infraestructuraRural) — de ahí 2 sectores en vez de 3 como los anteriores.
+model AgricultureSector {
+  id         String @id @default(uuid())
+  gameId     String
+  /// "SMALLHOLDER" | "AGROINDUSTRY"
+  sector     String
+  /// Rendimiento 0-100: f(eficiencia del ministerio, subsidioPequenoProductor, infraestructuraRural)
+  yield      Float  @default(30)
+  /// % de la producción agrícola nacional que aporta este sector (suma 100, migra hacia el reparto por yield)
+  landShare  Float  @default(50)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, sector])
+  @@index([gameId])
+}
+
+// ─── Catálogo de cobertura de programas sociales (F3.7) ──────────────────────
+// Reemplaza el uso inerte de focalizacion/prioridadNinos/prioridadAdultosMayores/
+// prioridadMujeres por un catalogo de 3 grupos demograficos (1:1 con las 3
+// sub-decisiones de prioridad).
+model SocialProgramCoverage {
+  id                String @id @default(uuid())
+  gameId            String
+  /// "CHILDREN" | "ELDERLY" | "WOMEN"
+  group             String
+  /// % del grupo alcanzado por programas sociales 0-100
+  coverageRate      Float  @default(30)
+  /// Efectividad del programa por persona alcanzada 0-100 (focalizacion sube esto, universalidad lo diluye)
+  effectivenessRate Float  @default(35)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, group])
+  @@index([gameId])
+}
+
 model ResourceStock {
   id           String   @id @default(uuid())
   gameId       String
@@ -629,7 +951,7 @@ model Country {
   id             String @id @default(uuid())
   gameId         String
   name           String
-  relationStatus String @default("neutral")
+  relationStatus String @default("NEUTRAL")
   militaryPower  Float  @default(50)
   economicPower  Float  @default(50)
   isNeighbor     Boolean @default(false)
@@ -639,11 +961,36 @@ model Country {
   @@index([gameId])
 }
 
+// ─── Demografía detallada (PHASE2.md §6) ──────────────────────────────────────
+// Único ítem de PHASE2.md que requiere un modelo nuevo (no reutiliza nada
+// existente como los demás). 3 tramos etarios, mapean con los grupos de
+// SocialProgramCoverage (CHILDREN/ELDERLY, F3.7).
+model PopulationSegment {
+  id                String @id @default(uuid())
+  gameId            String
+  /// "CHILDREN" | "WORKING_AGE" | "ELDERLY"
+  ageGroup          String
+  /// % de la población total en este tramo (los 3 suman 100)
+  populationPercent Float  @default(25)
+  /// Tasa de natalidad anual por mil habitantes en edad de trabajar
+  birthRate         Float  @default(15)
+  /// Tasa de mortalidad anual por mil de este tramo especifico
+  deathRate         Float  @default(8)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@unique([gameId, ageGroup])
+  @@index([gameId])
+}
+
 model Treaty {
   id        String   @id @default(uuid())
   gameId    String
   countryId String
   type      String
+  /// Se pone en false cuando el país deja de estar en relationStatus=ALLY —
+  /// no hay disolución manual del jugador (contenido nuevo, sept 2026).
+  isActive  Boolean  @default(true)
   signedAt  DateTime @default(now())
 
   game      Game     @relation(fields: [gameId], references: [id], onDelete: Cascade)
@@ -699,6 +1046,7 @@ model Infrastructure {
 
   game            Game               @relation(fields: [gameId], references: [id], onDelete: Cascade)
 
+  @@unique([gameId, type])
   @@index([gameId])
 }
 
@@ -728,6 +1076,10 @@ model MinistryProgram {
   id             String          @id @default(uuid())
   gameId          String
   type           ProgramType
+  /// Ministerio dueño del programa (MinistryKey). Default HEALTH: hasta F1
+  /// todo programa era implícitamente de Salud (KNOWN_ISSUES.md, Fase 1).
+  /// Deriva de MINISTRY_PROGRAM_PROFILES[type].ministryKey al crearse.
+  ministryKey    String          @default("HEALTH")
   parameters     Json            @default("{}")
   monthlyCost    Float           @default(0)
   status          ProgramStatus  @default(ACTIVE)
@@ -738,6 +1090,7 @@ model MinistryProgram {
 
   @@index([gameId])
   @@index([gameId, status])
+  @@index([gameId, ministryKey])
   @@index([type])
 }
 

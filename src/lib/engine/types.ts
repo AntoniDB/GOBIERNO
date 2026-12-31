@@ -3,6 +3,52 @@
 // objetos planos, haciéndolo puro, testeable y serializable.
 
 import type { EconomyProjectType } from "./economy-projects";
+/**
+ * Posición ideológica en 3 ejes (-100..100): económico (izq-der), social
+ * (progresista-conservador), autoridad (libertario-autoritario). Usado por
+ * Official, Party, Senator, Media y LawCatalog.idealIdeology.
+ *
+ * NOTA: interfaz reconstruida — se usaba en 6 archivos (candidates.ts,
+ * congress.ts, app/actions/{game,turn,congress}.ts) pero faltaba su
+ * declaración en este archivo, rompiendo `npm run build` (type error) desde
+ * antes de esta sesión. No relacionado con el escalado de costos de F0.1.
+ */
+export interface Ideology {
+  economic: number;
+  social: number;
+  authority: number;
+}
+
+/**
+ * Enfermedad individual del catálogo (Salud-3A). `GameState.diseases` la usa
+ * desde que existe el campo, pero la interfaz nunca se declaró aquí —
+ * `types.ts` no compilaba consigo mismo (`Cannot find name 'DiseaseStateInput'`
+ * en la propia declaración de `GameState`), y `programs.ts`/
+ * `disease-prevalences-panel.tsx` la importaban sin que existiera. Shape
+ * reconstruido contra el mapeo real en `app/actions/game.ts`/`turn.ts`
+ * (hidratación desde Prisma) — análisis de auditoría de documentación, sept
+ * 2026, no relacionado con ninguna fase en curso.
+ */
+export interface DiseaseStateInput {
+  id: string;
+  name: string;
+  category: string;
+  contagionRate: number;
+  mortalityRate: number;
+  prevalence: number;
+  prevalenceBase: number;
+  hasVaccine: boolean;
+  preventionSensitivity: number;
+  monthlyCostPerPatient: number;
+  classAffinity: Record<string, number>;
+}
+
+/** Prevalencia actual de una enfermedad (Salud-3A) — distinto del historial `MonthSnapshotData.diseasePrevalences`. Mismo hallazgo/reconstrucción que `DiseaseStateInput`. */
+export interface DiseasePrevalenceStateInput {
+  id: string;
+  diseaseId: string;
+  currentPrevalence: number;
+}
 
 export interface GameState {
   /** Id de la partida (Game.id). Lo usan los ids que crea el motor para ser únicos entre partidas (ids.ts). */
@@ -80,6 +126,182 @@ export interface GameState {
    * null/ausente = aún sin fijar (se fija al cerrar el primer turno).
    */
   fiscalBaseReference?: number | null;
+  pendingDecisions: PendingDecisionState[];
+  educationLevels: EducationLevelState[];
+  economicSectors: EconomicSectorState[];
+  securityCategories: SecurityCategoryState[];
+  defenseBranches: DefenseBranchState[];
+  justiceCaseloads: JusticeCaseloadState[];
+  agricultureSectors: AgricultureSectorState[];
+  socialProgramCoverages: SocialProgramCoverageState[];
+  infrastructures: InfrastructureState[];
+  countries: CountryState[];
+  populationSegments: PopulationSegmentState[];
+  treaties: TreatyState[];
+  laborSegments: LaborSegmentState[];
+  scienceFields: ScienceFieldState[];
+  /** Catálogo de contaminación (WIP de Medio Ambiente: aún sin siembra ni persistencia; el motor usa `?? []`) */
+  pollutionSources?: PollutionSourceState[];
+}
+
+/**
+ * Catálogo de niveles educativos (F3.1). Reemplaza al `educationLevel`
+ * agregado (solo eficiencia×presupuesto) por un desglose real por etapa,
+ * igual que Disease reemplazó al sickRate agregado en Salud-3A Capa C.
+ */
+export interface EducationLevelState {
+  id: string;
+  level: "PRIMARY" | "SECONDARY" | "TERTIARY";
+  enrollmentRate: number;
+  dropoutRate: number;
+  completionRate: number;
+  qualityIndex: number;
+}
+
+/**
+ * Catálogo del mercado laboral (núcleo común de Trabajo, sept 2026).
+ * Reemplaza al `unemploymentRate` agregado (solo capacitación/regulación vía
+ * wrapper, ver `calculateUnemploymentWithLabor`) por un desglose real en 2
+ * segmentos — excepción de 2 categorías, mismo criterio que
+ * `AgricultureSectorState` (F3.6).
+ */
+export interface LaborSegmentState {
+  id: string;
+  segment: "FORMAL" | "INFORMAL";
+  share: number;
+  protectionCoverage: number;
+  productivity: number;
+}
+
+/**
+ * Catálogo de investigación (núcleo común de Ciencia y Tecnología, sept
+ * 2026). Reemplaza al productor agregado de `engineers` (solo
+ * ministryImpact + vinculacionUniversidades crudos) por un desglose real
+ * en 2 campos — excepción de 2 categorías, mismo criterio que
+ * `LaborSegmentState`/`AgricultureSectorState`.
+ */
+export interface ScienceFieldState {
+  id: string;
+  field: "BASIC" | "APPLIED";
+  outputIndex: number;
+  commercializationRate: number;
+}
+
+/**
+ * Catálogo de contaminación (núcleo común de Ambiente, sept 2026). Primer
+ * catálogo real del ministerio — antes solo wrappers computados (calidad
+ * ambiental, emisiones). 3 categorías, mismo default que
+ * `EducationLevelState`/`EconomicSectorState`/`SecurityCategoryState`.
+ */
+export interface PollutionSourceState {
+  id: string;
+  source: "AIR" | "WATER" | "SOIL";
+  pollutionLevel: number;
+}
+
+/**
+ * Catálogo de sectores económicos (F3.2). Reemplaza al PIB agregado (solo
+ * eficiencia×presupuesto) por un desglose real por sector — cada uno
+ * responde distinto a `politicaIndustrial` (INDUSTRIAL con proteccionismo,
+ * SERVICES con apertura).
+ */
+export interface EconomicSectorState {
+  id: string;
+  sector: "PRIMARY" | "INDUSTRIAL" | "SERVICES";
+  productivity: number;
+  outputShare: number;
+}
+
+export interface SecurityCategoryState {
+  id: string;
+  category: "VIOLENT" | "PROPERTY" | "DRUG_TRAFFICKING";
+  incidenceRate: number;
+  clearanceRate: number;
+}
+
+export interface DefenseBranchState {
+  id: string;
+  branch: "ARMY" | "NAVY" | "AIR_FORCE";
+  readiness: number;
+  loyalty: number;
+}
+
+export interface JusticeCaseloadState {
+  id: string;
+  caseType: "CORRUPTION" | "CRIMINAL" | "CIVIL";
+  backlogRate: number;
+  convictionRate: number;
+}
+
+export interface AgricultureSectorState {
+  id: string;
+  sector: "SMALLHOLDER" | "AGROINDUSTRY";
+  yield: number;
+  landShare: number;
+}
+
+export interface SocialProgramCoverageState {
+  id: string;
+  group: "CHILDREN" | "ELDERLY" | "WOMEN";
+  coverageRate: number;
+  effectivenessRate: number;
+}
+
+export type InfrastructureType = "ENERGY" | "WATER" | "ROADS" | "RAIL" | "INTERNET" | "HOUSING";
+
+export interface InfrastructureState {
+  id: string;
+  type: InfrastructureType;
+  coveragePercent: number;
+  condition: number;
+}
+
+export interface CountryState {
+  id: string;
+  name: string;
+  relationStatus: "ALLY" | "NEUTRAL" | "HOSTILE";
+  militaryPower: number;
+  economicPower: number;
+  isNeighbor: boolean;
+}
+
+/**
+ * Tratado con un país (contenido nuevo, sept 2026 — resuelve el gap
+ * documentado en F5.2: "Country/Treaty sin ministerio dueño... Treaty sigue
+ * sin usar"). `type` genérico en el motor (string, no union) — mismo patrón
+ * que `ProgramType`/`TradeGoodCategory`: agregar un tipo nuevo no requiere
+ * tocar este archivo. Tipos implementados: "ALLIANCE", "COMMERCIAL",
+ * "NON_AGGRESSION" (ver `TREATY_TYPE_PROFILES` en geopolitics.ts).
+ */
+export interface TreatyState {
+  id: string;
+  countryId: string;
+  type: string;
+  isActive: boolean;
+  signedAt: string;
+}
+
+export interface PopulationSegmentState {
+  id: string;
+  ageGroup: "CHILDREN" | "WORKING_AGE" | "ELDERLY";
+  populationPercent: number;
+  birthRate: number;
+  deathRate: number;
+}
+
+/**
+ * Decision bloqueante ante una crisis (F2.1, SPEC §7.10): a diferencia de un
+ * Event pasivo, el jugador debe elegir una opcion de CRISIS_DECISIONS
+ * (balance.ts) antes de que advanceMonth vuelva a aceptar avanzar el mes.
+ */
+export interface PendingDecisionState {
+  id: string;
+  decisionKey: string;
+  eventType: string;
+  context: Record<string, unknown>;
+  createdAt: string;
+  resolvedAt: string | null;
+  chosenOptionKey: string | null;
 }
 
 export interface ResourceStockState {
@@ -164,6 +386,23 @@ export interface ActiveLawState {
   lawKey: string;
   activatedAt: string;
   effectsJson: Record<string, unknown>;
+}
+
+/**
+ * Entrada del catálogo global de leyes (LawCatalog — sin gameId, compartido
+ * entre partidas). `cost` y `effectsJson.monthlyCost` están calibrados contra
+ * REFERENCE_POPULATION y se escalan por partida via scaleByPopulation() al
+ * hidratar el estado (KNOWN_ISSUES.md #4).
+ *
+ * NOTA: interfaz reconstruida — ver comentario de `Ideology` más arriba.
+ */
+export interface LawCatalogEntry {
+  key: string;
+  name: string;
+  description: string;
+  effectsJson: Record<string, unknown>;
+  idealIdeology: Ideology;
+  cost: number;
 }
 
 export interface JudicialCaseState {
@@ -293,17 +532,21 @@ export interface GameOverConfig {
 
 /** Resultado de evaluar condiciones de fin de partida */
 export interface GameOverResult {
-  reason: "golpe_estado" | "juicio_politico" | "renuncia_forzada" | "perdida_electoral" | "fin_mandato" | "asesinato" | "estado_fallido" | "reeleccion";
-  description: string;
-  regimeType: string;
-  approval: number;
-  corruption: number;
-  treasury: number;
-  gdp: number;
+  /** Motivo del fin de partida (los de game-over.ts, o un texto libre al recargar una partida terminada) */
+  reason: "golpe_estado" | "juicio_politico" | "renuncia_forzada" | "perdida_electoral" | "fin_mandato" | "asesinato" | "estado_fallido" | "reeleccion" | (string & {});
+  description?: string;
+  regimeType?: string;
+  approval?: number;
+  corruption?: number;
+  treasury?: number;
+  gdp?: number;
   /** % de votos obtenidos (solo para perdida_electoral y reeleccion) */
   votePercent?: number;
   /** Desglose de votos por clase social (solo elecciones) */
   perClassVotes?: Record<string, number>;
+  /** Solo en el resultado reconstruido al recargar una partida ya terminada (actions/turn.ts) */
+  finalApproval?: number;
+  totalTurns?: number;
 }
 
 // ─── Programas operativos de ministerios (Salud-3A Capa D) ──────────────────
@@ -313,7 +556,13 @@ export interface GameOverResult {
 
 export interface MinistryProgramState {
   id: string;
-  type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM";
+  /**
+   * ProgramType (enum Prisma) — string generico en el motor para que añadir
+   * un tipo nuevo (otro ministerio) no requiera tocar este archivo. La forma
+   * de cada tipo se declara en MINISTRY_PROGRAM_PROFILES (programs.ts).
+   */
+  type: string;
+  ministryKey: string;
   /** diseaseId (vacunación), null para los demás tipos */
   parameters: Record<string, unknown>;
   monthlyCost: number;
@@ -327,7 +576,9 @@ export interface MinistryProgramState {
 
 export type TradeGoodCategory =
   | "MEDICAMENTS_GENERIC"
-  | "MEDICAMENTS_BRAND";
+  | "MEDICAMENTS_BRAND"
+  | "AGRICULTURAL_STAPLE"
+  | "INDUSTRIAL_MANUFACTURED";
 
 export type TradeFlowDirection = "IMPORT" | "EXPORT";
 
@@ -463,12 +714,20 @@ export interface TurnInput {
    * VACCINATION_CAMPAIGN: { diseaseId } de una enfermedad con vacuna.
    */
   newPrograms?: Array<{
-    type: "VACCINATION_CAMPAIGN" | "PREVENTION_EDUCATION" | "MENTAL_HEALTH_PROGRAM";
+    type: string;
     parameters?: Record<string, unknown>;
   }>;
   cancelProgramIds?: string[];
   /** Decisiones de comercio exterior: tradeFlowId → targetVolume */
   tradeFlowDecisions?: Record<string, { targetVolume: number }>;
+  /**
+   * Propuestas de tratado (contenido nuevo, sept 2026): pares (countryId,
+   * type) que el jugador quiere proponer este turno. Solo prospera si la
+   * relación del país es elegible para ese tipo y no hay ya un tratado
+   * ACTIVE del mismo tipo con ese país (ver
+   * geopolitics.ts:processTreatyProposals/isEligibleForTreaty).
+   */
+  proposeTreaties?: { countryId: string; type: string }[];
 }
 
 export interface TurnOutput {
@@ -481,3 +740,4 @@ export interface TurnOutput {
   mediaPolls: MediaPollData[];
   autoProposedLaws: string[];
 }
+
