@@ -638,11 +638,24 @@ sobre los indicadores". Sin migración (los choques nuevos viajan en el mismo JS
 **Verificación:** `tests/engine/event-effects.test.ts` (18 tests); Postgres: 24 partidas × 36 turnos sobreviven (aprobación 31–56) y un turno con crisis
 económica, golpe y escándalo forzados cambia PIB, régimen, corrupción y reputación como indica la tabla.
 
-## 27. El PIB cae ~8 % en 24 meses sin intervención del jugador — ABIERTO (informativo)
+## 27. ~~El PIB caía ~8 % en 24 meses sin intervención del jugador~~ — RESUELTO
 
-**Qué se observa (e2e, `estable_democratico`, 24 meses sin tocar nada):** el PIB baja de ~176 a ~163 miles de millones. La eficiencia de Economía baja ~0,2 puntos
-por mes (la corrupción de los funcionarios sube sin contrapeso suficiente). No se investigó a fondo si es el diseño buscado o un desajuste de `CORRUPTION_BASE_INCREASE`
-frente a la Contraloría. Con la Fase 4 la caída arrastra también la productividad exportadora (~1 punto más de PIB en 24 meses).
+**Qué se observaba (e2e, 24 meses sin tocar nada, 4 partidas por escenario):** PIB t24/t1 = 0,93 (`estable_democratico`), 0,91 (`pobre_con_potencial`),
+0,91 (`crisis_economica`) y 0,97 (`post_conflicto`).
+
+**Causa (verificada en el código y con la e2e):** cada funcionario suma `CORRUPTION_BASE_INCREASE` (1,5) por mes y la Contraloría con la que nace la partida
+(efectividad 40) restaba solo `COMPTROLLER_CORRUPTION_REDUCTION` (3) × 0,4 = 1,2: la corrupción subía +0,3/mes (en `estable_democratico` de 5,7 a 11,8 en 24 meses).
+La eficiencia ministerial es `(1 − corrupción/100) × habilidad`, así que bajaba ~0,2 puntos por mes y el PIB (∝ eficiencia de Economía) cada vez menos,
+arrastrando recaudación, calificación y aprobación. Ningún mecanismo pasivo la compensaba (la efectividad de los organismos no mejora sola) y el SPEC (4.4) pide
+que la Contraloría reduzca "−2 a −5/mes según efectividad", mientras la inicial daba −1,2.
+
+**Solución:** `COMPTROLLER_CORRUPTION_REDUCTION` 3 → 3,75 (40 % × 3,75 = 1,5): la Contraloría inicial compensa el aumento base. Un jugador pasivo mantiene su corrupción
+y su PIB; mejorar exige actuar (Fiscalía, leyes, sub-decisiones de Justicia) y empeorar es desmantelar los controles. Decisión del usuario.
+
+**Verificación (Postgres, 24 meses sin intervención, 4 partidas por escenario):** PIB t24/t1 = 1,01 / 1,03 / 1,02 / 1,02 y la corrupción global queda plana o baja
+levemente (los casos judiciales abiertos suman su efecto disuasivo). Prueba de 3,6 en lugar de 3,75: 1,03 / 0,98 / 0,98 / 1,04 (indistinguible dentro del ruido
+de 4 partidas), así que se mantiene 3,75 por ser el equilibrio exacto con la Contraloría inicial. Test unitario del equilibrio en `tests/engine/corruption.test.ts`. Extremos (24 meses, `estable_democratico`): pasivo plano (corrupción 6,3 → 6,3); con la Contraloría
+disuelta la corrupción sube a 36,5 y el PIB cae 37 %; con una Fiscalía Anticorrupción la corrupción baja a ~0. Supervivencia (4 escenarios × 6 partidas × 36 meses): todas sobreviven, aprobación 31–56.
 
 ## Nota para producción: Auth.js exige host de confianza
 

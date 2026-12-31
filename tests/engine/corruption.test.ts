@@ -109,9 +109,39 @@ describe("updateOfficialCorruption", () => {
     });
     const official = crearFuncionario({ corruption: 20, ministryId: null });
     const nueva = updateOfficialCorruption(official, state);
-    // reducción = 3*0.8 + 2*0.7 = 2.4 + 1.4 = 3.8
-    // nueva = 20 + 1.5 - 3.8 = 17.7
-    expect(nueva).toBeCloseTo(20 + BALANCE.CORRUPTION_BASE_INCREASE - 3 * 0.8 - 2 * 0.7, 5);
+    // reducción = COMPTROLLER (3,75) × 0,8 + ANTICORRUPTION (2) × 0,7 = 3,0 + 1,4 = 4,4
+    // nueva = 20 + 1,5 − 4,4 = 17,1
+    expect(nueva).toBeCloseTo(
+      20 + BALANCE.CORRUPTION_BASE_INCREASE
+        - BALANCE.COMPTROLLER_CORRUPTION_REDUCTION * 0.8
+        - BALANCE.ANTICORRUPTION_CORRUPTION_REDUCTION * 0.7,
+      5,
+    );
+  });
+
+  // KNOWN_ISSUES #27: con la Contraloría con la que nace cada partida (efectividad 40, autonomía 70, sin otros
+  // factores) la reducción iguala el aumento base: un jugador pasivo mantiene su corrupción, su eficiencia y su PIB.
+  const contraloriaInicial = { id: "org-comp", type: "COMPTROLLER", name: "Contraloría", monthlyBudget: 10000, staff: 30, effectiveness: 40, autonomyLevel: 70, headOfficialId: null };
+
+  it("la Contraloría inicial compensa exactamente el aumento base (equilibrio)", () => {
+    const state = crearEstadoBase({ organisms: [contraloriaInicial], judicialCases: [] });
+    const official = crearFuncionario({ corruption: 20, ministryId: null });
+    expect(BALANCE.COMPTROLLER_CORRUPTION_REDUCTION * 0.4).toBeCloseTo(BALANCE.CORRUPTION_BASE_INCREASE, 10);
+    expect(updateOfficialCorruption(official, state)).toBeCloseTo(20, 8);
+  });
+
+  it("sin Contraloría (disuelta) la corrupción vuelve a subir el aumento base cada mes", () => {
+    const state = crearEstadoBase({ organisms: [{ ...contraloriaInicial, effectiveness: 0 }], judicialCases: [] });
+    const official = crearFuncionario({ corruption: 20, ministryId: null });
+    expect(updateOfficialCorruption(official, state)).toBeCloseTo(20 + BALANCE.CORRUPTION_BASE_INCREASE, 8);
+  });
+
+  it("con una Fiscalía Anticorrupción además de la Contraloría inicial, la corrupción baja", () => {
+    const state = crearEstadoBase({
+      organisms: [contraloriaInicial, { id: "org-anti", type: "ANTICORRUPTION_PROSECUTION", name: "Fiscalía AC", monthlyBudget: 15000, staff: 15, effectiveness: 50, autonomyLevel: 50, headOfficialId: null }],
+      judicialCases: [],
+    });
+    expect(updateOfficialCorruption(crearFuncionario({ corruption: 20, ministryId: null }), state)).toBeLessThan(20);
   });
 
   it("presupuestos altos incrementan la corrupción adicionalmente", () => {

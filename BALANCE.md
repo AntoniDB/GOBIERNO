@@ -163,13 +163,20 @@ Un tipo que no está en la tabla pesa 1.0 en todas las clases.
 ```
 deltaCorrupcion = CORRUPTION_BASE_INCREASE (1.5)
                 + (presupuesto% − 20) * CORRUPTION_BUDGET_FACTOR (0.1)   // solo si el ministerio supera el 20 %
-                - Contraloria: COMPTROLLER_CORRUPTION_REDUCTION (3) * efectividad/100
+                - Contraloria: COMPTROLLER_CORRUPTION_REDUCTION (3.75) * efectividad/100
                   (+1 con autonomia > 70, −0,5 con autonomia < 30)
                 - Fiscalia Anticorrupcion: ANTICORRUPTION_CORRUPTION_REDUCTION (2) * efectividad/100
                 - CORRUPTION_DETERRENCE_BY_CASES (0.5) * casos judiciales abiertos
                 - leyes anticorrupcion (effectsJson.corruption < 0) y sub-decisiones de Justicia
 ```
 Resultado acotado a [0, 100].
+
+**Equilibrio inicial (Issue 27).** La Contraloría con la que nace cada partida (efectividad 40) resta 40 % × `COMPTROLLER_CORRUPTION_REDUCTION` (3.75) = 1,5, igual que
+`CORRUPTION_BASE_INCREASE` (1.5): un jugador pasivo mantiene su corrupción, la eficiencia de sus ministerios y su PIB. Con el valor anterior (3) la reducción era 1,2, la
+corrupción subía +0,3/mes, la eficiencia bajaba ~0,2 puntos/mes y el PIB caía ~8 % en 24 meses. Para mejorar hay que actuar (Fiscalía Anticorrupción, leyes, sub-decisiones
+de Justicia, casos); disolver la Contraloría devuelve la subida de +1,5/mes. Medición (e2e, 24 meses sin intervención, 4 partidas por escenario): PIB t24/t1 de 0,93 / 0,91 / 0,91 / 0,97
+(`estable_democratico`, `pobre_con_potencial`, `crisis_economica`, `post_conflicto`) a 1,01 / 1,03 / 1,02 / 1,02. Extremos en `estable_democratico` (24 meses): pasivo, corrupción 6,3 → 6,3 y PIB
+230 → 229 mil millones; con la Contraloría disuelta, corrupción 6,5 → 36,5 y PIB 189 → 119 (−37 %); con una Fiscalía Anticorrupción nueva, la corrupción baja a ~0 y el PIB sube ~3 %.
 
 ### Corrupcion global (`calculateGlobalCorruption`)
 ```
@@ -543,7 +550,7 @@ inflación importada: + INFLATION_FX_PASSTHROUGH × max(0, tipoCambio − 100) p
 - Calibración (e2e, 36 turnos sin intervención): `estable_democratico` queda en ≈ 100 con balanza ≈ 0; `crisis_economica` se deprecia a ~111 (inflación 17 %, calificación B) y
   tiene superávit comercial (~+300 M/mes); `post_conflicto` se deprecia a ~113 con déficit (~−100 M/mes). La intervención al 100 % deja la moneda en ~103 frente a ~112 y cuesta
   ~7 % de la recaudación al mes.
-- Lo que sí cambia al activarlo: el PIB de un escenario sin intervención baja ~1 punto más en 24 meses (la productividad exportadora arrastra la caída de eficiencia).
+- La productividad exportadora sigue la eficiencia de Economía y Agricultura: con el equilibrio de corrupción del Issue 27 el PIB sin intervención se mantiene estable.
 
 ## Política monetaria (Economía, Fase 2)
 

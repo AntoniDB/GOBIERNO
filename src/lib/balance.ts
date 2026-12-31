@@ -253,8 +253,14 @@ export const BALANCE = {
   /** Factor de corrupción por presupuesto grande (>20% del total) */
   CORRUPTION_BUDGET_FACTOR: 0.1,
 
-  /** Reducción mensual de corrupción por Contraloría activa (base) */
-  COMPTROLLER_CORRUPTION_REDUCTION: 3,
+  /**
+   * Reducción mensual de corrupción por Contraloría activa, a efectividad 100: resta este valor × efectividad/100.
+   * Calibrada para que la Contraloría con la que nace cada partida (efectividad 40) compense exactamente
+   * CORRUPTION_BASE_INCREASE (40 % × 3,75 = 1,5): un jugador pasivo mantiene su corrupción, su eficiencia y su PIB.
+   * Con 3 la corrupción subía +0,3/mes, la eficiencia de los ministerios bajaba ~0,2/mes y el PIB caía ~8 % en 24 meses
+   * (KNOWN_ISSUES #27). Disolver la Contraloría devuelve la subida de +1,5/mes.
+   */
+  COMPTROLLER_CORRUPTION_REDUCTION: 3.75,
 
   /** Reducción mensual de corrupción por Fiscalía Anticorrupción activa (base) */
   ANTICORRUPTION_CORRUPTION_REDUCTION: 2,
