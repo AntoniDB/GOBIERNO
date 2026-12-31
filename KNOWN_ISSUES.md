@@ -41,9 +41,9 @@ se usaba). Ambos se eliminaron en este commit.
 
 ---
 
-## 3. Componente IndicatorCards muerto
+## 3. ~~Componente IndicatorCards muerto~~ — RESUELTO
 
-**Estado:** Eliminado en `77bad4e`. El componente `src/components/game/indicator-cards.tsx` existía pero nunca fue importado ni renderizado en el dashboard. El dashboard usa sus propias tarjetas inline (`MiniIndicatorCard`, `IndicatorCard`). Si en el futuro se decide unificar la UI de indicadores, este componente puede resucitarse desde el historial de git.
+**Estado:** Eliminado en `77bad4e` (comprobado: el archivo no existe y nada lo referencia). El componente `src/components/game/indicator-cards.tsx` existía pero nunca fue importado ni renderizado en el dashboard. El dashboard usa sus propias tarjetas inline (`MiniIndicatorCard`, `IndicatorCard`). Si en el futuro se decide unificar la UI de indicadores, este componente puede resucitarse desde el historial de git.
 
 ---
 
@@ -387,7 +387,9 @@ calcula el golpe con un riesgo ponderado. Por decisión del diseñador se actual
 
 ---
 
-## 14. Deriva lenta de la esperanza de vida — causa identificada, se deja como diseño
+## 14. ~~Deriva lenta de la esperanza de vida~~ — CERRADO como decisión de diseño
+
+**Estado:** cerrado sin cambios de balance. Causa medida: la corrupción crece +0,3 puntos/mes por funcionario sin vigilancia → baja la eficiencia ministerial → empeoran pobreza, desempleo, crimen, alimentación y PIB per cápita → baja la esperanza de vida. Es la dinámica prevista en el SPEC §4.4: un gobierno pasivo se degrada despacio y se combate con organismos, leyes y casos judiciales. Si se reabre, las alternativas descartadas están al final de la sección de causa (efectividad sembrada de la Contraloría ≈50, bono de autonomía gradual). Los dos hallazgos del final siguen **pendientes de investigar y no forman parte de este cierre**.
 
 **Qué se midió** (Postgres real, 4 presets × 36 turnos sin intervención del jugador): la esperanza de vida baja
 ≈0,1–0,4 años por año (p. ej. estable 72,5 → 71,9, pobre 70,8 → 69,9 en 36 meses).
@@ -407,7 +409,7 @@ autonomía sembrada 70, efectividad 40 vs 50 que daría neto 0). **Decisión del
 hace nada se degrada despacio; se combate con organismos, leyes y casos judiciales). Alternativas descartadas por ahora: subir la
 efectividad sembrada de la Contraloría a ~50 (neto 0) o hacer gradual el bono de autonomía.
 
-**Otros hallazgos del mismo barrido (no investigados a fondo, sin cambios):**
+**Otros hallazgos del mismo barrido (pendientes de investigar, no forman parte del cierre; sin cambios):**
 - Un desastre cuesta `severidad × población × 2` USD: en el preset estable (tesoro 8 B) uno de severidad 52 se llevó 5,2 B; en
   los presets pobres (tesoro 0,5–2 B) uno de severidad 31 deja el tesoro en ≈0, y como el balance sembrado es ≈ +0,03 % del
   ingreso (#8) el tesoro tarda años en recuperarse. Escala bien con la población; lo que descuadra es tesoro inicial vs
