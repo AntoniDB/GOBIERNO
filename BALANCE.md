@@ -508,6 +508,16 @@ choque(t+1) = choque(t) × EVENT_SHOCK_RETENTION + choques de los eventos del me
 - Prueba e2e (Postgres, crisis + golpe + escándalo forzados en un turno): PIB −5,3 % que se recupera (choque −5 → −0,84 en 5 meses); subordinación militar y libertades civiles
   bajan 6 y 4 puntos y siguen su regeneración; los choques se guardan en `Game.indicatorShocks`.
 
+## Panel de Economía y proyección del próximo mes
+No añade constantes: es una vista (`components/game/economy/economy-panel.tsx`, en la ficha del ministerio de Economía) sobre
+`engine/economy-projection.ts:projectEconomyMonth(state, input)`. La función copia el estado, aplica las decisiones pendientes con las mismas
+reglas del turno (presupuestos acotados a `MIN/MAX_BUDGET_PERCENT`, `applySubDecisionChanges`, Banco Central autónomo, respuesta a la crisis de deuda) y recorre con
+las mismas funciones puras el orden de `processTurn`: recaudación y emisión (paso 2), gastos (3), comercio y tipo de cambio (5d), caja y deuda (4 y 13b),
+inflación (8) y calificación (13b). El panel compara "sin cambios" (la misma proyección sin decisiones) con "con tus decisiones".
+- Es una estimación: no incluye eventos (azar), leyes u organismos nuevos, ni los cambios de eficiencia y corrupción del mes (el motor recalcula las
+  eficiencias en el paso 5, lo que mueve el PIB y el comercio unos puntos). Un test compara la caja proyectada con la de `processTurn` (tolerancia 3 % de la recaudación).
+- Reemplaza al resumen fiscal que vivía dentro de las decisiones de Economía; muestra además la crisis de deuda con sus botones, indicadores clave y el detalle fiscal, monetario y comercial.
+
 ## Comercio exterior y tipo de cambio (Economía, Fase 4)
 
 Antes el único comercio eran los medicamentos importados (`trade.ts`), `totalExports` valía siempre 0 y la política industrial no tenía efecto comercial.

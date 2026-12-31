@@ -80,7 +80,7 @@ export function baseMonthlyIncome(population: number): number {
  * costo mensual de leyes activas, costo (o ahorro) de las sub-decisiones e
  * intereses de la deuda pública.
  */
-function fixedExpenseBreakdown(state: GameState) {
+export function fixedExpenseBreakdown(state: GameState) {
   // Salarios de officials (cada official activo cobra salario base)
   const activeOfficialCount = state.officials.filter((o) => o.status === "ACTIVE").length;
   const officialSalaries = activeOfficialCount * BALANCE.BASE_SALARY_PER_MINISTER;
